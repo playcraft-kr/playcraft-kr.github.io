@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Weekly email · Zanycade</title>
+<link rel="icon" href="img/app/icon-512.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="doc">
+  <a class="back-home" href="./">← Back to Zanycade</a>
+  <article class="panel">
+    <h1>Weekly email</h1>
+    <p id="msg">Stopping the weekly email…</p>
+  </article>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
+<script>
+(async function () {
+  // The link in the weekly email: #u=<account id>&c=<code>. One press stops the weekly emails for that child.
+  const m = document.getElementById('msg'), q = new URLSearchParams(location.hash.slice(1));
+  const u = q.get('u') || '', c = q.get('c') || '';
+  if (!/^[0-9a-f-]{36}$/.test(u) || !/^[0-9a-f]{20}$/.test(c)) { m.textContent = 'This link doesn’t look right. Please use the link in the email.'; return; }
+  try {
+    const sb = window.supabase.createClient('https://mglfvwxlleevbvglijzl.supabase.co', 'sb_publishable_0jKAyNY2GzWyIU63M_eD3g_PkVubQ6X', { auth: { persistSession: false } });
+    const { data, error } = await sb.rpc('weekly_stop', { p_user: u, p_code: c });
+    m.textContent = !error && data === 'ok' ? 'Done. You won’t get the weekly email any more. Other emails about the account (like approval or password help) still come when needed.'
+      : 'That didn’t work. Please try the link again, or reply to the email and we’ll stop it for you.';
+  } catch { m.textContent = 'That didn’t work. Please try again later.'; }
+})();
+</script>
+</body>
+</html>
