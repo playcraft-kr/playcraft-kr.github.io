@@ -344,6 +344,20 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .chal-band{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px;padding:12px 16px;border-radius:16px;background:#fff4d6;border:2px solid #f2c94c;color:#3a2500;font-weight:700}
 .chal-band small{color:#6b4a00;font-weight:600}
 .chal-band.won{background:#e3fbe9;border-color:#4ade80;color:#0b4a24}
+/* Today's challenge (home) */
+.daily{margin:18px 0 0;display:grid;grid-template-columns:150px 1fr minmax(220px,300px);gap:18px;align-items:center;background:linear-gradient(135deg,#fff1d6,#ffe1ec);border:3px solid #ffb547;border-radius:24px;padding:16px 20px;box-shadow:var(--shadow)}
+.daily[hidden]{display:none}
+.daily-art img{width:150px;height:150px;object-fit:cover;border-radius:18px;display:block;transform:rotate(-2deg)}
+.daily-copy{display:grid;gap:6px;justify-items:start}
+.daily-kick{margin:0;font-weight:900;color:#c2410c;letter-spacing:.02em}
+.daily h2{margin:0;font-size:clamp(24px,3vw,32px)}
+.daily-sub{margin:0;font-weight:700;color:#5a3d00}
+.daily-next{margin:0;font-size:13px;color:#7a5a20}
+.daily-top{background:#fff;border-radius:16px;padding:10px 14px;align-self:stretch}
+.daily-board{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.daily-board li{display:grid;grid-template-columns:28px 1fr auto;gap:6px;align-items:center;font-size:15px}
+.daily-board li.muted{display:block;color:var(--ink-2);font-size:14px}
+@media (max-width:760px){.daily{grid-template-columns:84px 1fr;padding:14px}.daily-art img{width:84px;height:84px}.daily-top{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }

@@ -228,6 +228,7 @@ addEventListener('hashchange', route);
 addEventListener('hashchange', () => { const d = document.querySelector('#signin'); if (d && d.open) d.close(); });
 
 function renderHome() {
+  renderDaily();
   perksBand();
   const played = playedList().map(bySlug).filter(Boolean);
   const fresh = freshList();
@@ -719,7 +720,7 @@ async function playGameInner() {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
     fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
-  $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug);
+  $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current);
   setTimeout(() => f.focus(), 400);
   if (SMALL()) setFull(true);   // phones: open the game full screen, like other game sites
 }
@@ -1354,6 +1355,46 @@ function countIt(kind, slug) {
   ACC.logCount(kind, slug).catch(() => {});
 }
 /* send a game to a friend: the phone's share sheet, or copy the link */
+/* ---------- Today's challenge: one game a day for everyone, today's best scores, and a 🔥 streak ---------- */
+// The game changes at midnight (player's own time). Playing it for 1 minute keeps the streak going (saved on this device).
+const dayNum = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+const dailyGame = () => { const l = MAIN().filter(g => !g.soon && !g.community); return l.length ? l[dayNum() % l.length] : null; };
+const streakKey = () => 'zc.streak.' + ((signedIn() && ACC.profile && ACC.profile.username) || 'guest');
+function streak() { try { const s = JSON.parse(localStorage.getItem(streakKey()) || '{}'); const t = dayNum(); return { n: s.d === t || s.d === t - 1 ? +s.n || 0 : 0, today: s.d === t }; } catch { return { n: 0, today: false }; } }
+function markStreak() {
+  const t = dayNum(), s = streak(); if (s.today) return;
+  try { localStorage.setItem(streakKey(), JSON.stringify({ d: t, n: s.n + 1 })); } catch {}
+  toast(`🔥 Today's challenge done! Streak: ${s.n + 1} day${s.n + 1 === 1 ? '' : 's'}`);
+  if (!$('#v-home').hidden) renderDaily();
+}
+let dailyWatch = null;
+function watchDaily(g) {  // called when a game starts: 60 s of play on today's game = streak
+  clearTimeout(dailyWatch); const d = dailyGame(); if (!d || !g || g.slug !== d.slug || streak().today) return;
+  let secs = 0; const step = () => { if (!playing || current !== g) return; if (!document.hidden) secs += 5; if (secs >= 60) markStreak(); else dailyWatch = setTimeout(step, 5000); };
+  dailyWatch = setTimeout(step, 5000);
+}
+async function renderDaily() {
+  const box = $('#daily'), g = dailyGame(); if (!box) return; box.hidden = !g; if (!g) return;
+  const s = streak(), unit = CHALLENGE[g.slug];
+  const tomorrow = MAIN().filter(x => !x.soon && !x.community), next = tomorrow.length ? tomorrow[(dayNum() + 1) % tomorrow.length] : null;
+  const board = h('ol', { class: 'daily-board' });
+  box.replaceChildren(
+    h('a', { class: 'daily-art', href: '#/game/' + g.slug }, h('img', { src: ROOT + (g.cover || ''), alt: '' })),
+    h('div', { class: 'daily-copy' },
+      h('p', { class: 'daily-kick', text: '🔥 Today’s challenge' }),
+      h('h2', { id: 'daily-h', text: g.title }),
+      h('p', { class: 'daily-sub', text: s.today ? `Done for today! Your streak: ${s.n} day${s.n === 1 ? '' : 's'} 🔥` : s.n ? `Play it for 1 minute today to keep your ${s.n}-day streak 🔥` : 'Play it for 1 minute today to start a streak 🔥' }),
+      h('a', { class: 'btn primary', href: '#/game/' + g.slug }, s.today ? '▶ Play again' : '▶ Play today’s game'),
+      next ? h('p', { class: 'daily-next', text: `Tomorrow: ${next.title}` }) : null),
+    unit ? h('div', { class: 'daily-top' }, h('p', { class: 'daily-kick', text: '🏆 Today’s best' }), board) : null);
+  if (!unit) return;
+  board.replaceChildren(h('li', { class: 'muted', text: 'Loading…' }));
+  let rows = []; try { rows = await ACC.kvList(g.slug, 'rank', 500); } catch {}
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const top = rows.map(r => r.data || {}).filter(d => +d.t >= +start && +d.s > 0 && d.nick).sort((a, b) => b.s - a.s).slice(0, 5);
+  board.replaceChildren(...(top.length ? top.map((d, i) => h('li', {}, h('span', { text: ['🥇', '🥈', '🥉', '4', '5'][i] }), h('b', { text: d.nick }), h('span', { text: `${d.s} ${unit}` })))
+    : [h('li', { class: 'muted', text: 'No scores yet today. Be the first!' })]));
+}
 /* ---------- "Beat my score!" challenge links ---------- */
 // Games that keep the player's best as a number (data.s) on their leaderboard row. The site reads it, so the games
 // themselves don't change. A link looks like #/game/tower-stack?beat=12&by=Nick (a nickname, never a sign-in ID).
