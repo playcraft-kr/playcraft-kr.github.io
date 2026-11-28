@@ -50,7 +50,19 @@ for g in games:
     slug, url = g['slug'], f'{SITE}/play/{g["slug"]}/'
     img = f'{SITE}/{g.get("wide") or g.get("cover")}'
     desc = (g.get('desc') or '').strip()
-    short = desc if len(desc) <= 155 else desc[:152].rsplit(' ', 1)[0] + '…'
+    # Search snippet for parents: the game in one line, then why a parent can say yes (about 155 characters)
+    tail = ' Free, no ads, made by a kid.'
+    room = 155 - len(tail)
+    lead = {'math-space-war': 'Grade-level math practice in a space battle.', 'ssat-word-league': 'Hard English vocabulary practice in soccer matches.'}.get(slug, '')
+    first = lead
+    for sent in [(x.strip() if x.strip()[-1:] in '.!?' else x.strip() + '.') for x in desc.split('. ') if x.strip()]:
+        if len((first + ' ' + sent).strip()) <= room: first = (first + ' ' + sent).strip()
+        else: break
+    if not first: first = desc[:room - 1].rsplit(' ', 1)[0] + '…'
+    short = first + tail
+    kind = (g.get('cats') or ['browser'])[0].lower()
+    learn = {'math-space-war': 'math game', 'ssat-word-league': 'vocabulary game'}.get(slug)
+    head = f'{g["title"]}: free {learn or kind + " game"} for kids, no ads | Zanycade'
     who = g.get('authorName') or g.get('author') or 'a young creator'
     keys = ''.join(f'<li><b>{esc(k)}</b>: {esc(v)}</li>' for k, v in (g.get('controls') or []))
     others = [o for o in games if o is not g][:8]
@@ -66,7 +78,7 @@ for g in games:
           'genre': g.get('cats') or [], 'gamePlatform': 'Web browser', 'applicationCategory': 'Game', 'inLanguage': 'en',
           'isAccessibleForFree': True, 'publisher': {'@type': 'Organization', 'name': 'Zanycade', 'url': SITE + '/'}}
     os.makedirs(os.path.join(ROOT, 'play', slug), exist_ok=True)
-    open(os.path.join(ROOT, 'play', slug, 'index.html'), 'w').write(page(f'{g["title"]} · Browser game made by kids | Zanycade', short or f'Play {g["title"]} on Zanycade.', url, img, body, ld))
+    open(os.path.join(ROOT, 'play', slug, 'index.html'), 'w').write(page(head, short, url, img, body, ld))
     urls.append((url, g.get('updated') or g.get('added')))
 
 lst = f"""<h1>All games</h1><p>Original browser games made by kids. Free, no download. Pick one to see how to play.</p>

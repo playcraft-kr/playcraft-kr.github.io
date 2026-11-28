@@ -27,7 +27,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="app.css?v=20261128165312">
+<link rel="stylesheet" href="app.css?v=20261128182339">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en"},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":"https://zanycade.com/img/app/icon-512.png","email":"hello@zanycade.com"}]}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to games</a>
@@ -65,6 +66,7 @@
 <main id="main">
   <!-- HOME -->
   <section id="v-home" class="view">
+    <h1 class="sr-only">Zanycade: free browser games made by kids, with no ads and nothing to buy</h1>
     <div class="hero" id="hero" aria-roledescription="carousel" aria-label="Featured games">
       <div class="hero-slides" id="hero-slides"></div>
       <div class="hero-picks" id="hero-picks" role="tablist" aria-label="Choose a featured game"></div>
@@ -145,13 +147,13 @@
 
   <!-- CATEGORIES -->
   <section id="v-categories" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h1>Categories</h1></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Categories</h2></div>
     <div class="cats big" id="cats-b"></div>
   </section>
 
   <!-- ONE CATEGORY / SEARCH RESULTS -->
   <section id="v-list" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h1 id="list-title"></h1><span class="count" id="list-count"></span></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph" id="list-title"></h2><span class="count" id="list-count"></span></div>
     <div class="grid" id="grid-list"></div>
     <div class="empty" id="list-empty" hidden>
       <img src="../img/app/icon-512.png" alt="">
@@ -161,7 +163,7 @@
 
   <!-- MY GAMES -->
   <section id="v-my" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h1>My Games</h1></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">My Games</h2></div>
     <p class="lead" id="my-lead">Games you saved with ♥ and games you played lately. They’re kept on this device only. <a href="#" id="my-signin">Sign in</a> to keep them everywhere.</p>
     <div class="warn-box" id="my-waiting" hidden>👪 You can play every game. Leaderboards, online play and sending in games turn on after your parent approves. <span id="my-parent-line"></span> <button class="btn ghost tiny" id="my-parent-btn" type="button">Send to my parent again</button></div>
     <div class="warn-box" id="my-paused" hidden>⏸ Your account is paused by an admin, so new plays aren’t being saved right now.</div>
@@ -192,7 +194,7 @@
 
   <!-- ABOUT -->
   <section id="v-about" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h1>About Zanycade</h1></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">About Zanycade</h2></div>
     <div class="about">
       <img src="../img/app/icon-512.png" alt="Zanycade">
       <div>
@@ -211,7 +213,7 @@
 
   <!-- SUBMIT -->
   <section id="v-submit" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h1>Submit a game</h1></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Submit a game</h2></div>
     <div class="empty" id="sub-signin" hidden><img src="../img/app/icon-512.png" alt=""><div><h2>Sign in first</h2><p>You need a free account so we can show “Made by” with your nickname.</p><button class="btn primary" id="sub-signin-btn">Sign in or create an account</button></div></div>
     <div class="empty" id="sub-limited" hidden><img src="../img/app/icon-512.png" alt=""><div><h2>Ask a parent first 👪</h2><p>Sending in a game shows your nickname to everyone, so it opens after your parent approves your account.</p></div></div>
     <form class="panel sub-form" id="game-form" hidden novalidate>
@@ -236,7 +238,7 @@
 
   <!-- ADMIN -->
   <section id="v-admin" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h1>Admin</h1><button class="btn ghost" id="adm-refresh">↻ Refresh</button></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Admin</h2><button class="btn ghost" id="adm-refresh">↻ Refresh</button></div>
     <div class="empty" id="adm-denied" hidden><img src="../img/app/icon-512.png" alt=""><div><h2>Admins only</h2><p>Sign in with an admin account to see this page.</p></div></div>
     <div id="adm-body" hidden>
       <div class="stats" id="adm-stats"></div>
@@ -300,7 +302,7 @@
         <div class="start" id="start">
           <img class="start-bg" id="start-bg" alt="">
           <div class="start-copy">
-            <h1 id="g-title"></h1>
+            <h2 class="gt" id="g-title"></h2>
             <p id="g-desc"></p>
             <button class="btn play" id="play-btn"><span aria-hidden="true">▶</span> Play</button>
             <p class="start-note" id="start-note"></p>
@@ -432,7 +434,7 @@
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="account.js?v=20261128165312"></script>
-<script src="app.js?v=20261128165312"></script>
+<script src="account.js?v=20261128182339"></script>
+<script src="app.js?v=20261128182339"></script>
 </body>
 </html>

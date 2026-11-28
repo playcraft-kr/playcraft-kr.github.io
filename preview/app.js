@@ -777,7 +777,7 @@ async function playGameInner() {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
     fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
-  $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current);
+  $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
   if (SMALL()) setFull(true);   // phones: open the game full screen, like other game sites
 }
@@ -1510,6 +1510,23 @@ async function sendChallenge() {
   catch { infoDialog('Send this challenge to your friend', `${text}\n${url}`); }
 }
 $('#chal-btn').addEventListener('click', sendChallenge);
+// While a game with a number score is played: when the player's best goes up, a small button offers "Challenge a friend".
+let bestWatch = null;
+async function watchBest(g) {
+  clearInterval(bestWatch); const old = $('#best-pop'); if (old) old.remove();
+  if (!g || !CHALLENGE[g.slug] || !signedIn() || (ACC.profile && ACC.profile.approved === false)) return;
+  let base = await myBest(g.slug);
+  bestWatch = setInterval(async () => {
+    if (!playing || current !== g) { clearInterval(bestWatch); return; }
+    const b = await myBest(g.slug);
+    if (b != null && (base == null || b > base)) {
+      base = b; const pop = $('#best-pop') || h('button', { id: 'best-pop', class: 'best-pop', type: 'button', onclick: () => { pop.remove(); sendChallenge(); } });
+      pop.textContent = `🏆 New best: ${b} ${CHALLENGE[g.slug]}! Challenge a friend`;
+      if (!pop.isConnected) $('#stage').append(pop);
+      clearTimeout(pop._t); pop._t = setTimeout(() => pop.remove(), 20000);
+    }
+  }, 15000);
+}
 document.querySelectorAll('.js-share').forEach(btn => btn.addEventListener('click', async () => {
   if (!current) return;
   countIt('share', current.slug);
