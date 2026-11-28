@@ -419,7 +419,17 @@ function syncSave() { const on = current && isSaved(current.slug); const b = $('
 let pendingPlay = null;
 // games.json "soon": true = not open yet; only admins can play it (to test)
 const soonLocked = g => !!(g && g.soon && !(signedIn() && ACC.profile && ACC.profile.is_admin));
-function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Play free · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; }
+function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Try it · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; guestNote(); }
+// Under the Play button (no account): say plainly that signing up removes the 5-minute limit (and costs nothing).
+function guestNote() {
+  const b = $('#play-btn'); if (!b) return;
+  let n = $('#guest-note');
+  if (!n) { n = h('p', { id: 'guest-note', class: 'guest-note' }); b.after(n); }
+  const show = !signedIn() && !soonLocked(current); n.hidden = !show; if (!show) return;
+  n.replaceChildren(guestLeft() > 0 ? 'No account yet? You can try games for 5 minutes a day. ' : 'Today’s 5 try-out minutes are used. ',
+    h('button', { type: 'button', class: 'linkish', onclick: () => { pendingPlay = current && current.slug; openSignIn(true); } }, 'Sign up'),
+    ' to play as much as you like. It’s free!');
+}
 /* ---------- free play without an account: 5 minutes a day on this device, all games together ---------- */
 // Only counted while a game is on screen (tab visible). Leaderboards and online play still need an account.
 const GUEST_SECS = 300;
@@ -433,7 +443,7 @@ window.Zany = { guestOk: () => guestOn && !signedIn() && guestLeft() > 0 };   //
 function guestClock() {
   let c = $('#guest-clock');
   if (!c) { c = h('button', { id: 'guest-clock', class: 'guest-clock', type: 'button', title: 'Make a free account to keep playing', onclick: () => { pendingPlay = current && current.slug; openSignIn(true); } }); $('#stage').append(c); }
-  c.textContent = `🎟️ Free play ${mmss(guestLeft())}`;
+  c.textContent = `⏱ Try-out ${mmss(guestLeft())} · Sign up to keep playing`;
   c.classList.toggle('low', guestLeft() <= 60);
 }
 function guestStart() {
@@ -452,11 +462,11 @@ function guestOver() {
   guestStop(); stopGame(); playLabel();
   const d = h('dialog', { class: 'confirm gt-dialog' },
     h('div', { class: 'gt-big', text: '🎟️' }),
-    h('p', {}, h('b', { text: 'Your 5 free minutes for today are up!' })),
-    h('p', { text: 'Make a free account to keep playing. Your games and scores come with you, and you can join the leaderboards and online games.' }),
+    h('p', {}, h('b', { text: 'Your 5 try-out minutes for today are up!' })),
+    h('p', { text: 'Sign up to keep playing with no time limit. It’s free. Your games and scores come with you, and you can join the leaderboards and online games.' }),
     h('div', { class: 'si-actions' },
       h('button', { class: 'btn ghost', onclick: () => d.close() }, 'Later'),
-      h('button', { class: 'btn primary', onclick: () => { d.close(); pendingPlay = current && current.slug; openSignIn(true); } }, 'Make a free account')));
+      h('button', { class: 'btn primary', onclick: () => { d.close(); pendingPlay = current && current.slug; openSignIn(true); } }, 'Sign up (free)')));
   d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal();
 }
 // a locked game area asks for the sign-up window (message from games/guard.js, same site only)
