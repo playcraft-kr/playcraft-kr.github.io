@@ -418,7 +418,46 @@ function syncSave() { const on = current && isSaved(current.slug); const b = $('
 let pendingPlay = null;
 // games.json "soon": true = not open yet; only admins can play it (to test)
 const soonLocked = g => !!(g && g.soon && !(signedIn() && ACC.profile && ACC.profile.is_admin));
-function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : signedIn() ? '<span aria-hidden="true">▶</span> Play' : '<span aria-hidden="true">🔒</span> Sign in to play'; }
+function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Play free · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; }
+/* ---------- free play without an account: 5 minutes a day on this device, all games together ---------- */
+// Only counted while a game is on screen (tab visible). Leaderboards and online play still need an account.
+const GUEST_SECS = 300;
+const guestDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function guestUsed() { try { const g = JSON.parse(localStorage.getItem('zc.guest') || '{}'); return g.d === guestDay() ? +g.s || 0 : 0; } catch { return GUEST_SECS; } }
+function guestSave(s) { try { localStorage.setItem('zc.guest', JSON.stringify({ d: guestDay(), s: Math.round(s) })); } catch {} }
+const guestLeft = () => Math.max(0, GUEST_SECS - guestUsed());
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let guestTimer = null, guestOn = false;
+window.Zany = { guestOk: () => guestOn && !signedIn() && guestLeft() > 0 };   // games/guard.js asks this
+function guestClock() {
+  let c = $('#guest-clock');
+  if (!c) { c = h('button', { id: 'guest-clock', class: 'guest-clock', type: 'button', title: 'Make a free account to keep playing', onclick: () => { pendingPlay = current && current.slug; openSignIn(true); } }); $('#stage').append(c); }
+  c.textContent = `🎟️ Free play ${mmss(guestLeft())}`;
+  c.classList.toggle('low', guestLeft() <= 60);
+}
+function guestStart() {
+  guestStop(); guestOn = true; guestClock();
+  let last = Date.now();
+  guestTimer = setInterval(() => {
+    const now = Date.now(), dt = (now - last) / 1000; last = now;
+    if (signedIn()) { guestStop(); return; }          // signed in while playing: no more counting
+    if (!document.hidden && playing) guestSave(guestUsed() + dt);
+    guestClock();
+    if (guestLeft() <= 0) guestOver();
+  }, 1000);
+}
+function guestStop() { clearInterval(guestTimer); guestTimer = null; guestOn = false; const c = $('#guest-clock'); if (c) c.remove(); }
+function guestOver() {
+  guestStop(); stopGame(); playLabel();
+  const d = h('dialog', { class: 'confirm gt-dialog' },
+    h('div', { class: 'gt-big', text: '🎟️' }),
+    h('p', {}, h('b', { text: 'Your 5 free minutes for today are up!' })),
+    h('p', { text: 'Make a free account to keep playing. Your games and scores come with you, and you can join the leaderboards and online games.' }),
+    h('div', { class: 'si-actions' },
+      h('button', { class: 'btn ghost', onclick: () => d.close() }, 'Later'),
+      h('button', { class: 'btn primary', onclick: () => { d.close(); pendingPlay = current && current.slug; openSignIn(true); } }, 'Make a free account')));
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal();
+}
 // a locked game area asks for the sign-up window (message from games/guard.js, same site only)
 addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || e.data.pc !== 'signup') return;
@@ -647,7 +686,8 @@ async function playGame() {
 }
 async function playGameInner() {
   if (soonLocked(current)) { toast(`${current.title} is coming soon. Check back later!`); return; }
-  if (!signedIn()) {
+  if (!signedIn() && guestLeft() > 0) guestStart();
+  else if (!signedIn()) {
     pendingPlay = current.slug; openSignIn(false);
     $('#si-form .si-lead').textContent = `Sign in to play ${current.title}. New here? Make a free account — it only takes a minute.`;
     return;
@@ -688,7 +728,7 @@ function fitFrame() {
 new ResizeObserver(fitFrame).observe(document.querySelector('#stage'));
 // Player-made games can't use the site's storage inside the sandbox, so give them a temporary one.
 const SANDBOX_SHIM = '<script>(function(){var m={};var s={getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}};try{window.localStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(_){}}})();<\/script>';
-function stopGame() { stopCoinTimer(); endSession(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
+function stopGame() { stopCoinTimer(); endSession(); guestStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
 // "Big screen": the game fills the browser window, with a slim bar ABOVE the game (never on top of it).
 // We don't use the browser's own full screen, because there Esc both frees the mouse and exits full screen.
 // Here Esc belongs to the game only.

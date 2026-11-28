@@ -333,6 +333,10 @@ h2.sub{font-size:24px;margin:26px 0 14px}
   #cats-a .cat b{font-size:16px}
   #cats-a .cat span{font-size:12px}
 }
+/* free play clock (no account): top-right of the game */
+.guest-clock{position:absolute;top:10px;right:10px;z-index:5;border:0;border-radius:999px;padding:6px 12px;background:rgba(20,16,50,.78);color:#fff;font:800 14px/1.2 var(--f-body,system-ui);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.guest-clock.low{background:#e0336f}
+.stage.full .guest-clock{top:56px}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
