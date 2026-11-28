@@ -282,6 +282,7 @@ addEventListener('hashchange', () => { const d = document.querySelector('#signin
 
 function renderHome() {
   renderDaily();
+  $('#parent-strip').hidden = signedIn();   // shown to visitors who aren't signed in (parents usually aren't)
   perksBand();
   const played = playedList().map(bySlug).filter(Boolean);
   const fresh = freshList();

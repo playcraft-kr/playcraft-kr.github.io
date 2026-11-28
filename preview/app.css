@@ -378,6 +378,14 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .story{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:#f6f4ff;font-size:15px}
 .story[hidden]{display:none}
 @media (max-width:640px){.maker-how{display:none}}
+/* home: slim strip for parents (signed-out visitors) */
+.parent-strip{margin:14px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 16px;border-radius:16px;background:#e9fbef;border:2px solid #9be3b5;color:#0b4a24;text-decoration:none;font-weight:700;font-size:15px}
+.parent-strip[hidden]{display:none}
+.parent-strip .ps-who{font-weight:900}
+.parent-strip .ps-list{display:flex;flex-wrap:wrap;gap:4px 12px;flex:1}
+.parent-strip .ps-more{font-weight:900;text-decoration:underline}
+.parent-strip:hover{background:#dcf7e6}
+@media (max-width:640px){.parent-strip .ps-list span:nth-child(n+4){display:none}.parent-strip{font-size:14px}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
