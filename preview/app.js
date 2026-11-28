@@ -1356,7 +1356,8 @@ function countIt(kind, slug) {
 }
 /* send a game to a friend: the phone's share sheet, or copy the link */
 /* ---------- Today's challenge: one game a day for everyone, today's best scores, and a 🔥 streak ---------- */
-// The game changes at midnight (player's own time). Playing it for 1 minute keeps the streak going (saved on this device).
+// The game changes at midnight (player's own time). Playing it keeps the streak going (saved on this device).
+// Inside, it counts after 1 minute of play so a quick tap-and-leave doesn't count; the page doesn't mention the minute.
 const dayNum = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
 const dailyGame = () => { const l = MAIN().filter(g => !g.soon && !g.community); return l.length ? l[dayNum() % l.length] : null; };
 const streakKey = () => 'zc.streak.' + ((signedIn() && ACC.profile && ACC.profile.username) || 'guest');
@@ -1383,7 +1384,7 @@ async function renderDaily() {
     h('div', { class: 'daily-copy' },
       h('p', { class: 'daily-kick', text: '🔥 Today’s challenge' }),
       h('h2', { id: 'daily-h', text: g.title }),
-      h('p', { class: 'daily-sub', text: s.today ? `Done for today! Your streak: ${s.n} day${s.n === 1 ? '' : 's'} 🔥` : s.n ? `Play it for 1 minute today to keep your ${s.n}-day streak 🔥` : 'Play it for 1 minute today to start a streak 🔥' }),
+      h('p', { class: 'daily-sub', text: s.today ? `Done for today! Your streak: ${s.n} day${s.n === 1 ? '' : 's'} 🔥` : s.n ? `Play it today to keep your ${s.n}-day streak 🔥` : 'Play it today to start a streak 🔥' }),
       h('a', { class: 'btn primary', href: '#/game/' + g.slug }, s.today ? '▶ Play again' : '▶ Play today’s game'),
       next ? h('p', { class: 'daily-next', text: `Tomorrow: ${next.title}` }) : null),
     unit ? h('div', { class: 'daily-top' }, h('p', { class: 'daily-kick', text: '🏆 Today’s best' }), board) : null);
