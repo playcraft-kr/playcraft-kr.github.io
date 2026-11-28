@@ -358,6 +358,20 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .daily-board li{display:grid;grid-template-columns:28px 1fr auto;gap:6px;align-items:center;font-size:15px}
 .daily-board li.muted{display:block;color:var(--ink-2);font-size:14px}
 @media (max-width:760px){.daily{grid-template-columns:84px 1fr;padding:14px}.daily-art img{width:84px;height:84px}.daily-top{grid-column:1/-1}}
+/* level and badges (My Games) */
+.level-panel[hidden]{display:none}
+.level-panel h3.sub{margin:18px 0 0}
+.lv-top{display:flex;gap:18px;align-items:center}
+.lv-num{width:84px;height:84px;border-radius:22px;background:linear-gradient(135deg,#5b3fd0,#9c7bff);color:#fff;display:grid;place-items:center;align-content:center;flex:none;box-shadow:var(--shadow)}
+.lv-num small{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}.lv-num b{font-size:36px;line-height:1}
+.lv-bar-wrap{flex:1;min-width:0}.lv-bar-wrap h2{margin:0 0 6px;font-size:20px}
+.lv-bar{height:14px;border-radius:999px;background:var(--bg-2,#ece8ff);overflow:hidden}.lv-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffc23d,#ff7aa8);border-radius:999px}
+.lv-bar-wrap .note{margin:6px 0 0;font-size:13px}
+.badge-grid{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.badge-grid li{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:#fff7e0;border:2px solid #ffd76a}
+.badge-grid li .b-emo{font-size:28px;grid-row:span 2}.badge-grid li small{color:var(--ink-2);font-size:12px}
+.badge-grid li.locked{background:var(--bg-2,#f2f0fa);border-color:transparent;filter:grayscale(1);opacity:.65}
+.acct-lv{margin-left:6px;background:#ffc23d;color:#1d1b3a;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }

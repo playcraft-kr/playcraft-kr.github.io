@@ -124,6 +124,9 @@ const Account = {
   async setLearnMode(pin, on) { const { data, error } = await sb.rpc('set_learn_mode', { p_pin: pin, p_on: !!on }); if (error) throw error; if (data === 'ok') { await loadProfile(); emit(); } return data; },
   // ---- parent e-mail consent (under 13) ----
   async requestParentConsent(email) { const { data, error } = await sb.rpc('request_parent_consent', { p_email: email }); if (error) throw error; return data || {}; },
+  // Levels, badges and the Today's challenge streak (supabase/035). Before 035 is run these fail and the page uses this device only.
+  async myProgress() { if (!user) return null; const { data, error } = await sb.rpc('my_progress'); if (error) throw error; return data || null; },
+  async streakMark(day) { if (!user) return null; const { data, error } = await sb.rpc('streak_mark', { p_day: day }); if (error) throw error; return data || null; },
   async myParentConsent() { const { data, error } = await sb.rpc('my_parent_consent'); if (error) throw error; return (data && data[0]) || null; },
   async adminParentConsents() { const { data, error } = await sb.rpc('admin_parent_consents'); if (error) throw error; return data || []; },
   async adminSetApproved(id, value) { const { error } = await sb.rpc('admin_set_approved', { target: id, value }); if (error) throw error; },

@@ -50,8 +50,60 @@ function toggleSave(s) {
 }
 function markPlayed(s) { const l = store.get('played').filter(x => x !== s); l.unshift(s); store.set('played', l.slice(0, 12)); }
 async function refreshAccountData() {
-  if (!signedIn()) { cloudSaved = []; cloudStats = null; return; }
+  if (!signedIn()) { cloudSaved = []; cloudStats = null; loadProgress(); return; }
   try { [cloudSaved, cloudStats] = await Promise.all([ACC.savedList(), ACC.stats()]); cloudSaved = cloudSaved || []; } catch {}
+  loadProgress();
+}
+/* ---------- level and badges: worked out from play time, games tried, streak, ideas and #1 places (supabase/035) ---------- */
+let PROG = null;
+async function loadProgress() {
+  if (!signedIn() || !ACC.myProgress) { PROG = null; renderLevel(); return; }
+  try { PROG = await ACC.myProgress(); } catch { PROG = null; }
+  renderLevel(); newBadges(); if (!$('#v-home').hidden) renderDaily();
+}
+function progressNums(P) {
+  const mins = Math.floor((+P.secs || 0) / 60), tried = Object.keys(P.games || {}).length, best = (P.streak && +P.streak.best) || 0;
+  const firsts = (P.firsts || []).length, ideas = +P.ideas || 0;
+  const xp = mins + 25 * tried + 10 * best + 5 * ideas + 50 * firsts;
+  let lv = 1; while (xp >= 25 * lv * (lv + 1)) lv++;           // Level 2 at 50 XP, 3 at 150, 4 at 300, 5 at 500…
+  const from = 25 * (lv - 1) * lv, to = 25 * lv * (lv + 1);
+  return { mins, tried, best, firsts, ideas, xp, lv, from, to };
+}
+const BADGES = [
+  ['first', '🎮', 'First game', 'Play any game', n => n.tried >= 1],
+  ['explorer', '🧭', 'Explorer', 'Try 5 different games', n => n.tried >= 5],
+  ['all', '🌍', 'Tried them all', 'Play every open game', n => n.tried >= MAIN().filter(g => !g.soon && !g.community).length],
+  ['hour', '⏱️', 'One hour', 'Play for 1 hour in total', n => n.mins >= 60],
+  ['ten', '⏰', 'Ten hours', 'Play for 10 hours in total', n => n.mins >= 600],
+  ['streak3', '🔥', '3-day streak', 'Play Today’s challenge 3 days in a row', n => n.best >= 3],
+  ['streak7', '🔥', '7-day streak', 'Play Today’s challenge 7 days in a row', n => n.best >= 7],
+  ['idea', '💡', 'Idea maker', 'Share an idea for a game', n => n.ideas >= 1],
+  ['top', '🏆', 'Number one', 'Be #1 on a game’s leaderboard', n => n.firsts >= 1],
+];
+function renderLevel() {
+  const panel = $('#my-level'), chip = $('#acct-lv');
+  if (!PROG || !signedIn()) { if (panel) panel.hidden = true; if (chip) chip.remove(); return; }
+  const n = progressNums(PROG), pct = Math.round(100 * (n.xp - n.from) / (n.to - n.from));
+  let c = chip; if (!c) { c = h('span', { id: 'acct-lv', class: 'acct-lv' }); $('#acct-label').after(c); }
+  c.textContent = 'Lv ' + n.lv;
+  panel.hidden = false;
+  panel.replaceChildren(
+    h('div', { class: 'lv-top' }, h('div', { class: 'lv-num' }, h('small', { text: 'Level' }), h('b', { text: n.lv })),
+      h('div', { class: 'lv-bar-wrap' }, h('h2', { id: 'lv-h', text: `${n.xp} XP` }),
+        h('div', { class: 'lv-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct }, h('i', { style: `width:${pct}%` })),
+        h('p', { class: 'note', text: `${n.to - n.xp} XP to Level ${n.lv + 1}. You get XP for every minute you play, each new game you try, your longest streak, ideas and #1 places.` }))),
+    h('h3', { class: 'sub', text: `Badges · ${BADGES.filter(b => b[4](n)).length} of ${BADGES.length}` }),
+    h('ul', { class: 'badge-grid' }, ...BADGES.map(([id, emo, name, how, ok]) => h('li', { class: ok(n) ? 'got' : 'locked', title: how },
+      h('span', { class: 'b-emo', text: emo }), h('b', { text: name }), h('small', { text: ok(n) ? 'Earned!' : how })))));
+}
+function newBadges() {
+  if (!PROG || !signedIn() || !ACC.profile) return;
+  const n = progressNums(PROG), got = BADGES.filter(b => b[4](n)).map(b => b[0]), key = 'zc.badges.' + ACC.profile.username;
+  let seen = null; try { seen = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
+  try { localStorage.setItem(key, JSON.stringify(got)); } catch {}
+  if (!seen) return;                                  // first time on this device: no pile of old badges
+  const fresh = BADGES.filter(b => got.includes(b[0]) && !seen.includes(b[0]));
+  if (fresh.length) toast(`🏅 New badge: ${fresh.map(b => b[1] + ' ' + b[2]).join(', ')}!`);
 }
 const fmtTime = sec => { sec = Math.round(sec || 0); if (sec < 60) return `${sec}s`; const m = Math.floor(sec / 60); if (m < 60) return `${m} min`; return `${Math.floor(m / 60)} h ${m % 60} min`; };
 
@@ -1361,11 +1413,15 @@ function countIt(kind, slug) {
 const dayNum = (d = new Date()) => Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
 const dailyGame = () => { const l = MAIN().filter(g => !g.soon && !g.community); return l.length ? l[dayNum() % l.length] : null; };
 const streakKey = () => 'zc.streak.' + ((signedIn() && ACC.profile && ACC.profile.username) || 'guest');
-function streak() { try { const s = JSON.parse(localStorage.getItem(streakKey()) || '{}'); const t = dayNum(); return { n: s.d === t || s.d === t - 1 ? +s.n || 0 : 0, today: s.d === t }; } catch { return { n: 0, today: false }; } }
+function streak() {
+  const t0 = dayNum();
+  if (signedIn() && PROG && PROG.streak) { const k = PROG.streak; return { n: k.last_day === t0 || k.last_day === t0 - 1 ? +k.n || 0 : 0, today: k.last_day === t0 }; }
+  try { const s = JSON.parse(localStorage.getItem(streakKey()) || '{}'); const t = dayNum(); return { n: s.d === t || s.d === t - 1 ? +s.n || 0 : 0, today: s.d === t }; } catch { return { n: 0, today: false }; } }
 function markStreak() {
   const t = dayNum(), s = streak(); if (s.today) return;
   try { localStorage.setItem(streakKey(), JSON.stringify({ d: t, n: s.n + 1 })); } catch {}
   toast(`🔥 Today's challenge done! Streak: ${s.n + 1} day${s.n + 1 === 1 ? '' : 's'}`);
+  if (signedIn() && ACC.streakMark) ACC.streakMark(t).then(r => { if (r && PROG) PROG.streak = r; renderLevel(); newBadges(); }).catch(() => {});
   if (!$('#v-home').hidden) renderDaily();
 }
 let dailyWatch = null;
