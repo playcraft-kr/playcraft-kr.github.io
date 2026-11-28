@@ -24,6 +24,7 @@ No key (for example a cloud window)? Ask the user to paste the open requests fro
 
 ## 3. Publishing
 - Bump the game's `version` in `games.json` (a whole number, used to load fresh files) **and** its `ver` (what players see, like `1.7`): a normal update adds 0.1 (`1.7` → `1.8`, `1.9` → `1.10`), a big update goes to the next whole number (`1.8` → `2.0`). Then set `"updated": "YYYY-MM-DD"` and a short `notes`. `notes` is shown to kids on the home page ("What's new"): one short, friendly sentence a kid understands (no word lists, dates or technical details).
+- Optional `story` in `games.json`: one short line the game's maker wrote about the game (shown as “From Hugo: …” on the game page). Only use the maker's own words; never write or invent one.
 - Players see **nicknames**, never sign-in IDs: leaderboards use `data.nick` (the server adds it to every `rank` row), ideas show `nickname`.
 - After changing `preview/app.css|app.js|account.js|index.html`, run `./stamp.sh`. It also rebuilds the top `index.html` (the site opens straight at zanycade.com/ from it): never edit the top `index.html` by hand.
 - After changing `games.json` too, run `./stamp.sh`: it also rebuilds the search pages `play/<slug>/` and `sitemap.xml` (made by `build_pages.py`; never edit them by hand), then `git add play sitemap.xml` with your change.

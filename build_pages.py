@@ -45,7 +45,7 @@ def card(g, up):
     return f'<li><a href="{up}play/{g["slug"]}/"><img src="{up}{esc(g.get("cover"))}" alt="" loading="lazy">{esc(g["title"])}</a></li>'
 
 today = datetime.date.today().isoformat()
-urls = [(SITE + '/', today), (SITE + '/play/', today), (SITE + '/learning.html', None), (SITE + '/privacy.html', None), (SITE + '/terms.html', None)]
+urls = [(SITE + '/', today), (SITE + '/play/', today), (SITE + '/learning.html', None), (SITE + '/make.html', None), (SITE + '/privacy.html', None), (SITE + '/terms.html', None)]
 for g in games:
     slug, url = g['slug'], f'{SITE}/play/{g["slug"]}/'
     img = f'{SITE}/{g.get("wide") or g.get("cover")}'

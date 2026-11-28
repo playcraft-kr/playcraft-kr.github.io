@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="preview/app.css?v=20261128155709">
+<link rel="stylesheet" href="preview/app.css?v=20261128161658">
 </head>
 <body>
 <a class="skip" href="#main">Skip to games</a>
@@ -97,7 +97,7 @@
       <div class="maker-copy">
         <h2>Make a game. Share it. Make it better.</h2>
         <p>Made your own HTML game? Send it in. After an admin checks it, it appears here with <strong>“Made by” and your nickname</strong> for everyone to play.</p>
-        <a class="btn primary" href="#/submit">📤 Submit your game</a>
+        <div class="maker-cta"><a class="btn primary" href="#/submit">📤 Submit your game</a><a class="maker-how" href="make.html">How to make a game →</a></div>
         <ol class="steps">
           <li><b>1</b><span><strong>Build</strong>Any game that runs as one HTML file</span></li>
           <li><b>2</b><span><strong>Review</strong>An admin plays it, then publishes it</span></li>
@@ -308,6 +308,7 @@
         <ul class="keys" id="keys"></ul>
         <p class="tip" id="tip"></p>
         <p class="device" id="device"></p>
+        <p class="story" id="story" hidden></p>
       </aside>
     </div>
     <div class="game-bar">
@@ -352,7 +353,7 @@
 <footer class="foot">
   <div class="foot-in">
     <div class="foot-brand"><img src="img/app/icon-512.png" alt="" width="40" height="40"><div><strong>Zanycade</strong><span>Make it. Play it. Make it better.</span></div></div>
-    <nav aria-label="Footer"><a href="#/">Games</a><a href="#/categories">Categories</a><a href="#/about">About</a><a href="play/">Game list</a><a href="terms.html">Terms of Use</a><a href="privacy.html">Privacy</a><a href="learning.html">For parents</a><a href="credits.html">Credits</a></nav>
+    <nav aria-label="Footer"><a href="#/">Games</a><a href="#/categories">Categories</a><a href="#/about">About</a><a href="play/">Game list</a><a href="make.html">Make a game</a><a href="terms.html">Terms of Use</a><a href="privacy.html">Privacy</a><a href="learning.html">For parents</a><a href="credits.html">Credits</a></nav>
     <p class="legal">© 2026 Zanycade. All rights reserved. Games are original works — play them here, but please don’t copy, re-upload or sell them. See the <a href="terms.html">Terms of Use</a> and <a href="privacy.html">Privacy Policy</a>.</p>
   </div>
 </footer>
@@ -426,7 +427,7 @@
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="preview/account.js?v=20261128155709"></script>
-<script src="preview/app.js?v=20261128155709"></script>
+<script src="preview/account.js?v=20261128161658"></script>
+<script src="preview/app.js?v=20261128161658"></script>
 </body>
 </html>

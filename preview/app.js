@@ -267,6 +267,7 @@ function route() {
   document.title = 'Zanycade — Free Original Browser Games';
   if (p0 === 'game' && bySlug(arg)) return openGame(bySlug(arg));
   if (p0 === 'categories') { show('categories', 'categories'); return; }
+  if (p0 === 'maker') { const mine = MAIN().filter(g => g.author === arg); const nm = (mine[0] && (mine[0].authorName || mine[0].author)) || arg; return openList(`🎨 Games made by ${nm}`, mine, 'home'); }
   if (p0 === 'cat') return openList(arg === 'Online' ? '👥 Play online together' : `${arg} games`, MAIN().filter(g => inCat(g, arg)), 'categories');
   if (p0 === 'search' && !arg.trim()) { location.hash = '#/'; return; }
   if (p0 === 'search') { q.value = arg; return openList(`Results for “${arg}”`, search(arg), null, arg); }
@@ -456,7 +457,10 @@ function openGame(g) {
   $('#req-btn').hidden = !(signedIn() && ACC.profile && ACC.profile.is_admin);
   lockBand();
   showCoins();
-  $('#g-meta').textContent = `${madeBy(g)} · v${verOf(g)} · ${g.cats.join(', ')}${g.multiplayer ? ' · 👥 Online' : ''}`;
+  $('#g-meta').replaceChildren(g.author ? h('a', { class: 'by-link', href: '#/maker/' + encodeURIComponent(g.author), text: madeBy(g) }) : madeBy(g),
+    ` · v${verOf(g)} · ${g.cats.join(', ')}${g.multiplayer ? ' · 👥 Online' : ''}`);
+  // "From the maker": a line the game's maker wrote about it (games.json "story"); hidden when there is none
+  const st = $('#story'); if (st) { st.hidden = !g.story; st.replaceChildren(...(g.story ? [h('b', { text: `✏️ From ${g.authorName || g.author || 'the maker'}: ` }), g.story] : [])); }
   const alt = GAMES.find(x => x.variantOf === g.slug) || bySlug(g.variantOf);
   const meta = $('#g-meta'); meta.querySelectorAll('.alt-lang').forEach(n => n.remove());
   if (alt) meta.append(' · ', h('a', { class: 'alt-lang', href: '#/game/' + alt.slug, text: alt.lang === 'Korean' ? '🇰🇷 Play in Korean' : '🇺🇸 Play in English' }));

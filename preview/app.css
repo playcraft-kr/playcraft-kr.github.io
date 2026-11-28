@@ -372,6 +372,12 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .badge-grid li .b-emo{font-size:28px;grid-row:span 2}.badge-grid li small{color:var(--ink-2);font-size:12px}
 .badge-grid li.locked{background:var(--bg-2,#f2f0fa);border-color:transparent;filter:grayscale(1);opacity:.65}
 .acct-lv{margin-left:6px;background:#ffc23d;color:#1d1b3a;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900}
+.maker-cta{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.maker-how{color:#fff;font-weight:800;text-decoration:underline}
+.by-link{color:inherit;font-weight:800;text-decoration:underline;text-decoration-color:rgba(91,63,208,.4)}
+.story{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:#f6f4ff;font-size:15px}
+.story[hidden]{display:none}
+@media (max-width:640px){.maker-how{display:none}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
