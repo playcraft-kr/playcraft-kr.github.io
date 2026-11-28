@@ -204,7 +204,8 @@ function show(v, nav) {
 function route() {
   if (!GAMES.length) return;
   closeSuggest();
-  const raw = location.hash.replace(/^#\/?/, '');
+  const [raw, qs = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  readChallenge(raw, qs);
   let dec; try { dec = decodeURIComponent(raw); } catch { dec = raw; }
   const [p0, ...rest] = dec.split('/');
   const arg = rest.join('/');
@@ -384,7 +385,7 @@ function keyCaps(text) {
 }
 function openGame(g) {
   if (current !== g) stopGame();
-  current = g; document.title = `${g.title} · Zanycade`; playLabel(); renderComments();
+  current = g; document.title = `${g.title} · Zanycade`; playLabel(); renderComments(); showChallenge();
   setTimeout(() => { if (current === g) countIt('open', g.slug); }, 1500);
   $('#crumbs').replaceChildren(h('a', { href: '#/', text: 'Home' }), h('span', { 'aria-hidden': 'true', text: '›' }), h('a', { href: '#/cat/' + encodeURIComponent(g.cats[0]), text: g.cats[0] }), h('span', { 'aria-hidden': 'true', text: '›' }), h('span', { 'aria-current': 'page', text: g.title }));
   const wb = wideOf(g); $('#start-bg').hidden = !wb; if (wb) $('#start-bg').src = wb;
@@ -1343,6 +1344,59 @@ function countIt(kind, slug) {
   ACC.logCount(kind, slug).catch(() => {});
 }
 /* send a game to a friend: the phone's share sheet, or copy the link */
+/* ---------- "Beat my score!" challenge links ---------- */
+// Games that keep the player's best as a number (data.s) on their leaderboard row. The site reads it, so the games
+// themselves don't change. A link looks like #/game/tower-stack?beat=12&by=Nick (a nickname, never a sign-in ID).
+const CHALLENGE = { 'tower-stack': 'floors', 'merge-2048': 'points', 'five-cuts': 'points', 'event-horizon': 'points' };
+let chal = null, chalTimer = null;
+function readChallenge(path, qs) {
+  const m = path.match(/^game\/([a-z0-9-]+)$/); if (!m || !qs) return;
+  const p = new URLSearchParams(qs), beat = Math.floor(+p.get('beat'));
+  if (CHALLENGE[m[1]] && beat > 0 && beat < 1e9) chal = { slug: m[1], beat, by: String(p.get('by') || 'A friend').replace(/[<>]/g, '').slice(0, 24) || 'A friend', won: false };
+}
+async function myBest(slug) {
+  if (!signedIn() || !ACC.profile) return null;
+  try { const d = await ACC.kvGet(slug, 'rank', ACC.profile.username); return d && +d.s > 0 ? +d.s : null; } catch { return null; }
+}
+function chalBand() {
+  let b = $('#chal-band');
+  if (!b) { b = h('div', { id: 'chal-band', class: 'chal-band', role: 'status' }); $('#stage').before(b); }
+  return b;
+}
+async function showChallenge() {
+  const g = current; $('#chal-btn').hidden = !(g && CHALLENGE[g.slug]);
+  clearInterval(chalTimer); const old = $('#chal-band');
+  if (!g || !chal || chal.slug !== g.slug) { if (old) old.remove(); return; }
+  const unit = CHALLENGE[g.slug], b = chalBand();
+  const draw = best => {
+    if (chal.won || (best != null && best > chal.beat)) {
+      chal.won = true; clearInterval(chalTimer);
+      b.className = 'chal-band won';
+      b.replaceChildren(h('span', { text: `🎉 You beat ${chal.by}! Your best: ${best} ${unit}.` }), h('button', { class: 'btn primary small', onclick: sendChallenge }, '🏆 Send your score back'));
+    } else {
+      b.className = 'chal-band';
+      b.replaceChildren(h('span', {}, '🏆 ', h('b', { text: chal.by }), ` scored ${chal.beat} ${unit}. Can you beat it?`),
+        h('small', { text: signedIn() ? (best != null ? `Your best so far: ${best}` : 'Play and see!') : 'Sign in to save your score and see if you won.' }));
+    }
+  };
+  draw(await myBest(g.slug));
+  if (!chal.won) chalTimer = setInterval(async () => { if (current !== g || !chal) return clearInterval(chalTimer); if (signedIn()) draw(await myBest(g.slug)); }, 10000);
+}
+async function sendChallenge() {
+  const g = current; if (!g || !CHALLENGE[g.slug]) return;
+  if (!signedIn()) { toast('Sign in and play to set a score your friends can try to beat.'); return; }
+  if (ACC.profile && ACC.profile.approved === false) { toast('Scores are saved after your parent says OK. Ask your parent first!'); return; }
+  const best = await myBest(g.slug);
+  if (best == null) { toast(`Play ${g.title} first to set your best score!`); return; }
+  countIt('share', g.slug);
+  const nick = (ACC.profile && ACC.profile.nickname) || 'A friend', unit = CHALLENGE[g.slug];
+  const url = `${location.origin}${location.pathname}#/game/${g.slug}?beat=${best}&by=${encodeURIComponent(nick)}`;
+  const text = `I got ${best} ${unit} in ${g.title} on Zanycade. Can you beat me? 🏆`;
+  if (navigator.share) { try { await navigator.share({ title: g.title, text: `${text}\n${url}` }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Challenge copied! Paste it in a message to your friend.'); }
+  catch { infoDialog('Send this challenge to your friend', `${text}\n${url}`); }
+}
+$('#chal-btn').addEventListener('click', sendChallenge);
 document.querySelectorAll('.js-share').forEach(btn => btn.addEventListener('click', async () => {
   if (!current) return;
   countIt('share', current.slug);
