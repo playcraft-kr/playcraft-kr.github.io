@@ -635,3 +635,37 @@ textarea.ask-input{width:100%;box-sizing:border-box;font:inherit;border:2px soli
 
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .best-pop{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;border:0;border-radius:999px;padding:9px 16px;background:#ffc23d;color:#1d1b3a;font:900 15px/1.2 var(--f-body,system-ui);box-shadow:0 4px 0 #c98a00,0 6px 18px rgba(0,0,0,.3);cursor:pointer}
+/* ---------- badges: tiered cards that flip from their locked back to the front ---------- */
+.bdg-cat{margin-top:16px}
+.bdg-cat h4{margin:0 0 8px;font-size:17px;display:flex;gap:10px;align-items:baseline}
+.bdg-cat h4 .count{font-size:13px;color:var(--ink-2);font-weight:800}
+.bdg-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
+.bdg{perspective:900px;height:150px}
+.bdg-in{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.3,1.4,.5,1)}
+.bdg.locked .bdg-in{transform:rotateY(180deg)}
+.bdg-f,.bdg-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;display:grid;justify-items:center;align-content:center;gap:3px;padding:10px 8px;text-align:center;overflow:hidden}
+.bdg-b{transform:rotateY(180deg);background:repeating-linear-gradient(135deg,#2a2552 0 10px,#241f48 10px 20px);color:#c9c3ef;border:2px solid #3b3570}
+.bdg-b .bdg-lock{font-size:26px;filter:grayscale(1) brightness(1.4);opacity:.8}
+.bdg-b b{font-size:12.5px;color:#e6e2ff;line-height:1.2}.bdg-b small{font-size:11px;line-height:1.25;color:#a9a2d8}
+.bdg-f b{font-size:13px;line-height:1.2;color:#1d1b3a}.bdg-f small{font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.bdg-emo{font-size:40px;line-height:1;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25));animation:bdgBob 3s ease-in-out infinite}
+@keyframes bdgBob{50%{transform:translateY(-3px) scale(1.04)}}
+.t-bronze .bdg-f{background:radial-gradient(circle at 50% 30%,#ffe6cc,#f0b07a 70%,#c97a3c);border:3px solid #b8682c;box-shadow:inset 0 0 0 2px #ffd9b0}
+.t-bronze .bdg-f small{color:#7a3f12}
+.t-silver .bdg-f{background:radial-gradient(circle at 50% 30%,#ffffff,#dfe5ef 65%,#a9b4c6);border:3px solid #8e9ab0;box-shadow:inset 0 0 0 2px #fff}
+.t-silver .bdg-f small{color:#4a566e}
+.t-gold .bdg-f{background:radial-gradient(circle at 50% 30%,#fff7cc,#ffd84d 60%,#e0a400);border:3px solid #c48a00;box-shadow:inset 0 0 0 2px #fff1a8,0 0 14px rgba(255,200,40,.55)}
+.t-gold .bdg-f small{color:#6b4a00}
+.t-platinum .bdg-f{background:radial-gradient(circle at 50% 30%,#f2fffd,#a8f0e6 55%,#5ec8d8);border:3px solid #2aa3b8;box-shadow:inset 0 0 0 2px #e0fffb,0 0 16px rgba(80,220,230,.6)}
+.t-platinum .bdg-f small{color:#0d5d6b}
+.t-legend .bdg-f{background:conic-gradient(from 0deg,#ff7aa8,#ffc23d,#7cf0c0,#7ab8ff,#c18bff,#ff7aa8);border:3px solid #fff;box-shadow:0 0 18px rgba(193,139,255,.8),inset 0 0 0 3px rgba(255,255,255,.6)}
+.t-legend .bdg-f::before{content:"";position:absolute;inset:6px;border-radius:13px;background:rgba(255,255,255,.72)}
+.t-legend .bdg-f>*{position:relative}.t-legend .bdg-f small{color:#6d2bb8}
+.t-gold .bdg-f::after,.t-platinum .bdg-f::after,.t-legend .bdg-f::after{content:"";position:absolute;top:-60%;left:-70%;width:40%;height:220%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:rotate(20deg);animation:bdgShine 3.2s ease-in-out infinite}
+@keyframes bdgShine{0%,55%{left:-70%}100%{left:130%}}
+.bdg.flipping .bdg-f{animation:bdgPop 1.2s ease-out}
+.bdg.flipping::after{content:"✨";position:absolute;font-size:30px;animation:bdgSpark 1.2s ease-out forwards;pointer-events:none}
+.bdg{position:relative}
+@keyframes bdgPop{0%{filter:brightness(2.2)}60%{filter:brightness(1.15)}100%{filter:none}}
+@keyframes bdgSpark{0%{opacity:1;transform:translate(40px,40px) scale(.4)}100%{opacity:0;transform:translate(40px,-30px) scale(1.6)}}
+@media (prefers-reduced-motion:reduce){.bdg-in{transition:none}.bdg-emo,.bdg-f::after{animation:none}}

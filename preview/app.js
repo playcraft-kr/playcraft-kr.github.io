@@ -59,27 +59,50 @@ let PROG = null;
 async function loadProgress() {
   if (!signedIn() || !ACC.myProgress) { PROG = null; renderLevel(); return; }
   try { PROG = await ACC.myProgress(); } catch { PROG = null; }
+  if (PROG && ACC.loadSave) {   // learning games' own saves (the player's own rows): Word League answers, Math Space War problems
+    const [wl, ms] = await Promise.all([ACC.loadSave('ssat-word-league').catch(() => null), ACC.loadSave('math-space-war').catch(() => null)]);
+    let n = 0, r = 0, g = 0; const docs = wl && wl.data && wl.data.docs;
+    if (docs && typeof docs === 'object') for (const [k, v] of Object.entries(docs)) if (/studylog\/\d{4}-\d\d-\d\d$/.test(k) && v) { n += +v.n || 0; r += +v.r || 0; g += +v.g || 0; }
+    let sv = null; try { sv = ms && ms.data && ms.data.save ? JSON.parse(ms.data.save) : null; } catch {}
+    PROG.wl = { n, r, g }; PROG.msw = { solved: (sv && +sv.solved) || 0, correct: (sv && +sv.correct) || 0 };
+  }
   renderLevel(); newBadges(); if (!$('#v-home').hidden) renderDaily();
 }
 function progressNums(P) {
   const mins = Math.floor((+P.secs || 0) / 60), tried = Object.keys(P.games || {}).length, best = (P.streak && +P.streak.best) || 0;
-  const firsts = (P.firsts || []).length, ideas = +P.ideas || 0;
+  const firstList = P.firsts || [], firsts = firstList.length, ideas = +P.ideas || 0;
   const xp = mins + 25 * tried + 10 * best + 5 * ideas + 50 * firsts;
   let lv = 1; while (xp >= 25 * lv * (lv + 1)) lv++;           // Level 2 at 50 XP, 3 at 150, 4 at 300, 5 at 500…
   const from = 25 * (lv - 1) * lv, to = 25 * lv * (lv + 1);
-  return { mins, tried, best, firsts, ideas, xp, lv, from, to };
+  const gm = slug => Math.floor((+(P.games || {})[slug] || 0) / 60);
+  return { mins, tried, best, firsts, firstList, ideas, xp, lv, from, to, gm, wl: P.wl || { n: 0, r: 0, g: 0 }, msw: P.msw || { solved: 0 } };
 }
-const BADGES = [
-  ['first', '🎮', 'First game', 'Play any game', n => n.tried >= 1],
-  ['explorer', '🧭', 'Explorer', 'Try 5 different games', n => n.tried >= 5],
-  ['all', '🌍', 'Tried them all', 'Play every open game', n => n.tried >= MAIN().filter(g => !g.soon && !g.community).length],
-  ['hour', '⏱️', 'One hour', 'Play for 1 hour in total', n => n.mins >= 60],
-  ['ten', '⏰', 'Ten hours', 'Play for 10 hours in total', n => n.mins >= 600],
-  ['streak3', '🔥', '3-day streak', 'Play Today’s challenge 3 days in a row', n => n.best >= 3],
-  ['streak7', '🔥', '7-day streak', 'Play Today’s challenge 7 days in a row', n => n.best >= 7],
-  ['idea', '💡', 'Idea maker', 'Share an idea for a game', n => n.ideas >= 1],
-  ['top', '🏆', 'Number one', 'Be #1 on a game’s leaderboard', n => n.firsts >= 1],
-];
+/* ---------- 100+ badges in 5 tiers (Bronze → Legend). Locked badges show their back; a new one flips over. ---------- */
+const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'legend'], TIER_NAME = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum', legend: 'Legend' };
+const tierAt = (i, len) => TIERS[Math.min(4, Math.floor(5 * i / len))];
+const hrs = m => m < 60 ? `${m} min` : `${m / 60} hour${m === 60 ? '' : 's'}`;
+function badgeList() {
+  const L = [], add = (cat, id, emo, name, how, ok, tier) => L.push({ cat, id, emo, name, how, ok, tier });
+  const ladder = (cat, key, emo, steps, nameOf, howOf, val) => steps.forEach((t, i) => add(cat, `${key}${t}`, Array.isArray(emo) ? emo[Math.min(emo.length - 1, Math.floor(emo.length * i / steps.length))] : emo, nameOf(t, i), howOf(t), n => val(n) >= t, tierAt(i, steps.length)));
+  ladder('🎮 Play time', 'time', ['⏱️', '⏰', '⌛', '🕰️', '🌌'], [10, 30, 60, 120, 180, 300, 600, 1200, 3000, 6000],
+    (t, i) => ['Warm-up', 'Getting going', 'One hour', 'Two hours', 'Three hours', 'Five hours', 'Ten hours', 'Twenty hours', 'Fifty hours', 'Hundred hours'][i], t => `Play for ${hrs(t)} in total`, n => n.mins);
+  const open = MAIN().filter(g => !g.soon && !g.community);
+  ladder('🧭 Explorer', 'tried', ['🧭', '🗺️', '🌍', '🚀'], [1, 2, 3, 4, 5, 6, 7, Math.max(8, open.length)],
+    (t, i) => i === 7 ? 'Tried them all' : ['First game', 'Second game', 'Explorer', 'Adventurer', 'Pathfinder', 'Globetrotter', 'Voyager'][i], t => `Try ${t} different game${t === 1 ? '' : 's'}`, n => n.tried);
+  for (const g of open) ladder('🕹️ Game masters', `g-${g.slug}-`, g.emoji || '🎮', [10, 60, 300, 1200],
+    (t, i) => `${g.title} ${['Rookie', 'Fan', 'Pro', 'Legend'][i]}`, t => `Play ${g.title} for ${hrs(t)}`, n => n.gm(g.slug));
+  ladder('🔥 Streaks', 'streak', ['🔥', '🔥', '☄️', '🌋'], [2, 3, 5, 7, 10, 14, 21, 30, 50, 100],
+    t => `${t}-day streak`, t => `Play Today’s challenge ${t} days in a row`, n => n.best);
+  ladder('⭐ Levels', 'lv', ['⭐', '🌟', '💫', '👑'], [2, 3, 4, 5, 7, 10, 15, 20, 25, 30, 40, 50], t => `Level ${t}`, t => `Reach Level ${t}`, n => n.lv);
+  ladder('📖 Word League', 'wl', ['📗', '📘', '📙', '📚', '🎓'], [25, 100, 250, 500, 1000, 2500, 5000], t => `${t} words`, t => `Answer ${t} questions in Word League`, n => n.wl.n);
+  ladder('📖 Word League', 'wlg', ['🌱', '🌿', '🌳', '🏛️'], [5, 25, 50, 100, 250, 500], t => `${t} words mastered`, t => `Master ${t} words in Word League`, n => n.wl.g);
+  ladder('🧮 Math Space War', 'msw', ['➕', '✖️', '📐', '🧮', '🛸'], [10, 50, 100, 250, 500, 1000, 2500], t => `${t} problems`, t => `Solve ${t} problems in Math Space War`, n => n.msw.solved);
+  ladder('💡 Ideas', 'idea', ['💡', '💡', '🧠', '🌈'], [1, 3, 5, 10, 25], t => t === 1 ? 'First idea' : `${t} ideas`, t => `Share ${t} idea${t === 1 ? '' : 's'} for games`, n => n.ideas);
+  ladder('🏆 Champions', 'top', ['🥇', '🏆', '🏆', '👑'], [1, 2, 3, 4], t => t === 1 ? 'Number one' : `#1 in ${t} games`, t => `Be #1 on ${t} game leaderboard${t === 1 ? '' : 's'}`, n => n.firsts);
+  for (const slug of Object.keys(CHALLENGE)) { const g = bySlug(slug); if (g) add('🏆 Champions', `top-${slug}`, '👑', `${g.title} champion`, `Be #1 on the ${g.title} leaderboard`, n => n.firstList.includes(slug), 'legend'); }
+  return L;
+}
+const flipKey = () => 'zc.badges.flipped.' + ((ACC && ACC.profile && ACC.profile.username) || '');
 function renderLevel() {
   const panel = $('#my-level'), chip = $('#acct-lv');
   if (!PROG || !signedIn()) { if (panel) panel.hidden = true; if (chip) chip.remove(); return; }
@@ -87,23 +110,41 @@ function renderLevel() {
   let c = chip; if (!c) { c = h('span', { id: 'acct-lv', class: 'acct-lv' }); $('#acct-label').after(c); }
   c.textContent = 'Lv ' + n.lv;
   panel.hidden = false;
+  const all = badgeList(), got = all.filter(b => b.ok(n));
+  let flipped = []; try { flipped = JSON.parse(localStorage.getItem(flipKey()) || '[]'); } catch {}
+  const toFlip = [], cats = [...new Set(all.map(b => b.cat))];
+  const card = b => {
+    const ok = b.ok(n), fresh = ok && !flipped.includes(b.id);
+    const el = h('li', { class: `bdg t-${b.tier}${ok && !fresh ? '' : ' locked'}`, title: ok ? `${b.name} · ${TIER_NAME[b.tier]}` : b.how },
+      h('div', { class: 'bdg-in' },
+        h('div', { class: 'bdg-f' }, h('span', { class: 'bdg-emo', text: b.emo }), h('b', { text: b.name }), h('small', { text: TIER_NAME[b.tier] })),
+        h('div', { class: 'bdg-b' }, h('span', { class: 'bdg-lock', text: '🔒' }), h('b', { text: b.name }), h('small', { text: b.how }))));
+    if (fresh) toFlip.push([el, b.id]);
+    return el;
+  };
   panel.replaceChildren(
     h('div', { class: 'lv-top' }, h('div', { class: 'lv-num' }, h('small', { text: 'Level' }), h('b', { text: n.lv })),
       h('div', { class: 'lv-bar-wrap' }, h('h2', { id: 'lv-h', text: `${n.xp} XP` }),
         h('div', { class: 'lv-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct }, h('i', { style: `width:${pct}%` })),
         h('p', { class: 'note', text: `${n.to - n.xp} XP to Level ${n.lv + 1}. You get XP for every minute you play, each new game you try, your longest streak, ideas and #1 places.` }))),
-    h('h3', { class: 'sub', text: `Badges · ${BADGES.filter(b => b[4](n)).length} of ${BADGES.length}` }),
-    h('ul', { class: 'badge-grid' }, ...BADGES.map(([id, emo, name, how, ok]) => h('li', { class: ok(n) ? 'got' : 'locked', title: how },
-      h('span', { class: 'b-emo', text: emo }), h('b', { text: name }), h('small', { text: ok(n) ? 'Earned!' : how })))));
+    h('h3', { class: 'sub', text: `🏅 Badges · ${got.length} of ${all.length}` }),
+    ...cats.map(cat => { const bs = all.filter(b => b.cat === cat); return h('section', { class: 'bdg-cat' },
+      h('h4', {}, cat, h('span', { class: 'count', text: `${bs.filter(b => b.ok(n)).length} / ${bs.length}` })),
+      h('ul', { class: 'bdg-grid' }, ...bs.map(card))); }));
+  // newly earned badges turn over one after another (only while My Games is on screen)
+  if (toFlip.length && !$('#v-my').hidden) {
+    toFlip.forEach(([el, id], i) => setTimeout(() => { el.classList.remove('locked'); el.classList.add('flipping'); setTimeout(() => el.classList.remove('flipping'), 1400); }, 500 + Math.min(i, 20) * 180));
+    try { localStorage.setItem(flipKey(), JSON.stringify([...new Set(flipped.concat(toFlip.map(x => x[1])))])); } catch {}
+  }
 }
 function newBadges() {
   if (!PROG || !signedIn() || !ACC.profile) return;
-  const n = progressNums(PROG), got = BADGES.filter(b => b[4](n)).map(b => b[0]), key = 'zc.badges.' + ACC.profile.username;
+  const n = progressNums(PROG), all = badgeList(), got = all.filter(b => b.ok(n)).map(b => b.id), key = 'zc.badges.' + ACC.profile.username;
   let seen = null; try { seen = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
   try { localStorage.setItem(key, JSON.stringify(got)); } catch {}
   if (!seen) return;                                  // first time on this device: no pile of old badges
-  const fresh = BADGES.filter(b => got.includes(b[0]) && !seen.includes(b[0]));
-  if (fresh.length) toast(`🏅 New badge: ${fresh.map(b => b[1] + ' ' + b[2]).join(', ')}!`);
+  const fresh = all.filter(b => got.includes(b.id) && !seen.includes(b.id));
+  if (fresh.length) toast(`🏅 New badge${fresh.length > 1 ? 's' : ''}: ${fresh.slice(0, 3).map(b => b.emo + ' ' + b.name).join(', ')}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ''}! See them in My Games`);
 }
 const fmtTime = sec => { sec = Math.round(sec || 0); if (sec < 60) return `${sec}s`; const m = Math.floor(sec / 60); if (m < 60) return `${m} min`; return `${Math.floor(m / 60)} h ${m % 60} min`; };
 
