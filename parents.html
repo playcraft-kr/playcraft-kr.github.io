@@ -31,8 +31,8 @@ table.who th{color:#3d2a8c}
 .ms-head{font-size:14px;color:#5d5a7a;border-bottom:1px solid #e3def7;padding-bottom:8px;margin-bottom:8px}
 .ms-chart{background:#f6f4ff;border-radius:12px;padding:10px 12px;margin:8px 0}
 .ms-t{margin:0 0 6px;font-weight:800}
-.ms-row{display:grid;grid-template-columns:2.6em 1fr 9.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0}
-.ms-row .d{color:#5d5a7a}.ms-row .bar{height:12px;background:#ebe7fb;border-radius:999px;overflow:hidden}
+.ms-row{display:grid;grid-template-columns:4.6em 1fr 9.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.ms-row .d{color:#5d5a7a}.ms-row .bar i.g{background:linear-gradient(90deg,#18a874,#4ade80)}.up{color:#0f8a63;font-weight:800}.ms-row .bar{height:12px;background:#ebe7fb;border-radius:999px;overflow:hidden}
 .ms-row .bar i,.pct i{display:block;height:100%;background:linear-gradient(90deg,#6d4ce0,#9c7bff);border-radius:999px}
 .ms-row .v{font-size:13px;color:#3d3a5a}
 .ms-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
@@ -65,22 +65,21 @@ table.who th{color:#3d2a8c}
       <div class="card2 lm"><div class="e">⏱️</div><h3>Learning mode and limits</h3><p>Turn it on and your child earns time for the other games by practicing first. You choose the daily limits, and only your 4-number PIN can turn it off.</p></div>
     </div>
 
-    <!-- WEEKLY REPORT paused 2026-11-29 (the user will open it again; remove this comment wrapper to show it)
-    <section id="weekly">
+        <section id="weekly">
     <h2>📬 A short report every Sunday</h2>
-    <p>After you approve, you get one email each Sunday about your child’s week. One click in the email stops it. Here is what it looks like <span class="note">(made-up numbers)</span>:</p>
+    <p>After you approve, you get one email each Sunday about your child’s week: right answers and how they changed from the weeks before, plus play time. One click in the email stops it. Here is what it looks like <span class="note">(made-up numbers)</span>:</p>
     <div class="mail-sample">
       <div class="ms-head"><b>Zanycade</b> &lt;hello@zanycade.com&gt;<br><b>Sparky’s week on Zanycade</b></div>
       <p>🎮 Played for <b>4 h 5 min</b>, most of all <b>Black Hole Survival</b>.</p>
+      <div class="ms-chart"><p class="ms-t">Word League: right answers, week by week</p><div class="ms-row"><span class="d">3 wks ago</span><span class="bar"><i class="g" style="width:71%"></i></span><span class="v">71%</span></div><div class="ms-row"><span class="d">2 wks ago</span><span class="bar"><i class="g" style="width:74%"></i></span><span class="v">74%</span></div><div class="ms-row"><span class="d">Last week</span><span class="bar"><i class="g" style="width:78%"></i></span><span class="v">78%</span></div><div class="ms-row"><span class="d">This week</span><span class="bar"><i class="g" style="width:82%"></i></span><span class="v">82% <b class="up">▲ 4</b></span></div></div>
       <div class="ms-chart"><p class="ms-t">Day by day</p><div class="ms-row"><span class="d">Mon</span><span class="bar"><i style="width:36%"></i></span><span class="v">25 min</span></div><div class="ms-row"><span class="d">Tue</span><span class="bar"><i style="width:57%"></i></span><span class="v">40 min · 30 words</span></div><div class="ms-row"><span class="d">Wed</span><span class="bar"><i style="width:0%"></i></span><span class="v">—</span></div><div class="ms-row"><span class="d">Thu</span><span class="bar"><i style="width:79%"></i></span><span class="v">55 min · 40 words</span></div><div class="ms-row"><span class="d">Fri</span><span class="bar"><i style="width:29%"></i></span><span class="v">20 min · 20 words</span></div><div class="ms-row"><span class="d">Sat</span><span class="bar"><i style="width:100%"></i></span><span class="v">70 min · 60 words</span></div><div class="ms-row"><span class="d">Sun</span><span class="bar"><i style="width:50%"></i></span><span class="v">35 min · 30 words</span></div></div>
       <div class="ms-tiles">
-        <div><span>📖 Word League</span><b>180</b><small>words answered</small><span class="pct"><i style="width:82%"></i></span><small>82% right · 15 new words mastered</small></div>
-        <div><span>🧮 Math Space War</span><b>120</b><small>problems solved</small><span class="pct"><i style="width:88%"></i></span><small>88% right</small></div>
+        <div><span>📖 Word League</span><b>180</b><small>words answered</small><span class="pct"><i style="width:82%"></i></span><small>82% right <b class="up">▲ 4 from last week</b> · 15 new words mastered</small></div>
+        <div><span>🧮 Math Space War</span><b>120</b><small>problems solved</small><span class="pct"><i style="width:88%"></i></span><small>88% right <b class="up">▲ 3 from last week</b></small></div>
         <div><span>🔥 Streak</span><b>4 days</b><small>Today’s challenge in a row</small></div>
       </div>
     </div>
     </section>
-    -->
 
     <h2>What your child can do</h2>
     <table class="who">
