@@ -82,15 +82,15 @@ const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'legend'], TIER_NAME = { 
 const tierAt = (i, len) => TIERS[Math.min(4, Math.floor(5 * i / len))];
 const hrs = m => m < 60 ? `${m} min` : `${m / 60} hour${m === 60 ? '' : 's'}`;
 function badgeList() {
-  const L = [], add = (cat, id, emo, name, how, ok, tier) => L.push({ cat, id, emo, name, how, ok, tier });
+  const L = [], add = (cat, id, emo, name, how, ok, tier, thumb) => L.push({ cat, id, emo, name, how, ok, tier, thumb });
   const ladder = (cat, key, emo, steps, nameOf, howOf, val) => steps.forEach((t, i) => add(cat, `${key}${t}`, Array.isArray(emo) ? emo[Math.min(emo.length - 1, Math.floor(emo.length * i / steps.length))] : emo, nameOf(t, i), howOf(t), n => val(n) >= t, tierAt(i, steps.length)));
   ladder('🎮 Play time', 'time', ['⏱️', '⏰', '⌛', '🕰️', '🌌'], [10, 30, 60, 120, 180, 300, 600, 1200, 3000, 6000],
     (t, i) => ['Warm-up', 'Getting going', 'One hour', 'Two hours', 'Three hours', 'Five hours', 'Ten hours', 'Twenty hours', 'Fifty hours', 'Hundred hours'][i], t => `Play for ${hrs(t)} in total`, n => n.mins);
   const open = MAIN().filter(g => !g.soon && !g.community);
   ladder('🧭 Explorer', 'tried', ['🧭', '🗺️', '🌍', '🚀'], [1, 2, 3, 4, 5, 6, 7, Math.max(8, open.length)],
     (t, i) => i === 7 ? 'Tried them all' : ['First game', 'Second game', 'Explorer', 'Adventurer', 'Pathfinder', 'Globetrotter', 'Voyager'][i], t => `Try ${t} different game${t === 1 ? '' : 's'}`, n => n.tried);
-  for (const g of open) ladder('🕹️ Game masters', `g-${g.slug}-`, g.emoji || '🎮', [10, 60, 300, 1200],
-    (t, i) => `${g.title} ${['Rookie', 'Fan', 'Pro', 'Legend'][i]}`, t => `Play ${g.title} for ${hrs(t)}`, n => n.gm(g.slug));
+  for (const g of open) [10, 60, 300, 1200].forEach((t, i) => add('🕹️ Game masters', `g-${g.slug}-${t}`, g.emoji || '🎮', `${g.title} ${['Rookie', 'Fan', 'Pro', 'Legend'][i]}`,
+    `Play ${g.title} for ${hrs(t)}`, n => n.gm(g.slug) >= t, ['bronze', 'silver', 'gold', 'legend'][i], g.cover ? ROOT + g.cover : null));
   ladder('🔥 Streaks', 'streak', ['🔥', '🔥', '☄️', '🌋'], [2, 3, 5, 7, 10, 14, 21, 30, 50, 100],
     t => `${t}-day streak`, t => `Play Today’s challenge ${t} days in a row`, n => n.best);
   ladder('⭐ Levels', 'lv', ['⭐', '🌟', '💫', '👑'], [2, 3, 4, 5, 7, 10, 15, 20, 25, 30, 40, 50], t => `Level ${t}`, t => `Reach Level ${t}`, n => n.lv);
@@ -99,9 +99,11 @@ function badgeList() {
   ladder('🧮 Math Space War', 'msw', ['➕', '✖️', '📐', '🧮', '🛸'], [10, 50, 100, 250, 500, 1000, 2500], t => `${t} problems`, t => `Solve ${t} problems in Math Space War`, n => n.msw.solved);
   ladder('💡 Ideas', 'idea', ['💡', '💡', '🧠', '🌈'], [1, 3, 5, 10, 25], t => t === 1 ? 'First idea' : `${t} ideas`, t => `Share ${t} idea${t === 1 ? '' : 's'} for games`, n => n.ideas);
   ladder('🏆 Champions', 'top', ['🥇', '🏆', '🏆', '👑'], [1, 2, 3, 4], t => t === 1 ? 'Number one' : `#1 in ${t} games`, t => `Be #1 on ${t} game leaderboard${t === 1 ? '' : 's'}`, n => n.firsts);
-  for (const slug of Object.keys(CHALLENGE)) { const g = bySlug(slug); if (g) add('🏆 Champions', `top-${slug}`, '👑', `${g.title} champion`, `Be #1 on the ${g.title} leaderboard`, n => n.firstList.includes(slug), 'legend'); }
+  for (const slug of Object.keys(CHALLENGE)) { const g = bySlug(slug); if (g) add('🏆 Champions', `top-${slug}`, '👑', `${g.title} champion`, `Be #1 on the ${g.title} leaderboard`, n => n.firstList.includes(slug), 'legend', g.cover ? ROOT + g.cover : null); }
   return L;
 }
+const MEDAL = { '🎮 Play time': 'time', '🧭 Explorer': 'explorer', '🕹️ Game masters': 'games', '🔥 Streaks': 'streak', '⭐ Levels': 'level', '📖 Word League': 'wl', '🧮 Math Space War': 'msw', '💡 Ideas': 'idea', '🏆 Champions': 'champ' };
+const medalSrc = b => `${ROOT}img/badges/${MEDAL[b.cat] || 'level'}-${b.tier}.webp`;
 const flipKey = () => 'zc.badges.flipped.' + ((ACC && ACC.profile && ACC.profile.username) || '');
 function renderLevel() {
   const panel = $('#my-level'), chip = $('#acct-lv');
@@ -117,8 +119,11 @@ function renderLevel() {
     const ok = b.ok(n), fresh = ok && !flipped.includes(b.id);
     const el = h('li', { class: `bdg t-${b.tier}${ok && !fresh ? '' : ' locked'}`, title: ok ? `${b.name} · ${TIER_NAME[b.tier]}` : b.how },
       h('div', { class: 'bdg-in' },
-        h('div', { class: 'bdg-f' }, h('span', { class: 'bdg-emo', text: b.emo }), h('b', { text: b.name }), h('small', { text: TIER_NAME[b.tier] })),
-        h('div', { class: 'bdg-b' }, h('span', { class: 'bdg-lock', text: '🔒' }), h('b', { text: b.name }), h('small', { text: b.how }))));
+        h('div', { class: 'bdg-f' }, h('span', { class: 'bdg-art' }, h('img', { src: medalSrc(b), alt: '', loading: 'lazy', decoding: 'async' }),
+            b.thumb ? h('img', { class: 'bdg-thumb', src: b.thumb, alt: '', loading: 'lazy' }) : null),
+          h('b', { text: b.name }), h('small', { text: TIER_NAME[b.tier] })),
+        h('div', { class: 'bdg-b' }, h('span', { class: 'bdg-art' }, h('img', { src: `${ROOT}img/badges/back.webp`, alt: '', loading: 'lazy', decoding: 'async' })),
+          h('b', { text: b.name }), h('small', { text: b.how }))));
     if (fresh) toFlip.push([el, b.id]);
     return el;
   };
