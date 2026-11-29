@@ -385,7 +385,8 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .parent-strip .ps-list{display:flex;flex-wrap:wrap;gap:4px 12px;flex:1}
 .parent-strip .ps-more{font-weight:900;text-decoration:underline}
 .parent-strip:hover{background:#dcf7e6}
-@media (max-width:640px){.parent-strip .ps-list span:nth-child(n+4){display:none}.parent-strip{font-size:14px}}
+.parent-strip .ps-list span{white-space:nowrap}
+@media (max-width:640px){.parent-strip .ps-list span:nth-child(n+4){display:none}.parent-strip{font-size:14px}.parent-strip .ps-list{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
