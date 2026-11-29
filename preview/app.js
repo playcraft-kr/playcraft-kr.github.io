@@ -102,8 +102,8 @@ function badgeList() {
   for (const slug of Object.keys(CHALLENGE)) { const g = bySlug(slug); if (g) add('🏆 Champions', `top-${slug}`, '👑', `${g.title} champion`, `Be #1 on the ${g.title} leaderboard`, n => n.firstList.includes(slug), 'legend', g.cover ? ROOT + g.cover : null, n => n.firstList.includes(slug) ? 1 : 0, 1); }
   return L;
 }
-// Trophy art and card style come from Word League's trophy room (same pictures, tinted per tier by the card).
-const TROPHY = { '🎮 Play time': 'watch', '🧭 Explorer': 'boot', '🕹️ Game masters': 'shield', '🔥 Streaks': 'flame', '⭐ Levels': 'star', '📖 Word League': 'book', '🧮 Math Space War': 'puzzle', '💡 Ideas': 'fxt_orb', '🏆 Champions': 'crown' };
+// Card style comes from Word League's trophy room; pictures are neutral gold objects (no sports), tinted per tier by the card.
+const TROPHY = { '🎮 Play time': 'watch', '🧭 Explorer': 'compass', '🕹️ Game masters': 'controller', '🔥 Streaks': 'flame', '⭐ Levels': 'star', '📖 Word League': 'book', '🧮 Math Space War': 'rocket', '💡 Ideas': 'bulb', '🏆 Champions': 'crown' };
 const trophySrc = b => `${ROOT}img/badges/tro/tro_${TROPHY[b.cat] || 'medal'}.webp`;
 const TIER_R = { bronze: 1, silver: 2, gold: 3, platinum: 4, legend: 5 };
 const LOCK_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
