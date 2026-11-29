@@ -82,15 +82,15 @@ const TIERS = ['bronze', 'silver', 'gold', 'platinum', 'legend'], TIER_NAME = { 
 const tierAt = (i, len) => TIERS[Math.min(4, Math.floor(5 * i / len))];
 const hrs = m => m < 60 ? `${m} min` : `${m / 60} hour${m === 60 ? '' : 's'}`;
 function badgeList() {
-  const L = [], add = (cat, id, emo, name, how, ok, tier, thumb) => L.push({ cat, id, emo, name, how, ok, tier, thumb });
-  const ladder = (cat, key, emo, steps, nameOf, howOf, val) => steps.forEach((t, i) => add(cat, `${key}${t}`, Array.isArray(emo) ? emo[Math.min(emo.length - 1, Math.floor(emo.length * i / steps.length))] : emo, nameOf(t, i), howOf(t), n => val(n) >= t, tierAt(i, steps.length)));
+  const L = [], add = (cat, id, emo, name, how, ok, tier, thumb, cur, target) => L.push({ cat, id, emo, name, how, ok, tier, thumb, cur, target });
+  const ladder = (cat, key, emo, steps, nameOf, howOf, val) => steps.forEach((t, i) => add(cat, `${key}${t}`, Array.isArray(emo) ? emo[Math.min(emo.length - 1, Math.floor(emo.length * i / steps.length))] : emo, nameOf(t, i), howOf(t), n => val(n) >= t, tierAt(i, steps.length), null, val, t));
   ladder('🎮 Play time', 'time', ['⏱️', '⏰', '⌛', '🕰️', '🌌'], [10, 30, 60, 120, 180, 300, 600, 1200, 3000, 6000],
     (t, i) => ['Warm-up', 'Getting going', 'One hour', 'Two hours', 'Three hours', 'Five hours', 'Ten hours', 'Twenty hours', 'Fifty hours', 'Hundred hours'][i], t => `Play for ${hrs(t)} in total`, n => n.mins);
   const open = MAIN().filter(g => !g.soon && !g.community);
   ladder('🧭 Explorer', 'tried', ['🧭', '🗺️', '🌍', '🚀'], [1, 2, 3, 4, 5, 6, 7, Math.max(8, open.length)],
     (t, i) => i === 7 ? 'Tried them all' : ['First game', 'Second game', 'Explorer', 'Adventurer', 'Pathfinder', 'Globetrotter', 'Voyager'][i], t => `Try ${t} different game${t === 1 ? '' : 's'}`, n => n.tried);
   for (const g of open) [10, 60, 300, 1200].forEach((t, i) => add('🕹️ Game masters', `g-${g.slug}-${t}`, g.emoji || '🎮', `${g.title} ${['Rookie', 'Fan', 'Pro', 'Legend'][i]}`,
-    `Play ${g.title} for ${hrs(t)}`, n => n.gm(g.slug) >= t, ['bronze', 'silver', 'gold', 'legend'][i], g.cover ? ROOT + g.cover : null));
+    `Play ${g.title} for ${hrs(t)}`, n => n.gm(g.slug) >= t, ['bronze', 'silver', 'gold', 'legend'][i], g.cover ? ROOT + g.cover : null, n => n.gm(g.slug), t));
   ladder('🔥 Streaks', 'streak', ['🔥', '🔥', '☄️', '🌋'], [2, 3, 5, 7, 10, 14, 21, 30, 50, 100],
     t => `${t}-day streak`, t => `Play Today’s challenge ${t} days in a row`, n => n.best);
   ladder('⭐ Levels', 'lv', ['⭐', '🌟', '💫', '👑'], [2, 3, 4, 5, 7, 10, 15, 20, 25, 30, 40, 50], t => `Level ${t}`, t => `Reach Level ${t}`, n => n.lv);
@@ -99,12 +99,16 @@ function badgeList() {
   ladder('🧮 Math Space War', 'msw', ['➕', '✖️', '📐', '🧮', '🛸'], [10, 50, 100, 250, 500, 1000, 2500], t => `${t} problems`, t => `Solve ${t} problems in Math Space War`, n => n.msw.solved);
   ladder('💡 Ideas', 'idea', ['💡', '💡', '🧠', '🌈'], [1, 3, 5, 10, 25], t => t === 1 ? 'First idea' : `${t} ideas`, t => `Share ${t} idea${t === 1 ? '' : 's'} for games`, n => n.ideas);
   ladder('🏆 Champions', 'top', ['🥇', '🏆', '🏆', '👑'], [1, 2, 3, 4], t => t === 1 ? 'Number one' : `#1 in ${t} games`, t => `Be #1 on ${t} game leaderboard${t === 1 ? '' : 's'}`, n => n.firsts);
-  for (const slug of Object.keys(CHALLENGE)) { const g = bySlug(slug); if (g) add('🏆 Champions', `top-${slug}`, '👑', `${g.title} champion`, `Be #1 on the ${g.title} leaderboard`, n => n.firstList.includes(slug), 'legend', g.cover ? ROOT + g.cover : null); }
+  for (const slug of Object.keys(CHALLENGE)) { const g = bySlug(slug); if (g) add('🏆 Champions', `top-${slug}`, '👑', `${g.title} champion`, `Be #1 on the ${g.title} leaderboard`, n => n.firstList.includes(slug), 'legend', g.cover ? ROOT + g.cover : null, n => n.firstList.includes(slug) ? 1 : 0, 1); }
   return L;
 }
-const MEDAL = { '🎮 Play time': 'time', '🧭 Explorer': 'explorer', '🕹️ Game masters': 'games', '🔥 Streaks': 'streak', '⭐ Levels': 'level', '📖 Word League': 'wl', '🧮 Math Space War': 'msw', '💡 Ideas': 'idea', '🏆 Champions': 'champ' };
-const medalSrc = b => `${ROOT}img/badges/${MEDAL[b.cat] || 'level'}-${b.tier}.webp`;
+// Trophy art and card style come from Word League's trophy room (same pictures, tinted per tier by the card).
+const TROPHY = { '🎮 Play time': 'watch', '🧭 Explorer': 'boot', '🕹️ Game masters': 'shield', '🔥 Streaks': 'flame', '⭐ Levels': 'star', '📖 Word League': 'book', '🧮 Math Space War': 'puzzle', '💡 Ideas': 'fxt_orb', '🏆 Champions': 'crown' };
+const trophySrc = b => `${ROOT}img/badges/tro/tro_${TROPHY[b.cat] || 'medal'}.webp`;
+const TIER_R = { bronze: 1, silver: 2, gold: 3, platinum: 4, legend: 5 };
+const LOCK_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const flipKey = () => 'zc.badges.flipped.' + ((ACC && ACC.profile && ACC.profile.username) || '');
+const fmtN = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(v);
 function renderLevel() {
   const panel = $('#my-level'), chip = $('#acct-lv');
   if (!PROG || !signedIn()) { if (panel) panel.hidden = true; if (chip) chip.remove(); return; }
@@ -113,34 +117,46 @@ function renderLevel() {
   c.textContent = 'Lv ' + n.lv;
   panel.hidden = false;
   const all = badgeList(), got = all.filter(b => b.ok(n));
-  let flipped = []; try { flipped = JSON.parse(localStorage.getItem(flipKey()) || '[]'); } catch {}
-  const toFlip = [], cats = [...new Set(all.map(b => b.cat))];
-  const card = b => {
-    const ok = b.ok(n), fresh = ok && !flipped.includes(b.id);
-    const el = h('li', { class: `bdg t-${b.tier}${ok && !fresh ? '' : ' locked'}`, title: ok ? `${b.name} · ${TIER_NAME[b.tier]}` : b.how },
-      h('div', { class: 'bdg-in' },
-        h('div', { class: 'bdg-f' }, h('span', { class: 'bdg-art' }, h('img', { src: medalSrc(b), alt: '', loading: 'lazy', decoding: 'async' }),
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(flipKey()) || '[]'); } catch {}
+  const pendN = got.filter(b => !seen.includes(b.id)).length, cats = [...new Set(all.map(b => b.cat))];
+  const card = (b, i) => {
+    const ok = b.ok(n), isNew = ok && !seen.includes(b.id), r = TIER_R[b.tier];
+    const cur = b.cur ? Math.max(0, +b.cur(n) || 0) : 0, target = b.target || 1, pc = Math.min(100, Math.round(100 * cur / target));
+    const top = () => h('div', { class: 'tt' }, h('span', { text: '#' + String(i + 1).padStart(3, '0') }), h('span', { text: TIER_NAME[b.tier] }));
+    const el = h('button', { type: 'button', class: `tc r${r}${ok && !isNew ? ' open' : ''}${isNew ? ' pend' : ''}`, 'data-b': b.id, 'aria-label': `${b.name}: ${b.how}${ok ? ' (earned)' : ''}` },
+      h('div', { class: 'tci' },
+        h('div', { class: 'face tb' }, top(),
+          (d => { d.innerHTML = isNew ? '<b>NEW</b>' : LOCK_SVG; return d; })(h('div', { class: 'crest' })),
+          h('b', { class: 'nm', text: b.name }), h('span', { class: 'cd', text: b.how }),
+          isNew ? h('span', { class: 'tap', text: 'Tap to open' })
+            : h('div', { class: 'pw' }, h('div', { class: 'pb' }, h('i', { style: `width:${pc}%` })), h('span', { class: 'tpv', text: `${fmtN(Math.min(cur, target))} / ${fmtN(target)}` }))),
+        h('div', { class: 'face tf' }, top(),
+          h('span', { class: 'ti-wrap' }, h('img', { class: 'ti', src: trophySrc(b), alt: '', loading: 'lazy', decoding: 'async' }),
             b.thumb ? h('img', { class: 'bdg-thumb', src: b.thumb, alt: '', loading: 'lazy' }) : null),
-          h('b', { text: b.name }), h('small', { text: TIER_NAME[b.tier] })),
-        h('div', { class: 'bdg-b' }, h('span', { class: 'bdg-art' }, h('img', { src: `${ROOT}img/badges/back.webp`, alt: '', loading: 'lazy', decoding: 'async' })),
-          h('b', { text: b.name }), h('small', { text: b.how }))));
-    if (fresh) toFlip.push([el, b.id]);
-    return el;
+          h('b', { class: 'nm', text: b.name }), h('span', { class: 'cd', text: b.how }))));
+    el.onclick = () => {
+      if (el.classList.contains('pend')) {
+        el.classList.remove('pend'); el.classList.add('open', 'reveal'); setTimeout(() => el.classList.remove('reveal'), 1300);
+        try { const s2 = JSON.parse(localStorage.getItem(flipKey()) || '[]'); s2.push(b.id); localStorage.setItem(flipKey(), JSON.stringify([...new Set(s2)])); } catch {}
+        setTimeout(() => toast(`🏅 ${TIER_NAME[b.tier]} badge: ${b.name}!`), 420);
+        const hd = $('#bdg-new'); if (hd) { const left = panel.querySelectorAll('.tc.pend').length; hd.textContent = left ? `· ${left} new to open` : ''; }
+      } else if (!el.classList.contains('open')) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+    };
+    el.onpointermove = e => { if (!el.classList.contains('open') || e.pointerType === 'touch') return; const rc = el.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width, y = (e.clientY - rc.top) / rc.height;
+      el.style.setProperty('--ry', ((x - .5) * 18) + 'deg'); el.style.setProperty('--rx', ((.5 - y) * 14) + 'deg'); el.style.setProperty('--mx', (x * 100) + '%'); };
+    el.onpointerleave = () => { el.style.setProperty('--ry', '0deg'); el.style.setProperty('--rx', '0deg'); };
+    return h('li', {}, el);
   };
+  let idx = 0;
   panel.replaceChildren(
     h('div', { class: 'lv-top' }, h('div', { class: 'lv-num' }, h('small', { text: 'Level' }), h('b', { text: n.lv })),
       h('div', { class: 'lv-bar-wrap' }, h('h2', { id: 'lv-h', text: `${n.xp} XP` }),
         h('div', { class: 'lv-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct }, h('i', { style: `width:${pct}%` })),
         h('p', { class: 'note', text: `${n.to - n.xp} XP to Level ${n.lv + 1}. You get XP for every minute you play, each new game you try, your longest streak, ideas and #1 places.` }))),
-    h('h3', { class: 'sub', text: `🏅 Badges · ${got.length} of ${all.length}` }),
+    h('h3', { class: 'sub' }, `🏆 Trophy room · ${got.length} of ${all.length} `, h('span', { id: 'bdg-new', class: 'bdg-new', text: pendN ? `· ${pendN} new to open` : '' })),
     ...cats.map(cat => { const bs = all.filter(b => b.cat === cat); return h('section', { class: 'bdg-cat' },
       h('h4', {}, cat, h('span', { class: 'count', text: `${bs.filter(b => b.ok(n)).length} / ${bs.length}` })),
-      h('ul', { class: 'bdg-grid' }, ...bs.map(card))); }));
-  // newly earned badges turn over one after another (only while My Games is on screen)
-  if (toFlip.length && !$('#v-my').hidden) {
-    toFlip.forEach(([el, id], i) => setTimeout(() => { el.classList.remove('locked'); el.classList.add('flipping'); setTimeout(() => el.classList.remove('flipping'), 1400); }, 500 + Math.min(i, 20) * 180));
-    try { localStorage.setItem(flipKey(), JSON.stringify([...new Set(flipped.concat(toFlip.map(x => x[1])))])); } catch {}
-  }
+      h('ul', { class: 'tgrid' }, ...bs.map(b => card(b, idx++)))); }));
 }
 function newBadges() {
   if (!PROG || !signedIn() || !ACC.profile) return;
