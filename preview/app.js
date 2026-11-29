@@ -1557,19 +1557,36 @@ async function showChallenge() {
   draw(await myBest(g.slug));
   if (!chal.won) chalTimer = setInterval(async () => { if (current !== g || !chal) return clearInterval(chalTimer); if (signedIn()) draw(await myBest(g.slug)); }, 10000);
 }
-async function sendChallenge() {
+// Share or copy a message, and make it obvious what happened: phones use their own share sheet; computers copy,
+// the button reads "✓ Copied!" for a moment and a window shows exactly what was copied (with Copy again).
+async function shareOrCopy(btn, title, msg, note) {
+  const phone = matchMedia('(pointer: coarse)').matches;
+  if (phone && navigator.share) { try { await navigator.share({ title, text: msg }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  let ok = true; try { await navigator.clipboard.writeText(msg); } catch { ok = false; }
+  if (btn) { const old = btn.innerHTML; btn.innerHTML = ok ? '✓ Copied!' : '📋 Copy it below'; btn.classList.add('copied'); clearTimeout(btn._ct); btn._ct = setTimeout(() => { btn.innerHTML = old; btn.classList.remove('copied'); }, 2500); }
+  const box = h('textarea', { class: 'copy-box', readonly: true, rows: 3 }); box.value = msg;
+  const d = h('dialog', { class: 'confirm copy-dlg' },
+    h('p', {}, h('b', { text: ok ? '✓ Copied!' : 'Copy this message' })),
+    h('p', { class: 'note', text: ok ? note : 'Select the text below and copy it, then paste it to your friend.' }),
+    box,
+    h('div', { class: 'si-actions' },
+      h('button', { class: 'btn ghost', onclick: async () => { try { await navigator.clipboard.writeText(msg); toast('Copied again!'); } catch { box.select(); } } }, 'Copy again'),
+      h('button', { class: 'btn primary', onclick: () => d.close() }, 'Done')));
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal();
+  if (!ok) { box.focus(); box.select(); }
+}
+async function sendChallenge(ev) {
+  const btn = ev && ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? ev.currentTarget : null;
   const g = current; if (!g || !CHALLENGE[g.slug]) return;
-  if (!signedIn()) { toast('Sign in and play to set a score your friends can try to beat.'); return; }
-  if (ACC.profile && ACC.profile.approved === false) { toast('Scores are saved after your parent says OK. Ask your parent first!'); return; }
+  if (!signedIn()) { infoDialog('Sign in first', 'Sign in and play to set a score your friends can try to beat.'); return; }
+  if (ACC.profile && ACC.profile.approved === false) { infoDialog('Ask your parent first', 'Scores are saved after your parent says OK. Then you can challenge friends.'); return; }
   const best = await myBest(g.slug);
-  if (best == null) { toast(`Play ${g.title} first to set your best score!`); return; }
+  if (best == null) { infoDialog('No score yet', `Play ${g.title} first to set your best score. Then challenge a friend to beat it!`); return; }
   countIt('share', g.slug);
   const nick = (ACC.profile && ACC.profile.nickname) || 'A friend', unit = CHALLENGE[g.slug];
   const url = `${location.origin}${location.pathname}#/game/${g.slug}?beat=${best}&by=${encodeURIComponent(nick)}`;
   const text = `I got ${best} ${unit} in ${g.title} on Zanycade. Can you beat me? 🏆`;
-  if (navigator.share) { try { await navigator.share({ title: g.title, text: `${text}\n${url}` }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Challenge copied! Paste it in a message to your friend.'); }
-  catch { infoDialog('Send this challenge to your friend', `${text}\n${url}`); }
+  await shareOrCopy(btn, g.title, `${text}\n${url}`, 'Paste it in a message to your friend (text, chat or email). When they open the link, they see your score to beat.');
 }
 $('#chal-btn').addEventListener('click', sendChallenge);
 // While a game with a number score is played: when the player's best goes up, a small button offers "Challenge a friend".
@@ -1593,9 +1610,7 @@ document.querySelectorAll('.js-share').forEach(btn => btn.addEventListener('clic
   if (!current) return;
   countIt('share', current.slug);
   const url = location.origin + location.pathname + '#/game/' + current.slug, text = `Play ${current.title} with me on Zanycade!`;
-  if (navigator.share) { try { await navigator.share({ title: current.title, text: `${text}\n${url}` }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); toast('Link copied! Paste it in a message to your friend.'); }
-  catch { infoDialog('Send this link to your friend', url); }
+  await shareOrCopy(btn, current.title, `${text}\n${url}`, 'Paste it in a message to your friend (text, chat or email).');
 }));
 
 /* launch reactions: count this browser once a day, and ask once about the new name */
