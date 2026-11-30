@@ -342,7 +342,20 @@ function route() {
 addEventListener('hashchange', route);
 addEventListener('hashchange', () => { const d = document.querySelector('#signin'); if (d && d.open) d.close(); });
 
+// popular games: kept from the last visit so the page draws at once, then refreshed from the server
+let POPULAR = (() => { try { return JSON.parse(localStorage.getItem('zc-popular') || '[]'); } catch { return []; } })();
+const popularSlugs = () => POPULAR;
+let popularAsked = false;
+function refreshPopular() {
+  if (popularAsked || !window.ACC || !ACC.popularGames) return; popularAsked = true;
+  ACC.popularGames().then(list => {
+    const same = JSON.stringify(list) === JSON.stringify(POPULAR);
+    POPULAR = list; try { localStorage.setItem('zc-popular', JSON.stringify(list)); } catch {}
+    if (!same && !$('#v-home').hidden) renderHome();
+  }).catch(() => {});
+}
 function renderHome() {
+  refreshPopular();
   renderDaily();
   $('#parent-strip').hidden = signedIn();   // shown to visitors who aren't signed in (parents usually aren't)
   perksBand();
@@ -350,9 +363,12 @@ function renderHome() {
   const fresh = freshList();
   $('#shelf-new').hidden = !fresh.length; $('#row-new').replaceChildren(...fresh.map(g => card(g, { notes: true })));
   $('#shelf-recent').hidden = !played.length; fill($('#row-recent'), played);
-  const open = MAIN().filter(g => !g.soon), soon = MAIN().filter(g => g.soon), online = open.filter(g => g.multiplayer);
-  $('#shelf-online').hidden = !online.length; fill($('#grid-online'), online); $('#online-count').textContent = plural(online.length, 'game');
-  fill($('#grid-all'), open); $('#all-count').textContent = plural(open.length, 'game');
+  const open = MAIN().filter(g => !g.soon), soon = MAIN().filter(g => g.soon);
+  // the most-played games (other players, last 30 days) come first in All games, as bigger cards
+  const pop = popularSlugs().filter(s => open.some(g => g.slug === s));
+  const all = [...pop.map(bySlug), ...open.filter(g => !pop.includes(g.slug))];
+  fill($('#grid-all'), all); $('#all-count').textContent = plural(open.length, 'game');
+  [...$('#grid-all').children].slice(0, pop.length).forEach(el => el.classList.add('is-big'));
   $('#shelf-soon').hidden = !soon.length; fill($('#grid-soon'), soon); $('#soon-count').textContent = plural(soon.length, 'game');
 }
 function openList(title, games, nav, term) {
