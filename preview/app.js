@@ -342,7 +342,7 @@ function route() {
 addEventListener('hashchange', route);
 addEventListener('hashchange', () => { const d = document.querySelector('#signin'); if (d && d.open) d.close(); });
 
-// play counts (last 30 days, other players): kept from the last visit so the page draws at once, then refreshed
+// play counts (last 30 days, every account): kept from the last visit so the page draws at once, then refreshed
 let PLAYS = (() => { try { return JSON.parse(localStorage.getItem('zc-plays') || '{}') || {}; } catch { return {}; } })();
 let playsAsked = false;
 function refreshPlays() {
