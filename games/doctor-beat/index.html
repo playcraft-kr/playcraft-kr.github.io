@@ -660,16 +660,17 @@ function pop(text,color,sub,pl){const R=pl||run;R.pops.push({text,color,sub,t:pe
 const COARSE=matchMedia('(pointer:coarse)').matches,BP=()=>COARSE?Math.max(44,Math.round(H*0.065)):0;
 function hit(pl){
   if(state!=='play'||!run||run.ended)return;const R=pl||run;
-  const now=nowT(),P=run.P;let best=null,bd=1;
-  for(const n of R.notes){if(n.res)continue;const d=now-n.t;if(d<-P.winM)break;if(Math.abs(d)<bd){bd=Math.abs(d);best=n;}}
-  if(!best||bd>P.winM||(now-best.t<-P.winG)){osc(ac.currentTime,'square',260,0.002,0.05,0.03,sfx,1200);
-    // a late tap belongs to the note just missed (not the next one); otherwise an early tap belongs to the next note
-    let nd=null,lm=null;for(const n of R.notes){const d=now-n.t;if(d<0)break;if(n.res==='M'&&!n.tapped&&d<=0.4)lm=n;}
-    if(lm){lm.tapped=true;nd=now-lm.t;}else{for(const n of R.notes){if(n.res)continue;const d=now-n.t;if(d<-0.4)break;if(d<0&&d>=-0.4){nd=d;break;}}}
-    if(nd!==null&&(nd>P.winM||nd<-P.winG))pop(nd>0?'TOO LATE':'TOO EARLY','#ff9d5c',null,R);
-    return nd;}
-  judge(best,bd<=P.winP?'P':bd<=P.winG?'G':'M',now-best.t,now,R);
-  return now-best.t;
+  // E: how early a tap still belongs to the next note. A tap before the hit window takes that note as an early MISS,
+  // so tapping nonstop (mashing) loses notes instead of catching every one.
+  const now=nowT(),P=run.P,E=Math.max(0.25,P.winM+0.08);let best=null,bd=1;
+  for(const n of R.notes){if(n.res)continue;const d=now-n.t;if(d<-E)break;if(Math.abs(d)<bd){bd=Math.abs(d);best=n;}}
+  if(best&&now-best.t>=-P.winG&&bd<=P.winM){judge(best,bd<=P.winP?'P':bd<=P.winG?'G':'M',now-best.t,now,R);return now-best.t;}
+  osc(ac.currentTime,'square',260,0.002,0.05,0.03,sfx,1200);
+  // a late tap belongs to the note just missed (not the next one)
+  let lm=null;for(const n of R.notes){const d=now-n.t;if(d<0)break;if(n.res==='M'&&!n.tapped&&d<=0.3)lm=n;}
+  if(lm){lm.tapped=true;pop('TOO LATE','#ff9d5c',null,R);return now-lm.t;}
+  if(best&&now-best.t<-P.winG){const d=now-best.t;judge(best,'M',d,now,R);const q=R.pops[R.pops.length-1];if(q&&q.text==='MISS')q.sub='EARLY';return d;}
+  R.combo=0;return null; // a tap with no note near it breaks the combo
 }
 function judge(n,r,d,now,pl){
   n.res=r;n.jt=performance.now();const R=pl||run,P=run.P;
@@ -877,7 +878,7 @@ function autoTune(d){if(d==null||!run)return;tuneS.push(d);if(tuneS.length>10)tu
   if(Math.abs(med)<0.045||same<0.75)return;
   const ms=Math.max(-300,Math.min(300,Math.round((save.offset+med*1000)/5)*5));if(ms===save.offset)return;
   save.offset=ms;persist();tuneS.length=0;(run.vs?run.players:[run]).forEach(R=>R.pops.push({text:'Timing tuned for this device',color:'#4fd8ff',t:performance.now(),big:true,hint:true,dur:1800}));}
-function hitBy(R,id,touch){const r=R||run;if(!r)return;r.tapT=performance.now();const before=r.holdNote;const d=hit(R);if(r.holdNote&&r.holdNote!==before)r.holdBy=id;if(touch)autoTune(d);}
+function hitBy(R,id,touch){const r=R||run;if(!r)return;const gap=performance.now()-(r.tapT||0);r.tapT=performance.now();const before=r.holdNote;const d=hit(R);if(r.holdNote&&r.holdNote!==before)r.holdBy=id;if(touch&&gap>=200)autoTune(d);}
 function drawTap(R,G){const a=(performance.now()-(R.tapT||0))/220;if(a>=1)return;g.strokeStyle=`rgba(200,255,217,${0.8*(1-a)})`;g.lineWidth=3;g.beginPath();g.arc(G.jx,G.base-G.amp,18+a*22,0,Math.PI*2);g.stroke();}
 addEventListener('keydown',e=>{
   if(e.repeat)return;down.add('k:'+e.code);
