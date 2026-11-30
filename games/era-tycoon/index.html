@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../guard.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Era Tycoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&family=Fredoka:wght@500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+<style>
+/*
+VOICE: loud, bright, triumphant — a toy factory that grows into a starship.
+IDEA: a chunky arcade cabinet HUD laid over a living diorama.
+PICTURE: the 3D factory fills the screen; UI is thick rounded glass tiles.
+COLOUR and TYPE: deep ink #12161e glass, gold #ffd34a money, era accent swaps per age; Baloo 2 display, Nunito text.
+LAYOUT: money top-centre, era top-left, actions top-right, fighter panel bottom-left, prompts bottom-centre.
+*/
+:root{--ink:#12161e;--glass:rgba(16,20,28,.82);--line:rgba(255,255,255,.12);--txt:#f4f1ea;--soft:#a9b0bd;--gold:#ffd34a;--acc:#f0a54a;--good:#4ee38a;--bad:#ff6a5a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0e14;font:15px/1.4 Nunito,system-ui,sans-serif;color:var(--txt);user-select:none;-webkit-user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+.hidden{display:none!important}
+.d{font-family:"Baloo 2",Nunito,sans-serif}
+button{font:800 15px Nunito,sans-serif;cursor:pointer;border:0;border-radius:14px;min-height:42px;padding:8px 16px;color:#1a1306;background:var(--gold);box-shadow:0 4px 0 #b88a16;transition:transform .08s,filter .12s}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(3px);box-shadow:0 1px 0 #b88a16}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.ghost{background:rgba(255,255,255,.08);color:var(--txt);box-shadow:inset 0 0 0 2px var(--line)}
+button.warn{background:var(--bad);color:#fff;box-shadow:0 4px 0 #a33a2e}
+button:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
+#hud{position:fixed;inset:0;pointer-events:none}
+.tile{background:var(--glass);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+#money-old{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:8px 22px 8px 12px;display:flex;align-items:center;gap:12px}
+#money .coin{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffd34a 40%,#c8901a);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);display:grid;place-items:center;font:900 22px "Baloo 2",sans-serif;color:#7a5208}
+#money-old b{display:block;font:800 34px/1 "Baloo 2",sans-serif;color:var(--gold);font-variant-numeric:tabular-nums;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+#money-old small{display:block;font-weight:800;color:var(--good);font-size:14px}
+#money.bump{animation:bump .3s}
+@keyframes bump{40%{transform:translateX(-50%) scale(1.07)}}
+#era,#right{display:none!important}
+#banner{position:fixed;left:50%;top:58px;transform:translate(-50%,-20px);font:700 26px/1.1 "Fredoka","Baloo 2",sans-serif;color:#ffe34a;-webkit-text-stroke:1.5px #3a2a00;text-shadow:0 3px 0 #3a2a00;opacity:0;pointer-events:none;z-index:19;transition:opacity .3s,transform .3s;white-space:nowrap}
+#banner.on{opacity:1;transform:translate(-50%,0)}
+#succ{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);font:700 96px/1 "Fredoka","Baloo 2",sans-serif;color:#fff;-webkit-text-stroke:4px #1a1a24;text-shadow:0 6px 0 #1a1a24;opacity:0;pointer-events:none;z-index:20;transition:opacity .15s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+#succ.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#evo{position:absolute;left:0;top:50%;transform:translateY(-62%);display:flex;flex-direction:column;gap:10px;pointer-events:auto;z-index:3}
+#evo .etile{background:linear-gradient(#3e4a3a,#2c3529);border:3px solid #1a2018;border-left:0;border-radius:0 12px 12px 0;box-shadow:0 4px 0 rgba(0,0,0,.35);padding:6px 18px 6px 12px;display:flex;align-items:center;gap:12px;min-width:200px}
+#money .cash{position:relative;width:52px;height:36px}
+#money .cash i{position:absolute;inset:0;border-radius:6px;background:linear-gradient(135deg,#9cff6a,#3ac43a);border:3px solid #1d5a1d;transform:rotate(-14deg)}
+#money .cash i+i{transform:rotate(-4deg) translate(4px,-4px);background:radial-gradient(circle,#2a8a2a 0 22%,transparent 24%),linear-gradient(135deg,#b4ff8a,#4ad44a)}
+#money b{font:700 34px/1 "Fredoka","Baloo 2",sans-serif;color:#5aff4a;-webkit-text-stroke:2px #123a12;text-shadow:0 3px 0 #123a12;font-variant-numeric:tabular-nums}
+#money.bump{animation:bump .3s}
+#age{font:700 30px/1 "Fredoka","Baloo 2",sans-serif;color:#fff;-webkit-text-stroke:1.5px #1a2018}
+#age em{font-style:normal;color:#6ac8ff}
+#age b{color:#e8eef4}
+#store{margin-left:0;width:170px;border-radius:0 12px 12px 0;border:3px solid #1a5a12;border-left:0;background:linear-gradient(#8cff5a,#3cc82a);font:700 34px/1.1 "Fredoka","Baloo 2",sans-serif;color:#fff;-webkit-text-stroke:1.5px #1a5a12;text-shadow:0 3px 0 #1a5a12;padding:6px 0;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .1s}
+#store:hover{transform:scale(1.05)}
+#goal{margin-left:8px;max-width:230px;padding:6px 10px;border-radius:10px;background:rgba(20,24,32,.62);color:#fff;font:700 13px/1.25 "Montserrat",sans-serif;text-shadow:0 1px 2px #000}#goal:empty{display:none}#goal b{color:#ffd84a}#goal i{font-style:normal;color:#8fe37a}#goal i.no{color:#ff9a8a}
+#mps{color:#cfe8c8;font-weight:800;font-size:13px;padding-left:12px;text-shadow:0 1px 3px #000}
+/* blocky: no minimap/build tile; a slim health bar above the hotbar */
+#mini,#build{display:none!important}
+#abil{position:absolute!important;left:50%!important;bottom:96px!important;top:auto!important;right:auto!important;transform:translateX(-50%)}
+#abil .fight{width:220px;padding:0;background:none;border:0}
+#abil .fight .row1,#abil .fight .row2{display:none}
+#abil .fight .hp{height:12px;border-radius:3px;background:rgba(0,0,0,.55);border:2px solid rgba(0,0,0,.6);margin:0}
+#abil .fight .hp i{border-radius:0;background:#3cdc3c!important}
+#abil .fight .hp em{font-size:10px;line-height:12px}
+#chat{position:absolute;left:10px;top:62px;width:min(380px,44vw);z-index:4;pointer-events:auto;font:700 15px/1.3 "Montserrat",sans-serif}
+#chatLog{max-height:190px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0);transition:background .25s}
+#chat:hover #chatLog,#chat.focus #chatLog{background:rgba(20,22,26,.45)}
+#chatLog div{color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000;margin:1px 0;word-wrap:break-word;transition:opacity 1s}
+#chatLog div.old{opacity:0}
+#chat:hover #chatLog div.old,#chat.focus #chatLog div.old{opacity:1}
+#chatLog b{font-weight:800}
+#chatIn{width:100%;margin-top:4px;border:0;border-radius:6px;padding:7px 10px;background:rgba(20,22,26,.55);color:#fff;font:700 14px "Nunito",sans-serif;outline:none;opacity:.0;transition:opacity .2s}
+#chat:hover #chatIn,#chat.focus #chatIn{opacity:1}
+#chatIn::placeholder{color:#bbb}
+#quick{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;opacity:0;pointer-events:none;transition:opacity .2s}
+#chat:hover #quick,#chat.focus #quick{opacity:1;pointer-events:auto}
+#quick button{min-height:0;padding:3px 8px;border-radius:6px;background:rgba(20,22,26,.7);color:#fff;box-shadow:none;font:700 12px Montserrat,sans-serif}
+@media(max-width:720px){#chat{display:none}}
+#plist{position:absolute;right:10px;top:10px;min-width:230px;background:rgba(25,27,29,.62);border-radius:8px;padding:6px 0;font:700 14px/1.2 "Montserrat",sans-serif;color:#fff;pointer-events:none;z-index:3}
+#plist .lh,#plist .lr{display:grid;grid-template-columns:1fr 44px 70px;gap:6px;padding:3px 12px}
+#plist .lh{color:#c8ccd4;font-size:12px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:3px}
+#plist .lr span:nth-child(n+2),#plist .lh span:nth-child(n+2){text-align:right}
+#plist .me{background:rgba(255,255,255,.12)}
+@media(max-width:720px){#chat{position:absolute;left:10px;top:62px;width:min(380px,44vw);z-index:4;pointer-events:auto;font:700 15px/1.3 "Montserrat",sans-serif}
+#chatLog{max-height:190px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0);transition:background .25s}
+#chat:hover #chatLog,#chat.focus #chatLog{background:rgba(20,22,26,.45)}
+#chatLog div{color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000;margin:1px 0;word-wrap:break-word;transition:opacity 1s}
+#chatLog div.old{opacity:0}
+#chat:hover #chatLog div.old,#chat.focus #chatLog div.old{opacity:1}
+#chatLog b{font-weight:800}
+#chatIn{width:100%;margin-top:4px;border:0;border-radius:6px;padding:7px 10px;background:rgba(20,22,26,.55);color:#fff;font:700 14px "Nunito",sans-serif;outline:none;opacity:.0;transition:opacity .2s}
+#chat:hover #chatIn,#chat.focus #chatIn{opacity:1}
+#chatIn::placeholder{color:#bbb}
+@media(max-width:720px){#chat{display:none}}
+#plist{display:none}}
+#rbx{position:absolute;left:12px;top:10px;display:flex;gap:8px;pointer-events:auto;z-index:3}
+#rbx button{width:44px;height:44px;border-radius:10px;background:rgba(25,27,29,.62);color:#fff;font-size:20px;border:0;cursor:pointer;display:grid;place-items:center}
+#chat.hide{display:none}
+body,canvas{cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M3 2l14 9-6 1-3 6z' fill='white' stroke='black' stroke-width='1.5' stroke-linejoin='round'/></svg>") 2 2,auto}
+@media(max-width:720px){#evo .etile{min-width:150px}#money b,#age{font-size:24px}#store{width:130px;font-size:26px}}
+#era-old{position:absolute;left:14px;top:12px;padding:10px 14px;width:min(320px,40vw)}
+#era .row{display:flex;align-items:center;gap:10px}
+#era .num{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:800 20px "Baloo 2",sans-serif;color:#12161e;background:var(--acc)}
+#era b{font:800 22px/1 "Baloo 2",sans-serif;display:block}
+#era span{color:var(--soft);font-size:12.5px;font-weight:800}
+.bar{height:9px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--acc),var(--gold));transition:width .4s}
+#era .next{margin-top:6px;font-size:12.5px;font-weight:800;color:var(--soft)}
+#right{position:absolute;right:14px;top:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(50vw - 130px)}
+#acts{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+#acts button{background:var(--glass);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line),0 6px 16px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center;padding:8px 12px}
+#acts button kbd{background:rgba(255,255,255,.14);border-radius:7px;padding:1px 7px;font:800 12px Nunito,sans-serif}
+#acts button.hot{background:var(--gold);color:#1a1306}
+#abil{position:absolute;left:14px;bottom:14px;display:flex;gap:8px;flex-wrap:wrap;max-width:60vw}
+.ab{width:64px;padding:6px 4px;text-align:center;border-radius:14px;background:var(--glass);border:1px solid var(--line);font-size:11px;font-weight:800;color:var(--soft);position:relative}
+.ab .k{display:block;font:800 18px "Baloo 2",sans-serif;color:var(--txt)}.ab.on{border-color:var(--acc);color:var(--txt)}.ab.off{opacity:.35}
+.ab i{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);border-radius:3px}
+#abil{display:block}
+.fight{width:min(262px,60vw);padding:10px 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line);font-weight:800;font-size:12.5px}
+.fight .row1{display:flex;flex-direction:column;gap:0}.fight .row1 b{font:800 16px "Baloo 2",sans-serif;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fight .row1 span{color:var(--soft);font-size:11.5px}
+.fight .hp{position:relative;height:16px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin:7px 0 6px}.fight .hp i{display:block;height:100%;border-radius:9px;transition:width .2s}
+.fight .hp em{position:absolute;inset:0;text-align:center;font:800 11px/16px Nunito,sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.fight .row2{color:var(--soft);display:flex;align-items:center;gap:6px;flex-wrap:wrap}.fight kbd{background:rgba(255,255,255,.14);border-radius:6px;padding:0 6px;font:800 11px Nunito,sans-serif;color:var(--txt)}
+.dot{width:9px;height:9px;border-radius:50%;background:#7a808c;display:inline-block}.dot.on{background:var(--good);box-shadow:0 0 8px var(--good)}
+.floors{display:flex;flex-wrap:wrap;gap:6px}.floors button{min-width:54px;padding:6px 8px}
+#hotbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;align-items:flex-end}
+.slot{position:relative;width:62px;height:62px;border-radius:8px;background:rgba(25,27,29,.68);border:2px solid transparent;font-family:"Montserrat",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;cursor:pointer;overflow:hidden;transition:transform .12s,border-color .12s;user-select:none;padding:0 0 4px}
+.slot img{width:44px;height:44px;position:absolute;top:4px;left:50%;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.slot b{font:700 8.5px/1.1 Montserrat,sans-serif;color:#fff;text-align:center;max-width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:1;text-shadow:0 1px 2px #000}
+.slot .n{position:absolute;left:5px;top:3px;font:700 12px Montserrat,sans-serif;color:#fff;text-shadow:0 1px 2px #000;z-index:2}
+.slot .cd{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.55);pointer-events:none}
+.slot.sel{border-color:#fff;background:rgba(25,27,29,.82)} /* classic: selected tool = white outline */
+.slot.empty{display:none}.pbar .slot.empty{display:flex;opacity:.45}
+.slot.over{border-color:#fff;transform:scale(1.06)}.slot.drag{opacity:.4}
+.slot.pack{color:#fff}.slot.pack .bag{font-size:30px;position:absolute;top:10px}
+.pbar{display:flex;gap:6px;flex-wrap:wrap;padding:10px;border-radius:14px;background:rgba(255,255,255,.04)}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.icard{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid color-mix(in srgb,var(--r) 45%,transparent);cursor:grab;position:relative}
+.icard img{width:52px;height:52px;flex:none}.icard b{display:block;font:800 15px "Baloo 2",sans-serif}.icard span{font-size:12px;font-weight:800}.icard p{margin:2px 0 0;font-size:11.5px;color:var(--soft);font-weight:700}
+.icard.inbar{background:rgba(255,255,255,.1)}.icard em{position:absolute;right:8px;top:6px;font:800 11px Nunito,sans-serif;color:var(--gold);font-style:normal}
+#build{position:absolute;right:14px;bottom:196px;pointer-events:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 14px;border-radius:14px;background:linear-gradient(135deg,#ffcf4a,#ff9a3a);color:#1a1306;box-shadow:0 6px 18px rgba(0,0,0,.35);text-align:left;max-width:250px}
+#build small{font:800 11px Nunito,sans-serif;opacity:.8}#build b{font:800 15px "Baloo 2",sans-serif}#build.no{background:linear-gradient(135deg,#6a6f7a,#4a4f5a);color:#fff}#build kbd{background:rgba(0,0,0,.2);border-radius:6px;padding:0 6px;font:800 11px Nunito,sans-serif;margin-left:6px}
+#build.hidden{display:none}
+#feed{position:absolute;right:14px;top:142px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}#feed div{padding:4px 10px;border-radius:9px;background:rgba(14,18,26,.75);font-weight:800;font-size:13px;animation:tin .25s}#feed .good{color:var(--good)}#feed .bad{color:#ffb0a8}
+#board{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:14px 18px;min-width:320px}#board h3{margin:0 0 8px;font:800 20px "Baloo 2",sans-serif}#board table{width:100%;border-collapse:collapse;font-weight:800}#board th{text-align:left;color:var(--soft);font-size:12px}#board td,#board th{padding:4px 8px}#board tr.me td{color:var(--gold)}#board p{margin:8px 0 0;color:var(--soft);font-size:12px;font-weight:700}
+.outfits{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}.outfits button{width:44px;height:44px;border-radius:12px;padding:0;border:2px solid rgba(255,255,255,.2)}.outfits button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;opacity:0;transition:opacity .15s}#cross.on,#cross.lock{opacity:.9}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}#cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
+@media(max-width:1250px){.slot{width:54px;height:66px}.slot img{width:40px;height:40px}.slot b{font-size:8.5px;max-width:50px}}@media(max-width:980px){#mini{display:none}}
+#toasts{position:absolute;left:50%;top:92px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;width:min(560px,70vw)}
+.toast{padding:7px 16px;border-radius:8px;background:rgba(20,22,26,.72);border:0;font:700 14px "Montserrat",sans-serif;color:#fff;animation:tin .25s ease-out;text-align:center}
+.toast.good{color:#9affa0}.toast.bad{color:#ff9a8a}.toast.gold{color:#ffe36a}
+@keyframes tin{from{opacity:0;transform:translateY(-10px) scale(.96)}}
+#hint{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);padding:10px 18px;font-weight:800;display:flex;gap:10px;align-items:center;white-space:nowrap}
+#hint kbd,.kb{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:8px;background:var(--gold);color:#1a1306;font:900 13px Nunito,sans-serif}
+#mini{position:absolute;right:14px;bottom:14px;width:170px;height:170px;border-radius:20px;border:2px solid var(--line);background:rgba(10,12,18,.7)}
+#stats{font-size:12px;font-weight:800;color:#fff;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+/* panels */
+.scrim{position:fixed;inset:0;background:rgba(5,8,12,.55);display:grid;place-items:center;pointer-events:auto;padding:14px;backdrop-filter:blur(3px)}
+.panel{width:min(880px,100%);max-height:calc(100vh - 28px);display:flex;flex-direction:column;overflow:hidden;background:#141922;border:1px solid var(--line);border-radius:24px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.panel header{display:flex;align-items:center;gap:12px;padding:16px 20px 10px}
+.panel header h2{margin:0;font:800 30px/1 "Baloo 2",sans-serif;color:var(--gold)}
+.panel header p{margin:2px 0 0;color:var(--soft);font-weight:700;font-size:13.5px}
+.panel header .x{margin-left:auto;background:rgba(255,255,255,.08);color:var(--txt);box-shadow:none;width:42px;padding:0;font-size:20px}
+.tabs{display:flex;gap:6px;padding:0 18px 10px;flex-wrap:wrap}
+.tab{background:rgba(255,255,255,.06);color:var(--soft);box-shadow:none;min-height:36px;padding:6px 14px;border-radius:12px}
+.tab.on{background:var(--acc);color:#12161e}
+.body{padding:4px 20px 20px;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px}
+.card{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.card b{font:800 18px/1.1 "Baloo 2",sans-serif}
+.card p{margin:0;color:var(--soft);font-size:13px;font-weight:700;flex:1}
+.card .row{display:flex;align-items:center;gap:8px}
+.card .pr{font:800 18px "Baloo 2",sans-serif;color:var(--gold);margin-right:auto}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);margin-bottom:8px}.srow b{font:800 17px "Baloo 2",sans-serif;min-width:90px}.srow .bar{flex:1;height:10px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.srow .bar i{display:block;height:100%;background:#00b06f}.srow .n{font-weight:800;min-width:54px;text-align:right}.srow.me{border-color:#00b06f}
+.card.own{opacity:.55}.card.own .pr{color:var(--good)}
+.card.lock .pr{color:var(--soft)}
+.tag{font-size:11px;font-weight:900;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.1);color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+h3{font:800 20px "Baloo 2",sans-serif;margin:14px 0 8px;color:var(--txt)}
+.up{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:8px}
+.up b{font:800 18px "Baloo 2",sans-serif}.up p{margin:0;color:var(--soft);font-weight:700;font-size:13px}
+.pips{display:flex;gap:3px;margin-top:6px}.pips i{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.1)}.pips i.on{background:var(--acc)}
+label.set{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;margin:10px 0;font-weight:800}
+select,input[type=range]{font:inherit;font-size:16px;min-height:38px;accent-color:var(--gold)}
+select{border-radius:10px;border:2px solid var(--line);background:#1d2430;color:var(--txt);padding:4px 8px}
+textarea{width:100%;min-height:80px;border-radius:12px;border:2px solid var(--line);padding:10px;font:12px ui-monospace,monospace;background:#0e1218;color:var(--txt);user-select:text}
+.relics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr));gap:8px}
+.relics div{border-radius:14px;padding:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-weight:800;font-size:13px}
+.relics div.got{border-color:var(--gold);color:var(--gold)}
+/* cinematic */
+#cine{position:fixed;inset:0;pointer-events:none}
+#cine .bar1,#cine .bar2{position:absolute;left:0;right:0;height:12vh;background:#000;transition:transform .6s}
+#cine .bar1{top:0;transform:translateY(-100%)}#cine .bar2{bottom:0;transform:translateY(100%)}
+#cine.on .bar1,#cine.on .bar2{transform:none}
+#cine .title{position:absolute;left:0;right:0;top:36%;text-align:center;opacity:0;transform:scale(.9);transition:opacity .6s,transform .8s}
+#cine.show .title{opacity:1;transform:none}
+#cine .title small{display:block;font:800 18px Nunito,sans-serif;letter-spacing:.3em;color:var(--acc);text-transform:uppercase}
+#cine .title b{display:block;font:800 clamp(48px,9vw,110px)/1 "Baloo 2",sans-serif;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+#cine .title span{display:block;font:800 18px Nunito,sans-serif;color:#fff;opacity:.85;margin-top:8px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s}
+/* title */
+#title{position:fixed;inset:0;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(0,0,0,.55))}
+#title .c{text-align:center;padding:20px}
+#title h1{margin:0;font:700 clamp(60px,11vw,140px)/.95 "Fredoka","Baloo 2",sans-serif;color:#fff;-webkit-text-stroke:4px #1b1d22;text-shadow:0 8px 0 #1b1d22;letter-spacing:.01em}
+#title .sub{font:700 clamp(15px,2.2vw,22px) "Montserrat",sans-serif;letter-spacing:.2em;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7);margin:10px 0 28px}
+#title button{min-width:220px;min-height:56px;font:800 20px "Montserrat",sans-serif;margin:5px;border-radius:8px;border:0;background:#00b06f;color:#fff;box-shadow:0 4px 0 #007a4d;cursor:pointer}
+#title button.ghost{background:#393b3d;box-shadow:0 4px 0 #222}
+#title button:hover{filter:brightness(1.08)}
+#title .k{margin-top:22px;font-weight:800;color:#fff;opacity:.85;text-shadow:0 2px 8px rgba(0,0,0,.6);font-size:14px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b0e14;z-index:20;text-align:center}
+#loading b{display:block;font:700 60px "Fredoka","Baloo 2",sans-serif;color:#fff}
+#loading .bar{width:280px;margin:12px auto}
+@media(max-width:900px){#acts button span{display:none}}
+@media(max-width:720px){#era{width:46vw}#mini{display:none}#stats{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#touch{display:none}.tmob{display:none}body.touchui .tmob{display:inline}
+body.touchui #touch{display:block}body.panelopen #touch{display:none}
+#tjoy{position:fixed;left:28px;bottom:34px;width:132px;height:132px;border-radius:50%;background:rgba(20,24,32,.32);border:3px solid rgba(255,255,255,.45);z-index:30;touch-action:none}
+#tjoy i{position:absolute;left:36px;top:36px;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none}
+#tjump,#tatk{position:fixed;z-index:30;border-radius:50%;border:3px solid rgba(255,255,255,.55);color:#fff;font:800 30px/1 "Montserrat",sans-serif;touch-action:none;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#tjump{right:30px;bottom:40px;width:86px;height:86px;background:rgba(40,120,230,.7)}
+#tatk{right:128px;bottom:58px;width:72px;height:72px;background:rgba(220,60,60,.72)}
+body.touchui #hint,body.touchui .tdesk{display:none}
+@media (max-height:520px),(max-width:620px){
+#evo{transform:translateY(-62%) scale(.66);transform-origin:left center;gap:6px}
+#plist{transform:scale(.72);transform-origin:right top}
+#toasts{top:64px;width:min(420px,56vw);font-size:12px}
+#toasts>*{padding:6px 10px!important}
+#chat{width:min(300px,40vw);font-size:12px}
+body.touchui #hotbar{transform:translateX(-50%) scale(.8);transform-origin:center bottom}
+#tjoy{left:18px;bottom:18px;width:116px;height:116px}#tjoy i{left:29px;top:29px;width:52px;height:52px}
+#tjump{right:18px;bottom:22px;width:76px;height:76px}#tatk{right:104px;bottom:34px;width:62px;height:62px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+<div id="loading"><div><b>ERA TYCOON</b><span style="font-weight:800;color:#a9b0bd">Building civilisation…</span><div class="bar"><i id="lb" style="width:5%"></i></div></div></div>
+<div id="hud" class="hidden">
+  <div id="era" class="tile"></div>
+  <div id="evo"><div id="money" class="etile"><div class="cash"><i></i><i></i></div><b id="mval">0</b></div><div id="age" class="etile"><em>Era:</em> <b id="agev">Stone</b></div><small id="mps"></small><div id="goal"></div></div>
+  <div id="plist"></div><div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="100" placeholder="To chat click here or press &quot;/&quot; key" autocomplete="off"></div><div id="rbx"><button data-open="menu" title="Menu (Esc)">☰</button><button data-open="servers" id="srvBtn" title="Servers" style="width:auto;padding:0 12px;font:800 14px Montserrat,sans-serif">🌐 <span id="srvName">…</span></button><button id="chatTog" title="Chat"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 5h16v11H9l-5 4z" fill="#fff"/></svg></button></div>
+  <div id="right"><div id="acts"></div><div id="stats"></div></div>
+  <div id="toasts"></div>
+  <div id="abil"></div>
+  <div id="hint" class="tile hidden"></div>
+  <div id="hotbar"></div><div id="feed"></div><div id="board" class="tile hidden"></div><button id="build" class="hidden"></button><div id="cross"></div>
+  <canvas id="mini" width="340" height="340"></canvas>
+</div>
+<div id="panel" class="scrim hidden"></div>
+<div id="cine"><div class="bar1"></div><div class="bar2"></div><div class="title"><small id="cnum"></small><b id="cname"></b><span id="ctag"></span></div></div>
+<div id="succ"></div><div id="banner"></div><div id="flash"></div><div id="fade"></div>
+<div id="title" class="hidden"><div class="c"><h1>ERA TYCOON</h1><div class="sub">BUILD UP THROUGH TIME</div><button id="bcont">▶ Play</button><button id="bnew" class="ghost">New Game</button><div class="k"><span class="tdesk">WASD move · right-drag to look · scroll to zoom · Space jump · click to attack · 1–9 tools · Shift lock · / chat</span><span class="tmob">Left stick move · drag to look · pinch to zoom · ⤒ jump · ⚔ attack</span></div></div></div></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

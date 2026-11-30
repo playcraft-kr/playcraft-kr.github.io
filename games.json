@@ -591,5 +591,59 @@
   "author": "hugo",
   "multiplayer": true,
   "authorName": "Hugo"
+ },
+ {
+  "slug": "era-tycoon",
+  "title": "Era Tycoon",
+  "desc": "Claim an empty base, build money generators and climb your tower floor by floor from the Stone Age to the Cosmic Age. Buy weapons, guard your cash with laser doors, raid other tycoons and play online with other players.",
+  "emoji": "🏭",
+  "cats": [
+   "3D",
+   "Simulation",
+   "Action"
+  ],
+  "lang": "English",
+  "controls": [
+   [
+    "WASD / Arrows",
+    "Move"
+   ],
+   [
+    "Right-drag",
+    "Look around"
+   ],
+   [
+    "Space",
+    "Jump"
+   ],
+   [
+    "Click",
+    "Attack"
+   ],
+   [
+    "1–9",
+    "Pick a tool"
+   ],
+   [
+    "/",
+    "Quick chat"
+   ],
+   [
+    "Phone",
+    "Left stick to move, ⤒ to jump, ⚔ to attack"
+   ]
+  ],
+  "tip": "Step on your generators to collect the cash, then buy the next one. Signed in? Your tycoon saves to your account.",
+  "mobile": true,
+  "multiplayer": true,
+  "version": 1,
+  "ver": "1.0",
+  "updated": "2026-11-29",
+  "added": "2026-11-29",
+  "notes": "New game! Build your own tycoon and grow it from the Stone Age all the way to space.",
+  "cover": "img/cover-era-tycoon.webp",
+  "wide": "img/wide-era-tycoon.webp",
+  "author": "hugo",
+  "authorName": "Hugo"
  }
 ]
