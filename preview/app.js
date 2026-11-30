@@ -343,11 +343,12 @@ addEventListener('hashchange', route);
 addEventListener('hashchange', () => { const d = document.querySelector('#signin'); if (d && d.open) d.close(); });
 
 // play counts (last 30 days, other players): kept from the last visit so the page draws at once, then refreshed
-let PLAYS = (() => { try { return JSON.parse(localStorage.getItem('zc-plays') || '{}'); } catch { return {}; } })();
+let PLAYS = (() => { try { return JSON.parse(localStorage.getItem('zc-plays') || '{}') || {}; } catch { return {}; } })();
 let playsAsked = false;
 function refreshPlays() {
   if (playsAsked || typeof ACC === 'undefined' || !ACC || !ACC.playCounts) return; playsAsked = true;
   ACC.playCounts().then(m => {
+    if (!m || typeof m !== 'object') m = {};
     const same = JSON.stringify(m) === JSON.stringify(PLAYS);
     PLAYS = m; try { localStorage.setItem('zc-plays', JSON.stringify(m)); } catch {}
     if (!same && !$('#v-home').hidden) renderHome();
