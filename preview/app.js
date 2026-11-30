@@ -347,7 +347,7 @@ let POPULAR = (() => { try { return JSON.parse(localStorage.getItem('zc-popular'
 const popularSlugs = () => POPULAR;
 let popularAsked = false;
 function refreshPopular() {
-  if (popularAsked || !window.ACC || !ACC.popularGames) return; popularAsked = true;
+  if (popularAsked || typeof ACC === 'undefined' || !ACC || !ACC.popularGames) return; popularAsked = true;
   ACC.popularGames().then(list => {
     const same = JSON.stringify(list) === JSON.stringify(POPULAR);
     POPULAR = list; try { localStorage.setItem('zc-popular', JSON.stringify(list)); } catch {}
