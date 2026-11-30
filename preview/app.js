@@ -367,25 +367,22 @@ function sizeStep(plays, max) {
   const rel = max <= 1 ? 1 : Math.round(4 * Math.sqrt(plays / max));
   return Math.max(1, Math.min(4, plays, rel));
 }
-// All games is a grid of small columns; a normal card is 8 columns wide and each step adds one.
-// Each card goes where it sits highest (like stacking blocks), so different sizes pack tightly.
-// Rows are 8px tall. On a phone there's room for two sizes only: half width, or full width for the top game.
+// All games is laid out in tidy rows: every card in a row is the same size and the row is filled edge to edge.
+// Cards come most-played first; a row starting with a bigger step holds fewer cards, so those cards are bigger.
+// A normal row holds as many cards as before (about 200px each); a row never holds fewer than 2 fewer
+// (on a phone: 1 card for the top game, otherwise 2), so nothing gets too big.
 function packAll() {
   const g = $('#grid-all'); if (!g || !g.children.length || g.offsetParent === null) return;
-  // as many normal cards per row as before (about 200px each), times 8 small columns
-  const W = g.clientWidth, phone = W <= 600, per = phone ? 2 : Math.max(2, Math.floor((W + 22) / (200 + 22)));
-  const cols = per * 8; g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  const gap = parseFloat(getComputedStyle(g).columnGap) || 22, W = g.clientWidth;
+  const phone = W <= 600, per = phone ? 2 : Math.max(2, Math.floor((W + gap) / (200 + gap))), minN = phone ? 1 : Math.max(2, per - 2);
   const cards = [...g.children];
-  const spans = cards.map(el => { const st = +el.dataset.step || 0; return Math.min(cols, phone ? (st >= 4 ? 16 : 8) : 8 + st); });
-  cards.forEach((el, k) => { el.style.gridColumn = `1 / span ${spans[k]}`; el.style.gridRow = 'auto'; });
-  const rowsOf = cards.map(el => Math.ceil((el.getBoundingClientRect().height + 22) / 8));
-  const top = new Array(cols).fill(0);
-  cards.forEach((el, k) => {
-    const w = spans[k]; let best = 0, bestTop = Infinity;
-    for (let x = 0; x + w <= cols; x++) { const t = Math.max(...top.slice(x, x + w)); if (t < bestTop) { bestTop = t; best = x; } }
-    el.style.gridColumn = `${best + 1} / span ${w}`; el.style.gridRow = `${bestTop + 1} / span ${rowsOf[k]}`;
-    for (let x = best; x < best + w; x++) top[x] = bestTop + rowsOf[k];
-  });
+  for (let i = 0; i < cards.length;) {
+    const st = +cards[i].dataset.step || 0;
+    let n = phone ? (st >= 4 ? 1 : 2) : Math.max(minN, Math.min(per, Math.round(per / (1 + st / 8))));
+    const w = Math.floor((W - (n - 1) * gap) / n * 100) / 100 - 0.01;
+    for (const el of cards.slice(i, i + n)) el.style.width = w + 'px';
+    i += n;
+  }
 }
 let packObs = null;
 function renderHome() {
