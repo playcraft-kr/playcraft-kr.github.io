@@ -53,7 +53,7 @@ const Account = {
     if (error) throw error;
   },
   async logCount(kind, slug) { if (!sb) return; const { error } = await sb.rpc('log_count', { p_kind: kind, p_slug: slug }); if (error) throw error; },
-  async popularGames() { if (!sb) return []; const { data, error } = await sb.rpc('popular_games', { max_rows: 3 }); if (error) throw error; return (data || []).map(r => r.game_slug); },
+  async playCounts() { if (!sb) return {}; const { data, error } = await sb.rpc('game_play_counts'); if (error) throw error; return Object.fromEntries((data || []).map(r => [r.game_slug, Number(r.plays)])); },
   async voteName(choice) { if (!sb) throw new Error('offline'); const { error } = await sb.rpc('vote_name', { p_choice: choice }); if (error) throw error; },
   async adminReactions() { const { data, error } = await sb.rpc('admin_reactions'); if (error) throw error; return data || {}; },
   async adminData() {

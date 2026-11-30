@@ -342,20 +342,47 @@ function route() {
 addEventListener('hashchange', route);
 addEventListener('hashchange', () => { const d = document.querySelector('#signin'); if (d && d.open) d.close(); });
 
-// popular games: kept from the last visit so the page draws at once, then refreshed from the server
-let POPULAR = (() => { try { return JSON.parse(localStorage.getItem('zc-popular') || '[]'); } catch { return []; } })();
-const popularSlugs = () => POPULAR;
-let popularAsked = false;
-function refreshPopular() {
-  if (popularAsked || typeof ACC === 'undefined' || !ACC || !ACC.popularGames) return; popularAsked = true;
-  ACC.popularGames().then(list => {
-    const same = JSON.stringify(list) === JSON.stringify(POPULAR);
-    POPULAR = list; try { localStorage.setItem('zc-popular', JSON.stringify(list)); } catch {}
+// play counts (last 30 days, other players): kept from the last visit so the page draws at once, then refreshed
+let PLAYS = (() => { try { return JSON.parse(localStorage.getItem('zc-plays') || '{}'); } catch { return {}; } })();
+let playsAsked = false;
+function refreshPlays() {
+  if (playsAsked || typeof ACC === 'undefined' || !ACC || !ACC.playCounts) return; playsAsked = true;
+  ACC.playCounts().then(m => {
+    const same = JSON.stringify(m) === JSON.stringify(PLAYS);
+    PLAYS = m; try { localStorage.setItem('zc-plays', JSON.stringify(m)); } catch {}
     if (!same && !$('#v-home').hidden) renderHome();
   }).catch(() => {});
 }
+// card size step from plays: 0 = normal, 1..4 = a quarter bigger each step, never more than twice the size.
+// The most-played game gets up to step 4; others scale with log(plays), and a game with few plays grows only a little.
+function sizeStep(plays, max) {
+  if (!plays) return 0;
+  const rel = max <= 1 ? 1 : 1 + Math.round(3 * Math.log(plays) / Math.log(max));
+  return Math.max(1, Math.min(4, plays, rel));   // also never more steps than plays: 1 play = 1 step, 2 plays = 2 steps…
+}
+// All games is a grid of small columns; a normal card is 4 columns wide and each step adds one.
+// Each card goes where it sits highest (like stacking blocks), so different sizes pack without holes.
+// Rows are 8px tall. On a phone there's room for two sizes only: half width, or full width from step 2.
+function packAll() {
+  const g = $('#grid-all'); if (!g || !g.children.length || g.offsetParent === null) return;
+  // as many normal cards per row as before (about 200px each), times 4 small columns
+  const W = g.clientWidth, phone = W <= 600, per = phone ? 2 : Math.max(2, Math.floor((W + 22) / (200 + 22)));
+  const cols = per * 4; g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  const cards = [...g.children];
+  const spans = cards.map(el => { const st = +el.dataset.step || 0; return Math.min(cols, phone ? (st >= 2 ? 8 : 4) : 4 + st); });
+  cards.forEach((el, k) => { el.style.gridColumn = `1 / span ${spans[k]}`; el.style.gridRow = 'auto'; });
+  const rowsOf = cards.map(el => Math.ceil((el.getBoundingClientRect().height + 22) / 8));
+  const top = new Array(cols).fill(0);
+  cards.forEach((el, k) => {
+    const w = spans[k]; let best = 0, bestTop = Infinity;
+    for (let x = 0; x + w <= cols; x++) { const t = Math.max(...top.slice(x, x + w)); if (t < bestTop) { bestTop = t; best = x; } }
+    el.style.gridColumn = `${best + 1} / span ${w}`; el.style.gridRow = `${bestTop + 1} / span ${rowsOf[k]}`;
+    for (let x = best; x < best + w; x++) top[x] = bestTop + rowsOf[k];
+  });
+}
+let packObs = null;
 function renderHome() {
-  refreshPopular();
+  refreshPlays();
   renderDaily();
   $('#parent-strip').hidden = signedIn();   // shown to visitors who aren't signed in (parents usually aren't)
   perksBand();
@@ -364,11 +391,13 @@ function renderHome() {
   $('#shelf-new').hidden = !fresh.length; $('#row-new').replaceChildren(...fresh.map(g => card(g, { notes: true })));
   $('#shelf-recent').hidden = !played.length; fill($('#row-recent'), played);
   const open = MAIN().filter(g => !g.soon), soon = MAIN().filter(g => g.soon);
-  // the most-played games (other players, last 30 days) come first in All games, as bigger cards
-  const pop = popularSlugs().filter(s => open.some(g => g.slug === s));
-  const all = [...pop.map(bySlug), ...open.filter(g => !pop.includes(g.slug))];
+  // more-played games come first in All games, as bigger cards (see sizeStep)
+  const max = Math.max(0, ...open.map(g => PLAYS[g.slug] || 0));
+  const all = open.map((g, i) => ({ g, i, n: PLAYS[g.slug] || 0 })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.g);
   fill($('#grid-all'), all); $('#all-count').textContent = plural(open.length, 'game');
-  [...$('#grid-all').children].slice(0, pop.length).forEach(el => el.classList.add('is-big'));
+  [...$('#grid-all').children].forEach((el, k) => { const st = sizeStep(PLAYS[all[k].slug] || 0, max); el.dataset.step = st; el.classList.toggle('is-big', st >= 3); });
+  packAll();
+  if (!packObs && window.ResizeObserver) { packObs = new ResizeObserver(() => requestAnimationFrame(packAll)); packObs.observe($('#grid-all')); }
   $('#shelf-soon').hidden = !soon.length; fill($('#grid-soon'), soon); $('#soon-count').textContent = plural(soon.length, 'game');
 }
 function openList(title, games, nav, term) {
