@@ -59,7 +59,9 @@ const Account = {
   async adminData() {
     // totals are added up inside the database, so they stay right no matter how many plays there are
     const [p, us, gs, tot] = await Promise.all([
-      sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved').order('created_at', { ascending: false }).range(0, 4999),
+      // age_note comes with supabase/043; before that runs, read the profiles without it
+      sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved, age_note').order('created_at', { ascending: false }).range(0, 4999)
+        .then(r => r.error ? sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved').order('created_at', { ascending: false }).range(0, 4999) : r),
       sb.rpc('admin_user_stats'), sb.rpc('admin_game_stats'), sb.rpc('admin_totals'),
     ]);
     for (const r of [p, us, gs, tot]) if (r.error) throw r.error;
@@ -130,6 +132,8 @@ const Account = {
   async streakMark(day) { if (!user) return null; const { data, error } = await sb.rpc('streak_mark', { p_day: day }); if (error) throw error; return data || null; },
   async myParentConsent() { const { data, error } = await sb.rpc('my_parent_consent'); if (error) throw error; return (data && data[0]) || null; },
   async adminParentConsents() { const { data, error } = await sb.rpc('admin_parent_consents'); if (error) throw error; return data || []; },
+  async adminSetChildAge(id, age) { const { error } = await sb.rpc('admin_set_child_age', { target: id, new_age: age }); if (error) throw error; },
+  async flagMyAge(note) { if (!sb) return; const { error } = await sb.rpc('flag_my_age', { note }); if (error) throw error; },
   async adminSetApproved(id, value) { const { error } = await sb.rpc('admin_set_approved', { target: id, value }); if (error) throw error; },
   async adminSetLearnMode(id, value) { const { error } = await sb.rpc('admin_set_learn_mode', { target: id, value }); if (error) throw error; },
   async adminClearPin(id) { const { error } = await sb.rpc('admin_clear_parent_pin', { target: id }); if (error) throw error; },

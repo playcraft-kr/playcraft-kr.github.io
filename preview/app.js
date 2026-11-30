@@ -50,6 +50,7 @@ function toggleSave(s) {
 }
 function markPlayed(s) { const l = store.get('played').filter(x => x !== s); l.unshift(s); store.set('played', l.slice(0, 12)); }
 async function refreshAccountData() {
+  if (signedIn() && ACC.profile && ACC.profile.age && ACC.profile.age < 13) markKid('account');
   if (!signedIn()) { cloudSaved = []; cloudStats = null; loadProgress(); return; }
   try { [cloudSaved, cloudStats] = await Promise.all([ACC.savedList(), ACC.stats()]); cloudSaved = cloudSaved || []; } catch {}
   loadProgress();
@@ -1014,7 +1015,12 @@ function checkMatch() {
   const ok = a === b; hint.textContent = ok ? '✓ Passwords match.' : '✗ Not the same yet.'; hint.classList.add(ok ? 'good' : 'bad');
 }
 $('#su-pw').addEventListener('input', checkMatch); $('#su-pw2').addEventListener('input', checkMatch);
-ageSel.addEventListener('change', () => { const a = +ageSel.value; $('#su-parent-row').hidden = !(a && a < 13); $('#su-recovery-row').hidden = !(a >= 13); });
+// Age gate (FTC-style): once an under-13 age is picked or an under-13 account is used on this device, it's remembered,
+// so picking a bigger age afterwards asks again and leaves a note for the admin (supabase/043).
+const KID_KEY = 'zc.kidseen';
+const kidSeen = () => { try { return localStorage.getItem(KID_KEY) || ''; } catch { return ''; } };
+const markKid = why => { try { if (!localStorage.getItem(KID_KEY)) localStorage.setItem(KID_KEY, why); } catch {} };
+ageSel.addEventListener('change', () => { const a = +ageSel.value; if (a && a < 13) markKid('picked'); $('#su-parent-row').hidden = !(a && a < 13); $('#su-recovery-row').hidden = !(a >= 13); });
 const ID_RE = /^[a-z0-9][a-z0-9._-]{2,19}$/;
 let idTimer;
 $('#su-id').addEventListener('input', () => {
@@ -1041,11 +1047,16 @@ $('#su-form').addEventListener('submit', async e => {
   if (recEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recEmail)) return say('That recovery email doesn’t look right. Fix it or leave it empty.');
   if (pw !== $('#su-pw2').value) return say('The two passwords don’t match. Type them again.');
   if (pw.toLowerCase().includes(id)) return say('Your password can’t contain your ID.');
+  const kid = kidSeen();
+  if (age >= 13 && !(await ask(kid
+    ? `On this device, an age under 13 was ${kid === 'account' ? 'used before' : 'picked before'}. Are you really ${age >= 18 ? '18 or older' : age}? If you are under 13, go back and choose your real age. You can still play every game.`
+    : `You picked ${age >= 18 ? '18 or older' : 'age ' + age}. Is that your real age? If you are under 13, go back and choose your real age. You can still play every game.`))) return;
   go.disabled = true; go.textContent = 'Creating…';
   try {
     if (!(await ACC.idAvailable(id))) { say('Someone already has this ID. Try another one.'); }
     else {
       await ACC.signUp({ id, password: pw, nickname: nick, age, guardianOk: age < 13 });
+      if (age >= 13 && kid) ACC.flagMyAge(kid === 'account' ? 'This device was used by an under-13 account' : 'Picked an age under 13 first, then changed it').catch(() => {});
       if (age < 13) { try { await ACC.requestParentConsent(parentEmail); } catch { toast('Account made. Open My Games to send the message to your parent again.'); } }
       dlg.close(); $('#su-form').reset(); $('#su-parent-row').hidden = true; $('#su-recovery-row').hidden = true;
       if (recEmail) setTimeout(() => addRecovery(pw, recEmail), 400); document.querySelectorAll('#pw-rules li').forEach(li => li.classList.remove('ok')); $('#su-pw2-hint').textContent = '';
@@ -1198,13 +1209,15 @@ function renderAdmin() {
       if (p.approved === false) acts.append(h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve'));
       acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'block') }, p.blocked ? 'Unpause' : 'Pause'));
       acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'admin') }, p.is_admin ? 'Remove admin' : 'Make admin'));
+      if (!p.age || p.age >= 13) acts.append(h('button', { class: 'btn ghost tiny', style: p.age_note ? 'color:#b3123d;border-color:#f3b6c6' : null, title: p.age_note || 'This player is really under 13', onclick: () => setChildAge(p) }, '🧒 Under 13'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Send a reset link to an email confirmed before (parent or recovery email)', onclick: () => sendResetLink(p) }, 'Send reset link'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Learning mode: other games cost coins earned in Word League', onclick: async () => { if (!(await ask(`${p.learn_mode ? 'Turn off' : 'Turn on'} learning mode for ${p.username}?`))) return; try { await ACC.adminSetLearnMode(p.id, !p.learn_mode); toast('Saved.'); openAdmin(); } catch { toast('Couldn’t change it.'); } } }, p.learn_mode ? '📘 Learning: on' : '📘 Learning: off'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Clear a forgotten parent PIN', onclick: async () => { if (!(await ask(`Clear the parent PIN for ${p.username}? A parent can then choose a new one.`))) return; try { await ACC.adminClearPin(p.id); toast('PIN cleared.'); } catch { toast('Couldn’t clear it.'); } } }, 'Clear PIN'));
       if (!p.is_admin) acts.append(h('button', { class: 'btn ghost tiny', style: 'color:#b3123d;border-color:#f3b6c6', title: 'Delete this account for good', onclick: () => deleteAccount(p) }, 'Delete account'));
     } else acts.append(h('span', { class: 'note', text: 'You' }));
     return h('tr', {}, h('td', { class: 'mono', text: p.username }), h('td', { text: p.nickname }),
-      h('td', {}, p.age ? String(p.age >= 18 ? '18+' : p.age) : '—', p.age && p.age < 13 ? h('span', { class: 'g', title: 'Guardian OK ticked at sign-up', text: p.guardian_ok ? ' ✓G' : ' !G' }) : null),
+      h('td', {}, p.age ? String(p.age >= 18 ? '18+' : p.age) : '—', p.age && p.age < 13 ? h('span', { class: 'g', title: 'Guardian OK ticked at sign-up', text: p.guardian_ok ? ' ✓G' : ' !G' }) : null,
+        p.age_note ? h('span', { class: 'g', style: 'color:#b3123d', title: p.age_note, text: ' ⚠' }) : null),
       h('td', { text: d(p.created_at) }), h('td', { text: d(u.last) }), h('td', { text: String(u.plays) }), h('td', { text: fmtTime(u.secs) }), h('td', {}, status), h('td', {}, acts));
   }));
 }
@@ -1241,6 +1254,16 @@ function statBar(label, n, max, title) {
   return h('li', {}, h('span', { class: 'bl', text: label }), h('span', { class: 'bt' }, h('span', { class: 'bf', style: `width:${Math.round(n / max * 100)}%` })), h('span', { class: 'bn', text: String(n), title }));
 }
 // Small confirm step built into the page (the browser’s confirm() is not used)
+// A child who signed up as 13+: set the real age. The account goes back to "needs parent OK" (games still work,
+// leaderboards and online play stay off), any recovery email is deleted, and they can ask a parent from My Games.
+async function setChildAge(p) {
+  const v = await askText(`How old is ${p.username} really? (5–12)`, '', 'Next', false, 'number');
+  if (v == null) return; const a = Math.round(+v);
+  if (!(a >= 5 && a <= 12)) return toast('Type an age from 5 to 12.');
+  if (!(await ask(`Make ${p.username} age ${a}? Their account will need a parent’s OK again: they keep playing every game, but leaderboards, online play and sending in games turn off until a parent approves. Any recovery email on the account is deleted. On My Games they can send their parent the approval email.`))) return;
+  try { await ACC.adminSetChildAge(p.id, a); toast(`${p.username} is now age ${a} and waiting for a parent’s OK.`); openAdmin(); }
+  catch (x) { toast(/function|schema/i.test((x && x.message) || '') ? 'Run supabase/043 first, then try again.' : 'That didn’t work: ' + ((x && x.message) || 'try again')); }
+}
 async function adminAct(p, kind) {
   const label = kind === 'block' ? (p.blocked ? `Unpause ${p.username}?` : `Pause ${p.username}? They can still sign in but their plays won’t be recorded.`) : (p.is_admin ? `Remove admin from ${p.username}?` : `Make ${p.username} an admin? Admins can see every player’s records.`);
   if (!(await ask(label))) return;
