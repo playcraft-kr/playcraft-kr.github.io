@@ -645,5 +645,44 @@
   "wide": "img/wide-era-tycoon.webp",
   "author": "hugo",
   "authorName": "Hugo"
+ },
+ {
+  "slug": "doctor-beat",
+  "title": "Doctor Beat",
+  "desc": "Keep the patient's heart on the beat! Tap each heartbeat spike as it reaches the line, hold the long notes, and play through 100 stages, a library of original songs, a daily song, endless mode and 1v1 on one device.",
+  "emoji": "🩺",
+  "cats": [
+   "Action"
+  ],
+  "lang": "English",
+  "controls": [
+   [
+    "Space / any key",
+    "Hit a beat"
+   ],
+   [
+    "Tap",
+    "Hit a beat on phones"
+   ],
+   [
+    "Hold",
+    "Long notes: let go in the green"
+   ],
+   [
+    "Esc",
+    "Pause"
+   ]
+  ],
+  "tip": "Hearing the beat early or late? Try Settings → Sync and the game will measure it for you.",
+  "mobile": true,
+  "version": 1,
+  "ver": "1.0",
+  "added": "2026-11-29",
+  "updated": "2026-11-29",
+  "notes": "New game: tap along to the heartbeat and keep your patient healthy!",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "cover": "img/cover-doctor-beat.webp",
+  "wide": "img/wide-doctor-beat.webp"
  }
 ]
