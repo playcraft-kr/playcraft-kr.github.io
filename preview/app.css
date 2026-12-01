@@ -542,8 +542,8 @@ a.chip.hero-chip:hover{background:rgba(255,255,255,.26)}
 
 @media (prefers-reduced-motion: reduce){.badge.new{animation:none}}
 
-/* admin: play time by day + review history */
-.daily{width:100%;overflow-x:auto}
+/* admin: play time by day + review history (pt-chart; .daily is the home page's Today's challenge) */
+.pt-chart{width:100%;overflow-x:auto}
 .daily-svg{width:100%;min-width:560px;height:auto;display:block}
 .daily-svg .grid{stroke:rgba(91,69,190,.14);stroke-width:1}
 .daily-svg .ax{font:700 12px Nunito,system-ui,sans-serif;fill:#6b6890}

@@ -1193,7 +1193,7 @@ async function openAdmin() {
   const isAdm = signedIn() && ACC.profile && ACC.profile.is_admin;
   $('#adm-denied').hidden = !!isAdm; $('#adm-body').hidden = !isAdm;
   if (!isAdm) return;
-  renderReview(); renderDaily(); renderRequests(); renderPendingComments(); renderReactions();
+  renderReview(); renderPlayDays(); renderRequests(); renderPendingComments(); renderReactions();
   try { admData = await ACC.adminData(); } catch { toast('Couldn’t load admin data. Try Refresh.'); return; }
   try { admData.flags = Object.fromEntries((await ACC.adminAgeFlags()).map(f => [f.user_id, f])); } catch { admData.flags = null; } // supabase/044
   admFold = await ACC.adminFolders().catch(() => null); // supabase/046
@@ -1649,10 +1649,10 @@ function dailyChart(rows, nDays) {
     if (dayTot[i]) g.append(el('text', { x: x + w / 2, y: y - 5, 'text-anchor': 'middle', class: 'val' }, [document.createTextNode(Math.round(dayTot[i]))]));
     if (i % every === 0 || i === days.length - 1) g.append(el('text', { x: x + w / 2, y: H - 12, 'text-anchor': 'middle', class: 'ax' }, [document.createTextNode(lab(k))]));
     svg.append(g); });
-  const chart = h('div', { class: 'daily' }); chart.append(svg);
+  const chart = h('div', { class: 'pt-chart' }); chart.append(svg);
   return { all, chart, legend: games.map(s => h('li', {}, h('i', { style: `background:${col(s)}` }), h('span', { text: name(s) }), h('b', { text: `${Math.round(tot[s])} min` }))) };
 }
-async function renderDaily() {
+async function renderPlayDays() {
   const box = $('#adm-daily'), leg = $('#adm-daily-legend');
   document.querySelectorAll('#adm-daily-wrap [data-days]').forEach(b => b.classList.toggle('on', +b.dataset.days === dailyDays));
   box.replaceChildren(h('p', { class: 'note', text: 'Loading…' })); leg.replaceChildren();
@@ -1661,7 +1661,7 @@ async function renderDaily() {
   $('#adm-daily-sum').textContent = `${Math.round(c.all)} min in ${dailyDays} days`;
   box.replaceChildren(c.chart); leg.replaceChildren(...c.legend);
 }
-document.querySelectorAll('#adm-daily-wrap [data-days]').forEach(b => b.addEventListener('click', () => { dailyDays = +b.dataset.days; renderDaily(); }));
+document.querySelectorAll('#adm-daily-wrap [data-days]').forEach(b => b.addEventListener('click', () => { dailyDays = +b.dataset.days; renderPlayDays(); }));
 async function previewGame(g) {
   try {
     const html = await ACC.submissionText(g.file_path);
