@@ -1576,10 +1576,13 @@ async function renderRequests() {
   document.querySelectorAll('#adm-req-wrap [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === reqStatus));
   const list = $('#adm-req-list');
   let rows; try { rows = await ACC.adminRequests(); } catch { list.replaceChildren(h('li', { class: 'note', text: 'Couldn’t load requests.' })); return; }
-  const isOpen = r => r.status === 'waiting' || r.status === 'doing', n = rows.filter(isOpen).length;
-  $('#adm-req-count').textContent = n ? `${n} in progress` : '';
-  const shown = rows.filter(r => (!reqGame || r.slug === reqGame) && (reqStatus === 'all' || isOpen(r)));
-  list.replaceChildren(...(shown.length ? shown.map(reqItem) : [h('li', { class: 'note', text: reqStatus === 'open' ? 'Nothing in progress. 🎉 Tap All to see finished requests.' : 'No requests yet.' })]));
+  // Needs me = still being worked on, or finished but not checked yet. A ✓ Checked tick hides it (it stays under All).
+  const isOpen = r => r.status === 'waiting' || r.status === 'doing', hasTick = rows.some(r => 'checked_at' in r);
+  const toCheck = r => !isOpen(r) && hasTick && !r.checked_at;
+  const mine = rows.filter(r => !reqGame || r.slug === reqGame), n = mine.filter(isOpen).length, c = mine.filter(toCheck).length;
+  $('#adm-req-count').textContent = [n ? `${n} in progress` : '', c ? `${c} to check` : ''].filter(Boolean).join(' · ');
+  const shown = mine.filter(r => reqStatus === 'all' || isOpen(r) || (reqStatus === 'open' && toCheck(r)));
+  list.replaceChildren(...(shown.length ? shown.map(reqItem) : [h('li', { class: 'note', text: reqStatus === 'all' ? 'No requests yet.' : reqStatus === 'open' ? 'Nothing needs you. 🎉 Tap All to see checked requests.' : 'Nothing in progress. 🎉' })]));
   renderReqGame();
 }
 function reqItem(r) {
@@ -1590,10 +1593,12 @@ function reqItem(r) {
     h('span', { class: 'pill ' + cls, text: lab }),
     h('span', { class: 't' }, h('b', { class: 'req-game-name', text: gameName(r.slug) + ' · ' }), h('span', { class: 'req-body', text: r.body }),
       h('small', { text: `#${r.id} · asked by ${r.author_name || '—'} · ${when(r.created_at)}${r.handled_by ? ' · handled by ' + r.handled_by : ''}${r.updated_at && r.status !== 'waiting' ? (r.status === 'done' ? ' · finished ' : r.status === 'declined' ? ' · declined ' : ' · started ') + when(r.updated_at) : ''}` }),
-      r.reply ? h('small', { class: 'req-reply', text: '→ ' + r.reply }) : null),
+      r.reply ? h('small', { class: 'req-reply', text: '→ ' + r.reply }) : null,
+      r.checked_at ? h('small', { text: '✓ Checked ' + when(r.checked_at) }) : null),
     isOpen ? h('button', { class: 'btn primary tiny', onclick: async () => { const v = await askText('What was changed? (one line)', r.reply || '', 'Mark done', true); if (v !== null) upd({ status: 'done', reply: v }, 'Marked done.'); } }, 'Mark done') : null,
     isOpen ? h('button', { class: 'btn ghost tiny', onclick: async () => { const v = await askText('Why not? (the asker will see this)', '', 'Decline', true); if (v !== null) upd({ status: 'declined', reply: v }, 'Declined.'); } }, 'Decline') : null,
-    !isOpen ? h('button', { class: 'btn ghost tiny', onclick: () => upd({ status: 'waiting' }, 'Reopened.') }, 'Reopen') : null,
+    !isOpen && 'checked_at' in r && !r.checked_at ? h('button', { class: 'btn primary tiny', title: 'You tried it and it’s fine: hide it from Needs me (it stays under All)', onclick: () => upd({ checked_at: new Date().toISOString() }, 'Checked ✓ It’s under All now.') }, '✓ Checked') : null,
+    !isOpen ? h('button', { class: 'btn ghost tiny', title: 'Not fixed yet: send it back to the game’s window', onclick: () => upd({ status: 'waiting' }, 'Reopened.') }, 'Reopen') : null,
     h('button', { class: 'btn ghost tiny', 'aria-label': 'Delete request', onclick: async () => { if (!(await ask(`Delete request #${r.id}? This can’t be undone.`))) return; try { await ACC.adminDeleteRequest(r.id); toast('Deleted.'); renderRequests(); } catch { toast('Couldn’t delete.'); } } }, '🗑'));
 }
 async function renderReqGame() {

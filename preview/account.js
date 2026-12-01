@@ -114,8 +114,9 @@ const Account = {
   },
   // ---- game requests: one inbox per game (admin only; checked in the database) ----
   async adminRequests() {
-    const { data, error } = await sb.from('game_requests').select('id, slug, author_name, body, status, reply, handled_by, created_at, updated_at').order('created_at', { ascending: false }).limit(500);
-    if (error) throw error; return data || [];
+    const cols = 'id, slug, author_name, body, status, reply, handled_by, created_at, updated_at', q = c => sb.from('game_requests').select(c).order('created_at', { ascending: false }).limit(500);
+    let r = await q(cols + ', checked_at'); if (r.error) r = await q(cols); // checked_at comes with supabase/046
+    if (r.error) throw r.error; return r.data || [];
   },
   async adminAddRequest(slug, body) { const { error } = await sb.from('game_requests').insert({ slug, body }); if (error) throw error; },
   async adminUpdateRequest(id, fields) { const { error } = await sb.from('game_requests').update(fields).eq('id', id); if (error) throw error; },
