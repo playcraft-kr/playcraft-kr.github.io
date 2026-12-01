@@ -747,7 +747,7 @@ async function addRecovery(pw, email) {
   if (!pw) { pw = await askText('To add a recovery email, first type your current password.', '', 'Next', false, 'password'); if (pw === null) return; }
   if (!email) { email = await askText('Type the email you want to use if you forget your password.', '', 'Send code'); if (email === null) return; }
   let r; try { r = await ACC.setRecoveryEmail(pw, email); } catch { return toast('Couldn’t send the code. Try again.'); }
-  if (r !== 'sent') return toast(r === 'password' ? 'That password isn’t right.' : r === 'email' ? 'That email doesn’t look right.' : r === 'wait' ? 'Too many tries. Wait an hour and try again.' : r === 'child' ? 'Under 13, your parent’s email is used instead.' : 'Couldn’t send the code.');
+  if (r !== 'sent') return toast(r === 'password' ? 'That password isn’t right.' : r === 'email' ? 'That email doesn’t look right.' : r === 'wait' ? 'Too many tries. Wait an hour and try again.' : r === 'child' ? (ACC.profile && ACC.profile.age >= 13 ? (ACC.reloadProfile && ACC.reloadProfile(), 'This email belongs to a child account, so this account is now a child account. A parent can turn things on.') : 'Under 13, your parent’s email is used instead.') : 'Couldn’t send the code.');
   await enterRecoveryCode();
 }
 async function enterRecoveryCode() {
@@ -1335,7 +1335,7 @@ function statBar(label, n, max, title) {
 }
 // Small confirm step built into the page (the browser’s confirm() is not used)
 // How the age was checked, and warning signs that a 13+ account may be a child or a parent approval may be the child's own (supabase/044)
-const FLAG_TEXT = { quick: 'Parent approval came within 10 minutes of the email', 'same-device': 'The approval link was opened on the child’s own device', 'own-email': 'The parent email is a player’s own email or contains the ID', 'school-email': 'The parent email looks like a school student email', 'kid-grade': '13+ account using a grade 1–6 math level' };
+const FLAG_TEXT = { quick: 'Parent approval came within 10 minutes of the email', 'same-device': 'The approval link was opened on the child’s own device', 'own-email': 'The parent email is a player’s own email or contains the ID', 'school-email': 'The parent email looks like a school student email', 'kid-grade': '13+ account using a grade 1–6 math level', 'child-nick': 'Same nickname as an account set to under 13' };
 function ageBadges(p) {
   const f = admData && admData.flags && admData.flags[p.id], out = [];
   if (f) out.push(h('small', { class: 'g', style: 'display:block;color:#5d5878', text: { parent: 'Parent OK', email: 'Email ✓', self: 'Self-reported', none: 'Not checked' }[f.verified] || '' }));
