@@ -684,5 +684,167 @@
   "authorName": "Hugo",
   "cover": "img/cover-doctor-beat.webp",
   "wide": "img/wide-doctor-beat.webp"
+ },
+ {
+  "slug": "blue-sea-fishing",
+  "soon": true,
+  "title": "Blue Sea Fishing",
+  "emoji": "🎣",
+  "cats": [
+   "Sports",
+   "3D",
+   "Simulation"
+  ],
+  "desc": "Opening soon! Walk the seaside, cast your line and feel the tug. Take a boat far out for bigger fish, and win a 3-minute fishing duel.",
+  "controls": [
+   [
+    "W A S D",
+    "Walk"
+   ],
+   [
+    "Mouse",
+    "Look around"
+   ],
+   [
+    "Hold and let go",
+    "Cast your line"
+   ],
+   [
+    "Shift",
+    "Shift lock"
+   ],
+   [
+    "Drag (phone)",
+    "Left side walks, right side looks"
+   ]
+  ],
+  "tip": "Cast near the sparkling schools of fish. The farther out your boat goes, the bigger the fish!",
+  "notes": "A calm seaside fishing game is coming soon!",
+  "lang": "English",
+  "version": 1,
+  "ver": "1.0",
+  "updated": "2026-11-30",
+  "added": "2026-11-30",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "mobile": true,
+  "cover": "img/cover-blue-sea-fishing.webp",
+  "wide": "img/wide-blue-sea-fishing.webp"
+ },
+ {
+  "slug": "click-clack-rush",
+  "soon": true,
+  "title": "Click Clack Rush",
+  "emoji": "⌨️",
+  "cats": [
+   "Action",
+   "3D",
+   "Racing"
+  ],
+  "desc": "Opening soon! Run across a giant keyboard. Every key you step on goes click and makes you faster. Clear 60 stages in six worlds.",
+  "controls": [
+   [
+    "W A S D",
+    "Move"
+   ],
+   [
+    "Space",
+    "Jump"
+   ],
+   [
+    "Shift",
+    "Shift lock"
+   ],
+   [
+    "Z · X",
+    "Speed"
+   ],
+   [
+    "1 · 2 · 3",
+    "Dance"
+   ]
+  ],
+  "tip": "The faster you run, the farther you jump. Build up speed before a big gap!",
+  "notes": "A keyboard running game with 60 stages is coming soon!",
+  "lang": "English",
+  "version": 1,
+  "ver": "1.0",
+  "updated": "2026-11-30",
+  "added": "2026-11-30",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "mobile": true,
+  "cover": "img/cover-click-clack-rush.webp",
+  "wide": "img/wide-click-clack-rush.webp"
+ },
+ {
+  "slug": "voidbound",
+  "soon": true,
+  "title": "Voidbound",
+  "emoji": "🌌",
+  "cats": [
+   "Adventure",
+   "3D",
+   "Simulation"
+  ],
+  "desc": "Opening soon! Start with one clod of soil in an endless Void. Catch drifting pieces, build, farm and welcome survivors to your floating island.",
+  "controls": [
+   [
+    "W A S D",
+    "Walk"
+   ],
+   [
+    "Shift",
+    "Run"
+   ],
+   [
+    "Space",
+    "Jump"
+   ],
+   [
+    "Mouse",
+    "Look around"
+   ],
+   [
+    "E",
+    "Pick up · use"
+   ],
+   [
+    "Q",
+    "Other action"
+   ],
+   [
+    "Click",
+    "Use · place"
+   ],
+   [
+    "1 – 5",
+    "Hold an item"
+   ],
+   [
+    "Tab",
+    "Void Archive (crafting)"
+   ],
+   [
+    "X",
+    "Take down"
+   ],
+   [
+    "P",
+    "Pause"
+   ]
+  ],
+  "tip": "Grab wood and stone first. A new survivor arrives every 5 days!",
+  "notes": "A floating-island building adventure is coming soon!",
+  "lang": "English",
+  "version": 1,
+  "ver": "1.0",
+  "updated": "2026-11-30",
+  "added": "2026-11-30",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "mobile": true,
+  "cover": "img/cover-voidbound.webp",
+  "wide": "img/wide-voidbound.webp"
  }
 ]
