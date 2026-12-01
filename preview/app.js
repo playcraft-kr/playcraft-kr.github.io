@@ -1056,7 +1056,7 @@ function signupStep(n) {
   $('#su-step1').hidden = n !== 1; $('#su-step2').hidden = n !== 2; $('#su-err1').hidden = true;
   const b = savedBirth();
   $('#su-bm').disabled = $('#su-by').disabled = !!b;
-  if (b) { $('#su-bm').value = String(b.m); $('#su-by').value = String(b.y); $('#su-birth-hint').textContent = 'Your birthday is saved on this device.'; }
+  if (b) { $('#su-bm').value = String(b.m); $('#su-by').value = String(b.y); $('#su-birth-hint').replaceChildren('Your birthday is saved on this device.\nPicked the wrong one? Email ', h('a', { href: 'mailto:hello@zanycade.com', text: 'hello@zanycade.com' }), ' and we’ll fix it.'); }
   else $('#su-birth-hint').textContent = 'We use this to keep Zanycade safe.\nOther players never see it.';
   if (n === 2) {
     $('#su-parent-row').hidden = !(suAge < 13); $('#su-recovery-row').hidden = !(suAge >= 13);
