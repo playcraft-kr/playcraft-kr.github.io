@@ -1196,6 +1196,7 @@ async function openAdmin() {
   renderReview(); renderDaily(); renderRequests(); renderPendingComments(); renderReactions();
   try { admData = await ACC.adminData(); } catch { toast('Couldn’t load admin data. Try Refresh.'); return; }
   try { admData.flags = Object.fromEntries((await ACC.adminAgeFlags()).map(f => [f.user_id, f])); } catch { admData.flags = null; } // supabase/044
+  admFold = await ACC.adminFolders().catch(() => null); // supabase/046
   renderAdmin();
 }
 
@@ -1259,6 +1260,69 @@ function tzLabel(tz) {
   const parts = tz.split('/'), area = { America: 'Americas', Europe: 'Europe', Asia: 'Asia', Australia: 'Australia', Pacific: 'Pacific', Africa: 'Africa' }[parts[0]] || parts[0];
   return `${parts[parts.length - 1].replace(/_/g, ' ')} (${area})`;
 }
+/* ---------- Admin: player folders (like Drive) ----------
+   "All", "Not in a folder", then the admins' own folders. Click one to see only those players.
+   Move a player by dragging their row onto a folder, or with the Folder menu under their ID (works on phones too). */
+let admFold = null, admView = (() => { try { return localStorage.getItem('zc.admView') || 'all'; } catch { return 'all'; } })();
+const setAdmView = v => { admView = v; try { localStorage.setItem('zc.admView', v); } catch {} renderAdmin(); };
+async function reloadFolders(msg) { admFold = await ACC.adminFolders().catch(() => admFold); renderAdmin(); if (msg) toast(msg); }
+async function filePlayer(p, folderId) {
+  try { await ACC.adminFilePlayer(p.id, folderId || null); } catch (x) { return toast('Couldn’t move it: ' + ((x && x.message) || 'try again')); }
+  const f = admFold.folders.find(x => x.id === folderId);
+  if (folderId) admFold.map[p.id] = folderId; else delete admFold.map[p.id];
+  renderAdmin(); toast(f ? `${p.username} → 📁 ${f.name}` : `${p.username} is not in a folder now.`);
+}
+async function newFolder(thenFile) {
+  const name = await askText('Name of the new folder (for example: Family, School friends)', '', 'Make folder'); if (name === null) return;
+  const n = name.trim().slice(0, 40); if (!n) return toast('Type a name.');
+  let id; try { id = await ACC.adminAddFolder(n, admFold.folders.length); } catch (x) { return toast('Couldn’t make it: ' + ((x && x.message) || 'try again')); }
+  admFold.folders.push({ id, name: n });
+  if (thenFile) await filePlayer(thenFile, id); else setAdmView(id);
+}
+async function renameFolder(f) {
+  const name = await askText(`New name for 📁 ${f.name}`, f.name, 'Rename'); if (name === null) return;
+  const n = name.trim().slice(0, 40); if (!n) return;
+  try { await ACC.adminRenameFolder(f.id, n); } catch { return toast('Couldn’t rename it.'); }
+  reloadFolders('Renamed.');
+}
+async function deleteFolder(f, count) {
+  if (!(await ask(`Delete the folder 📁 ${f.name}? The ${plural(count, 'player')} in it are not deleted: they go back to “Not in a folder”.`))) return;
+  try { await ACC.adminDeleteFolder(f.id); } catch { return toast('Couldn’t delete it.'); }
+  admView = 'all'; reloadFolders('Folder deleted. The players are still here.');
+}
+function renderFolders(profiles) {
+  const bar = $('#adm-folders'); if (!bar) return;
+  if (!admFold) { bar.replaceChildren(h('p', { class: 'note', text: '📁 Folders need supabase/046. Run it, then press Refresh.' })); admView = 'all'; return; }
+  const ids = new Set(profiles.map(p => p.id)), count = id => Object.entries(admFold.map).filter(([u, f]) => f === id && ids.has(u)).length;
+  const loose = profiles.filter(p => !admFold.map[p.id]).length;
+  if (admView !== 'all' && admView !== 'none' && !admFold.folders.some(f => f.id === admView)) admView = 'all';
+  const chip = (view, label, n, folderId) => {
+    const b = h('button', { type: 'button', class: 'fd' + (admView === view ? ' on' : ''), 'aria-pressed': admView === view ? 'true' : 'false', onclick: () => setAdmView(view) }, label, h('b', { text: String(n) }));
+    if (folderId !== undefined) { // a drop target: drag a player row here
+      b.addEventListener('dragover', e => { e.preventDefault(); b.classList.add('drop'); });
+      b.addEventListener('dragleave', () => b.classList.remove('drop'));
+      b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('drop'); const p = profiles.find(x => x.id === e.dataTransfer.getData('text/zc-player')); if (p && (admFold.map[p.id] || null) !== folderId) filePlayer(p, folderId); });
+    }
+    return b;
+  };
+  const cur = admFold.folders.find(f => f.id === admView);
+  bar.replaceChildren(...[
+    chip('all', '🗂️ All', profiles.length),
+    chip('none', '📄 Not in a folder', loose, null),
+    ...admFold.folders.map(f => chip(f.id, '📁 ' + f.name, count(f.id), f.id)),
+    h('button', { type: 'button', class: 'fd add', onclick: () => newFolder() }, '+ New folder'),
+    cur ? h('span', { class: 'fd-tools' },
+      h('button', { type: 'button', class: 'btn ghost tiny', onclick: () => renameFolder(cur) }, '✏️ Rename'),
+      h('button', { type: 'button', class: 'btn ghost tiny', onclick: () => deleteFolder(cur, count(cur.id)) }, '🗑️ Delete folder')) : null].filter(Boolean));
+}
+function folderMenu(p) {
+  if (!admFold) return null;
+  const s = h('select', { class: 'fmove', 'aria-label': `Folder for ${p.username}`, title: 'Move to a folder' },
+    h('option', { value: '', text: '📄 No folder' }), ...admFold.folders.map(f => h('option', { value: f.id, text: '📁 ' + f.name })), h('option', { value: '__new', text: '+ New folder…' }));
+  s.value = admFold.map[p.id] || '';
+  s.addEventListener('change', () => { const v = s.value; s.value = admFold.map[p.id] || ''; if (v === '__new') newFolder(p); else filePlayer(p, v); });
+  return s;
+}
 function renderAdmin() {
   if (!admData) return;
   const { profiles, userStats, gameStats, totals } = admData, now = Date.now(), WEEKMS = 7 * 864e5;
@@ -1276,7 +1340,9 @@ function renderAdmin() {
   const aRows = bands.map(([l, f]) => [l, profiles.filter(p => p.age && f(p.age)).length]); const aMax = Math.max(1, ...aRows.map(r => r[1]));
   $('#adm-ages').replaceChildren(...aRows.map(([l, n]) => statBar(l, n, aMax, plural(n, 'player'))));
   const q = ($('#adm-q').value || '').trim().toLowerCase();
-  const list = profiles.filter(p => !q || p.username.includes(q) || (p.nickname || '').toLowerCase().includes(q));
+  renderFolders(profiles);
+  const inView = p => !admFold || admView === 'all' || (admView === 'none' ? !admFold.map[p.id] : admFold.map[p.id] === admView);
+  const list = profiles.filter(p => (!q || p.username.includes(q) || (p.nickname || '').toLowerCase().includes(q)) && (q || inView(p))); // a search looks in every folder
   $('#adm-count').textContent = `${list.length} of ${profiles.length}`;
   const me = ACC.user && ACC.user.id, d = t => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
   renderWaiting(profiles);
@@ -1295,11 +1361,17 @@ function renderAdmin() {
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Clear a forgotten parent PIN', onclick: async () => { if (!(await ask(`Clear the parent PIN for ${p.username}? A parent can then choose a new one.`))) return; try { await ACC.adminClearPin(p.id); toast('PIN cleared.'); } catch { toast('Couldn’t clear it.'); } } }, 'Clear PIN'));
       if (!p.is_admin) acts.append(h('button', { class: 'btn ghost tiny', style: 'color:#b3123d;border-color:#f3b6c6', title: 'Delete this account for good', onclick: () => deleteAccount(p) }, 'Delete account'));
     } else acts.append(h('span', { class: 'note', text: 'You' }));
-    return h('tr', {}, h('td', { class: 'mono', text: p.username }), h('td', { text: p.nickname }),
+    const row = h('tr', { draggable: admFold ? 'true' : null }, h('td', { class: 'mono' }, p.username, folderMenu(p)), h('td', { text: p.nickname }),
       h('td', {}, p.age ? String(p.age >= 18 ? '18+' : p.age) : '—', p.age && p.age < 13 ? h('span', { class: 'g', title: 'Guardian OK ticked at sign-up', text: p.guardian_ok ? ' ✓G' : ' !G' }) : null,
         ageBadges(p)),
       h('td', { text: d(p.created_at) }), h('td', { text: d(u.last) }), h('td', { text: String(u.plays) }), h('td', { text: fmtTime(u.secs) }), h('td', {}, status), h('td', {}, acts));
+    if (admFold) {
+      row.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('button,select')) return; e.dataTransfer.setData('text/zc-player', p.id); e.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
+      row.addEventListener('dragend', () => row.classList.remove('dragging'));
+    }
+    return row;
   }));
+  if (!list.length) $('#adm-rows').replaceChildren(h('tr', {}, h('td', { colspan: '9', class: 'note', text: q ? 'No player matches that search.' : 'No players in this folder yet. Drag a player here, or use the Folder menu under an ID.' })));
 }
 // Admin: when and how long one player played each game, grouped by day (shown in the viewer's local time)
 async function openPlayLog(p) {

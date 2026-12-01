@@ -67,6 +67,19 @@ const Account = {
     for (const r of [p, us, gs, tot]) if (r.error) throw r.error;
     return { profiles: p.data || [], userStats: us.data || [], gameStats: gs.data || [], totals: tot.data || {} };
   },
+  // Admin folders for the Players list (supabase/046). Returns null when 046 hasn't been run yet.
+  async adminFolders() {
+    const [f, m] = await Promise.all([sb.from('admin_folders').select('id, name, sort, created_at').order('sort').order('created_at'), sb.from('admin_player_folder').select('user_id, folder_id').range(0, 9999)]);
+    if (f.error || m.error) return null;
+    return { folders: f.data || [], map: Object.fromEntries((m.data || []).map(r => [r.user_id, r.folder_id])) };
+  },
+  async adminAddFolder(name, sort) { const { data, error } = await sb.from('admin_folders').insert({ name, sort }).select('id').single(); if (error) throw error; return data.id; },
+  async adminRenameFolder(id, name) { const { error } = await sb.from('admin_folders').update({ name }).eq('id', id); if (error) throw error; },
+  async adminDeleteFolder(id) { const { error } = await sb.from('admin_folders').delete().eq('id', id); if (error) throw error; },
+  async adminFilePlayer(userId, folderId) {
+    const r = folderId ? await sb.from('admin_player_folder').upsert({ user_id: userId, folder_id: folderId, updated_at: new Date().toISOString() }) : await sb.from('admin_player_folder').delete().eq('user_id', userId);
+    if (r.error) throw r.error;
+  },
   async adminSetBlocked(id, value) { const { error } = await sb.rpc('admin_set_blocked', { target: id, value }); if (error) throw error; },
   async publicNicknames(names) { const { data, error } = await sb.rpc('public_nicknames', { p_usernames: names }); if (error) throw error; return Object.fromEntries((data || []).map(r => [r.username, r.nickname])); },
   // ---- ideas & hearts under each game (SQL 018) ----
