@@ -1049,7 +1049,7 @@ function signupStep(n) {
   const b = savedBirth();
   $('#su-bm').disabled = $('#su-by').disabled = !!b;
   if (b) { $('#su-bm').value = String(b.m); $('#su-by').value = String(b.y); $('#su-birth-hint').textContent = 'Your birthday is saved on this device.'; }
-  else $('#su-birth-hint').textContent = 'We use this to keep Zanycade safe. Other players never see it.';
+  else $('#su-birth-hint').textContent = 'We use this to keep Zanycade safe.\nOther players never see it.';
   if (n === 2) {
     $('#su-parent-row').hidden = !(suAge < 13); $('#su-recovery-row').hidden = !(suAge >= 13);
     setTimeout(() => $('#su-id').focus(), 30);
