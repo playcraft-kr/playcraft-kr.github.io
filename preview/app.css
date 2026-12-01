@@ -273,7 +273,7 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .foot nav a:hover{color:var(--violet)}
 .legal{flex-basis:100%;margin:0;font-size:14px;line-height:1.6;color:var(--ink-2);font-weight:600}
 
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:12px 22px;font-weight:800;z-index:95;box-shadow:var(--shadow-lg);max-width:calc(100% - 32px);text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:18px;padding:12px 20px;font-weight:800;z-index:95;box-shadow:var(--shadow-lg);width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center;text-wrap:pretty}
 
 /* ---------- responsive ---------- */
 @media (max-width:1060px){
@@ -435,7 +435,7 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .hint.good{color:#0f8a63}.hint.bad{color:#b3123d}
 .guardian{display:flex!important;gap:10px;align-items:flex-start;background:#fff6dc;border-radius:12px;padding:10px 12px;font-weight:700!important;font-size:14px!important}
 .guardian input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--violet)}
-.pw-rules{list-style:none;margin:2px 0 4px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:14px;font-weight:800;color:var(--ink-2)}
+.pw-rules{list-style:none;margin:2px 0 4px;padding:0;display:grid;grid-template-columns:1fr;gap:4px 10px;font-size:14px;font-weight:800;color:var(--ink-2)}
 .pw-rules li::before{content:"○ ";}
 .pw-rules li.ok{color:#0f8a63}.pw-rules li.ok::before{content:"✓ ";}
 .confirm{border:0;border-radius:22px;padding:22px;max-width:420px;box-shadow:var(--shadow-lg)}
@@ -690,3 +690,8 @@ textarea.ask-input{width:100%;box-sizing:border-box;font:inherit;border:2px soli
 .su-birth>div{display:grid;gap:4px;flex:1 1 120px}
 #su-form label.su-later{display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px}
 #su-form label.su-later input{width:20px;height:20px;margin:0;flex:none;padding:0}
+
+/* Sign-up and small windows: no single word left alone on the last line; tabs stay on one line on small phones */
+.signin p,.signin li,.signin label,.confirm p,.confirm li,.gt-dialog p{text-wrap:pretty}
+.si-tabs button{white-space:nowrap}
+@media (max-width:380px){.si-tabs button{font-size:15px}}

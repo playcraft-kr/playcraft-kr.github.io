@@ -181,7 +181,9 @@ const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false;
 /* ---------- art & credit helpers ---------- */
 const coverOf = g => g.community ? g.coverUrl : ROOT + g.cover;
 const wideOf = g => g.community ? g.coverUrl : ROOT + g.wide;
-const madeBy = g => (g.authorName || g.author) ? `Made by ${g.authorName || g.author}` : 'Zanycade Original';
+// Community games: only the nickname is shown, never the sign-in ID (it waits for the nickname list at start).
+const makerName = g => g.authorName || (g.community ? 'a Zanycade player' : g.author);
+const madeBy = g => (g.authorName || g.author) ? `Made by ${makerName(g)}` : 'Zanycade Original';
 const EMO = { Action: '💥', Fighting: '🥊', '3D': '🧊', Space: '🪐', Adventure: '🗺️', Sports: '⚽', Puzzle: '🧩', Racing: '🏎️' };
 function artNode(g, cls) {
   const u = coverOf(g);
@@ -341,7 +343,7 @@ function route() {
   document.title = 'Zanycade — Free Original Browser Games';
   if (p0 === 'game' && bySlug(arg)) return openGame(bySlug(arg));
   if (p0 === 'categories') { show('categories', 'categories'); return; }
-  if (p0 === 'maker') { const mine = MAIN().filter(g => g.author === arg); const nm = (mine[0] && (mine[0].authorName || mine[0].author)) || arg; return openList(`🎨 Games made by ${nm}`, mine, 'home'); }
+  if (p0 === 'maker') { const ref = MAIN().find(g => g.slug === arg), who = ref ? ref.author : arg; const mine = MAIN().filter(g => g.author === who); const nm = mine[0] ? makerName(mine[0]) : 'this maker'; return openList(`🎨 Games made by ${nm}`, mine, 'home'); }
   if (p0 === 'cat') return openList(arg === 'Online' ? '👥 Play online together' : `${arg} games`, MAIN().filter(g => inCat(g, arg)), 'categories');
   if (p0 === 'search' && !arg.trim()) { location.hash = '#/'; return; }
   if (p0 === 'search') { q.value = arg; return openList(`Results for “${arg}”`, search(arg), null, arg); }
@@ -537,13 +539,17 @@ function perksBand() {
   }).catch(() => { $('#perks-status').textContent = 'Ask a parent once and all of these turn on.'; });
 }
 $('#perks-btn').addEventListener('click', () => unlockNow());
-async function waitingPopup() {
-  if (!isWaiting()) return;
-  try { if (sessionStorage.getItem('pc.lockpop') === ACC.profile.username) return; sessionStorage.setItem('pc.lockpop', ACC.profile.username); } catch {}
-  if (isTeenWait()) {
+// welcome = { nick, teen, sent, tried }: shown once right after sign-up, after the parent email has gone out.
+async function waitingPopup(welcome) {
+  if (!welcome) {
+    if (!isWaiting()) return;
+    try { if (sessionStorage.getItem('pc.lockpop') === ACC.profile.username) return; sessionStorage.setItem('pc.lockpop', ACC.profile.username); } catch {}
+  }
+  const hi = welcome ? `Welcome, ${welcome.nick}!` : null;
+  if (welcome ? welcome.teen : isTeenWait()) {
     const t = h('dialog', { class: 'confirm gt-dialog' },
-      h('div', { class: 'gt-big', text: '✉️' }),
-      h('h3', { text: 'Confirm your email to unlock more' }),
+      h('div', { class: 'gt-big', text: welcome ? '🎉' : '✉️' }),
+      h('h3', { text: hi || 'Confirm your email to unlock more' }),
       h('p', { class: 'gt-sub', text: 'You can already play every game.\nTo battle other players 1:1 and put your nickname on the rankings, confirm your email with a 6-number code.' }),
       h('ul', { class: 'lock-list' }, h('li', { text: '🥊 1:1 battles with other players' }), h('li', { text: '🏆 Your nickname on the rankings' }), h('li', { text: '🎮 Sharing games you make' })),
       h('div', { class: 'gt-foot' }, h('button', { class: 'btn ghost', onclick: () => t.close() }, 'Later'),
@@ -551,12 +557,13 @@ async function waitingPopup() {
     t.addEventListener('close', () => setTimeout(() => t.remove(), 0)); document.body.append(t); t.showModal(); return;
   }
   let c = null; try { c = await ACC.myParentConsent(); } catch {}
-  const status = !c ? 'We haven’t emailed your parent yet.' : c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet.` : c.expired ? `The email to ${c.email_hint} ran out. Send a new one.` : `We emailed ${c.email_hint}. Waiting for their OK.`;
+  const status = welcome && welcome.tried && !welcome.sent && !c ? 'We couldn’t send the email to your parent just now. Choose Ask my parent to try again.'
+    : !c ? (welcome && welcome.sent ? 'We sent your parent an email. Waiting for their OK.' : 'We haven’t emailed your parent yet.') : c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet.` : c.expired ? `The email to ${c.email_hint} ran out. Send a new one.` : `We emailed ${c.email_hint}. Waiting for their OK.`;
   const d = h('dialog', { class: 'confirm gt-dialog' },
-    h('div', { class: 'gt-big', text: '👪' }),
-    h('h3', { text: 'Ask your parent to unlock more' }),
-    h('p', { class: 'gt-sub', text: 'You can already play every game.\nTo battle friends 1:1 and put your name on the rankings, your parent needs to say OK by email.' }),
-    h('ul', { class: 'lock-list' }, h('li', { text: '🥊 1:1 battles with other players' }), h('li', { text: '🏆 Your name on the rankings' }), h('li', { text: '🎮 Sharing games you make' })),
+    h('div', { class: 'gt-big', text: welcome ? '🎉' : '👪' }),
+    h('h3', { text: hi || 'Ask your parent to unlock more' }),
+    h('p', { class: 'gt-sub', text: 'You can already play every game.\nTo battle friends 1:1 and put your nickname on the rankings, your parent needs to say OK by email.' }),
+    h('ul', { class: 'lock-list' }, h('li', { text: '🥊 1:1 battles with other players' }), h('li', { text: '🏆 Your nickname on the rankings' }), h('li', { text: '🎮 Sharing games you make' })),
     h('p', { class: 'gt-sub', text: status }),
     h('div', { class: 'gt-foot' }, h('button', { class: 'btn ghost', onclick: () => d.close() }, 'Later'),
       h('button', { class: 'btn primary', onclick: () => { d.close(); askParent(); } }, c ? 'Send to my parent again' : 'Ask my parent')));
@@ -603,10 +610,10 @@ function openGame(g) {
   $('#req-btn').hidden = !(signedIn() && ACC.profile && ACC.profile.is_admin);
   lockBand();
   showCoins();
-  $('#g-meta').replaceChildren(g.author ? h('a', { class: 'by-link', href: '#/maker/' + encodeURIComponent(g.author), text: madeBy(g) }) : madeBy(g),
+  $('#g-meta').replaceChildren(g.author ? h('a', { class: 'by-link', href: '#/maker/' + encodeURIComponent(g.slug), text: madeBy(g) }) : madeBy(g),
     ` · v${verOf(g)} · ${g.cats.join(', ')}${g.multiplayer ? ' · 👥 Online' : ''}`);
   // "From the maker": a line the game's maker wrote about it (games.json "story"); hidden when there is none
-  const st = $('#story'); if (st) { st.hidden = !g.story; st.replaceChildren(...(g.story ? [h('b', { text: `✏️ From ${g.authorName || g.author || 'the maker'}: ` }), g.story] : [])); }
+  const st = $('#story'); if (st) { st.hidden = !g.story; st.replaceChildren(...(g.story ? [h('b', { text: `✏️ From ${g.author ? makerName(g) : 'the maker'}: ` }), g.story] : [])); }
   const alt = GAMES.find(x => x.variantOf === g.slug) || bySlug(g.variantOf);
   const meta = $('#g-meta'); meta.querySelectorAll('.alt-lang').forEach(n => n.remove());
   if (alt) meta.append(' · ', h('a', { class: 'alt-lang', href: '#/game/' + alt.slug, text: alt.lang === 'Korean' ? '🇰🇷 Play in Korean' : '🇺🇸 Play in English' }));
@@ -1042,7 +1049,8 @@ MONTHS.forEach((m, i) => $('#su-bm').append(h('option', { value: i + 1, text: m 
 for (let y = new Date().getFullYear() - 3; y >= new Date().getFullYear() - 100; y--) $('#su-by').append(h('option', { value: y, text: String(y) }));
 const BIRTH_KEY = 'zc.birth', BIRTH_HOLD = 24 * 3600e3;
 const savedBirth = () => { try { const b = JSON.parse(localStorage.getItem(BIRTH_KEY) || 'null'); return b && Date.now() - b.t < BIRTH_HOLD ? b : null; } catch { return null; } };
-const ageFrom = (y, m) => { const n = new Date(); return n.getFullYear() - y - (n.getMonth() + 1 < m ? 1 : 0); };
+// Only the month is asked, so a birthday counts once its month is over (born in December: a year older from January).
+const ageFrom = (y, m) => { const n = new Date(); return n.getFullYear() - y - (n.getMonth() + 1 <= m ? 1 : 0); };
 let suAge = 0;
 function signupStep(n) {
   $('#su-step1').hidden = n !== 1; $('#su-step2').hidden = n !== 2; $('#su-err1').hidden = true;
@@ -1055,12 +1063,19 @@ function signupStep(n) {
     setTimeout(() => $('#su-id').focus(), 30);
   } else setTimeout(() => ($('#su-bm').disabled ? $('#su-next') : $('#su-bm')).focus(), 30);
 }
-$('#su-next').addEventListener('click', () => {
-  const m = +$('#su-bm').value, y = +$('#su-by').value, err = $('#su-err1');
+$('#su-next').addEventListener('click', async () => {
+  const b = savedBirth(), err = $('#su-err1');  // a birthday kept on this device wins over the boxes
+  const m = b ? +b.m : +$('#su-bm').value, y = b ? +b.y : +$('#su-by').value;
   if (!m || !y) { err.textContent = 'Please choose the month and year you were born.'; err.hidden = false; return; }
   const a = ageFrom(y, m);
   if (a < 5) { err.textContent = 'Zanycade accounts are for ages 5 and up.'; err.hidden = false; return; }
-  if (!savedBirth()) { try { localStorage.setItem(BIRTH_KEY, JSON.stringify({ y, m, t: Date.now() })); } catch {} }
+  // 13 or older: ask once more, with a plain warning, before the birthday is kept on this device.
+  if (a >= 13 && !(b && b.ok)) {
+    const kid = kidSeen();
+    if (!(await ask(`You were born in ${MONTHS[m - 1]} ${y}, so you are ${a >= 18 ? '18 or older' : a}. Is that your real birthday?${kid ? '\nSomeone under 13 used this device before.' : ''}\n\nA false birthday breaks our rules, and we may close the account.\nUnder 13? Choose Go back and pick your real birthday. You can still play every game.`, 'Yes, it’s true', 'Go back'))) return;
+  }
+  if (!b) { try { localStorage.setItem(BIRTH_KEY, JSON.stringify({ y, m, t: Date.now(), ok: a >= 13 })); } catch {} }
+  else if (a >= 13 && !b.ok) { try { localStorage.setItem(BIRTH_KEY, JSON.stringify({ ...b, ok: true })); } catch {} }
   if (a < 13) markKid('picked');
   suAge = Math.min(a, 120); signupStep(2);
 });
@@ -1070,7 +1085,8 @@ const pwCommon = p => { const l = p.toLowerCase(); return COMMON_PW.has(l) || /^
 const pwHasName = (p, id) => { const l = p.toLowerCase(); return l.includes('playcraft') || l.includes('zanycade') || (id && id.length >= 3 && l.includes(id.toLowerCase())); };
 const RULES = { len: p => p.length >= 8, common: p => p.length > 0 && !pwCommon(p), name: p => p.length > 0 && !pwHasName(p, ($('#su-id') ? $('#su-id').value.trim() : '')) };
 const pwOk = p => Object.values(RULES).every(f => f(p));
-$('#su-pw').addEventListener('input', () => { const p = $('#su-pw').value; document.querySelectorAll('#pw-rules li').forEach(li => li.classList.toggle('ok', RULES[li.dataset.r](p))); });
+const drawRules = () => { const p = $('#su-pw').value; document.querySelectorAll('#pw-rules li').forEach(li => li.classList.toggle('ok', RULES[li.dataset.r](p))); };
+$('#su-pw').addEventListener('input', drawRules); $('#su-id').addEventListener('input', drawRules);
 function checkMatch() {
   const a = $('#su-pw').value, b = $('#su-pw2').value, hint = $('#su-pw2-hint');
   hint.className = 'hint';
@@ -1090,40 +1106,47 @@ $('#su-id').addEventListener('input', () => {
 });
 $('#su-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const err = $('#su-err'), go = $('#su-go'), say = m => { err.textContent = m; err.hidden = false; };
+  const err = $('#su-err'), go = $('#su-go');
+  const say = (m, sel) => {
+    const f = sel && $(sel);
+    if (f) (f.closest('.pw-field') || f).after(err); else $('#su-step2 .si-actions').before(err);
+    err.textContent = m; err.hidden = false;
+    err.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); if (f) f.focus({ preventScroll: true });
+  };
   err.hidden = true;
   const id = $('#su-id').value.trim().toLowerCase(), nick = $('#su-nick').value.trim(), age = suAge, pw = $('#su-pw').value;
-  if (!ID_RE.test(id)) return say('Please choose an ID with 3–20 letters or numbers.');
-  if (nick.length < 2) return say('Please choose a nickname with at least 2 characters.');
+  if (!ID_RE.test(id)) return say(id ? 'Use 3–20 letters or numbers for your ID (you can also use . _ -).' : 'Please choose an ID.', '#su-id');
+  if (nick.length < 2) return say('Please choose a nickname with at least 2 characters.', '#su-nick');
+  if (nick.toLowerCase().replace(/\s+/g, '') === id) return say('Your nickname is what everyone sees, so make it different from your ID.', '#su-nick');
   if (!age) { signupStep(1); return; }
   const parentEmail = $('#su-parent').value.trim(), later = $('#su-later').checked;
-  if (age < 13 && !later && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail)) return say('Type your parent’s email, or tick “I’ll ask my parent later”.');
-  if (pw.length < 8) return say('Your password needs at least 8 characters.');
-  if (pwCommon(pw)) return say('That password is too easy to guess. Try three words, like tiger-pizza-moon.');
-  if (pwHasName(pw, id)) return say('Your password can’t contain your ID or “zanycade”.');
+  if (age < 13 && !later && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail)) return say(parentEmail ? 'That email doesn’t look right. Check it, or tick “I’ll ask my parent later”.' : 'Type your parent’s email, or tick “I’ll ask my parent later”.', '#su-parent');
+  if (pw.length < 8) return say('Your password needs at least 8 characters.', '#su-pw');
+  if (pwCommon(pw)) return say('That password is too easy to guess. Try three words, like tiger-pizza-moon.', '#su-pw');
+  if (pwHasName(pw, id)) return say('Your password can’t contain your ID or “zanycade”.', '#su-pw');
   const recEmail = age >= 13 ? $('#su-recovery').value.trim() : '';
-  if (recEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recEmail)) return say('That recovery email doesn’t look right. Fix it or leave it empty.');
-  if (pw !== $('#su-pw2').value) return say('The two passwords don’t match. Type them again.');
-  if (pw.toLowerCase().includes(id)) return say('Your password can’t contain your ID.');
+  if (recEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recEmail)) return say('That email doesn’t look right. Fix it or leave it empty.', '#su-recovery');
+  if (pw !== $('#su-pw2').value) return say('The two passwords don’t match. Type them again.', '#su-pw2');
+  if (pw.toLowerCase().includes(id)) return say('Your password can’t contain your ID.', '#su-pw');
   const kid = kidSeen();
   go.disabled = true; go.textContent = 'Creating…';
   try {
-    if (!(await ACC.idAvailable(id))) { say('Someone already has this ID. Try another one.'); }
+    if (!(await ACC.idAvailable(id))) { say('Someone already has this ID. Try another one.', '#su-id'); }
     else {
-      if (recEmail) { try { sessionStorage.setItem('pc.lockpop', id); } catch {} } // the code window comes next, so skip the "confirm your email" popup
+      try { sessionStorage.setItem('pc.lockpop', id); } catch {} // the welcome popup below (or the code window) replaces the automatic one
       await ACC.signUp({ id, password: pw, nickname: nick, age, guardianOk: age < 13 });
       if (age >= 13 && kid) ACC.flagMyAge(kid === 'account' ? 'This device was used by an under-13 account' : 'An under-13 birthday was entered on this device before').catch(() => {});
-      if (age < 13 && !later && parentEmail) { try { await ACC.requestParentConsent(parentEmail); } catch { toast('Account made. Open My Games to send the message to your parent again.'); } }
+      let sent = false;
+      if (age < 13 && !later && parentEmail) { try { await ACC.requestParentConsent(parentEmail); sent = true; } catch {} }
       dlg.close(); $('#su-form').reset(); $('#su-parent-row').hidden = true; $('#su-recovery-row').hidden = true; suAge = 0;
       if (recEmail) setTimeout(() => addRecovery(pw, recEmail), 400); document.querySelectorAll('#pw-rules li').forEach(li => li.classList.remove('ok')); $('#su-pw2-hint').textContent = '';
-      toast(age < 13 ? (later || !parentEmail ? `Welcome, ${nick}! 🎉 You can play now. Ask your parent from My Games to turn on leaderboards and online play.` : `Welcome, ${nick}! 🎉 You can play now. We sent your parent an email so they can turn on leaderboards and online play.`)
-        : recEmail ? `Welcome, ${nick}! 🎉 Type the code from your email to turn on leaderboards and online play.` : `Welcome, ${nick}! 🎉 You can play now. Confirm your email in My Games to turn on leaderboards and online play.`);
+      if (!recEmail) setTimeout(() => waitingPopup({ nick, teen: age >= 13, sent, tried: age < 13 && !later && !!parentEmail }), 300);
     }
   } catch (x) {
     const m = (x && x.message || '').toLowerCase();
-    say(m.includes('already') ? 'Someone already has this ID. Try another one.'
-      : m.includes('password') ? 'That password is too easy to guess. Try a longer one.'
-      : m.includes('rate') ? 'Too many tries right now. Wait a minute and try again.'
+    if (m.includes('already')) say('Someone already has this ID. Try another one.', '#su-id');
+    else if (m.includes('password')) say('That password is too easy to guess. Try a longer one.', '#su-pw');
+    else say(m.includes('rate') ? 'Too many tries right now. Wait a minute and try again.'
       : 'We couldn’t create your account. Check your internet and try again.');
   }
   go.disabled = false; go.textContent = 'Create account';
@@ -1377,11 +1400,11 @@ function askText(text, value, okLabel = 'Set password', multi = false, inputType
     d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal(); inp.select();
   });
 }
-function ask(text) {
+function ask(text, okLabel = 'Yes, do it', noLabel = 'Cancel') {
   return new Promise(res => {
     const d = h('dialog', { class: 'confirm' }, h('p', { text }), h('div', { class: 'si-actions' },
-      h('button', { class: 'btn ghost', onclick: () => { d.close(); res(false); } }, 'Cancel'),
-      h('button', { class: 'btn primary', onclick: () => { d.close(); res(true); } }, 'Yes, do it')));
+      h('button', { class: 'btn ghost', onclick: () => { d.close(); res(false); } }, noLabel),
+      h('button', { class: 'btn primary', onclick: () => { d.close(); res(true); } }, okLabel)));
     d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal();
   });
 }
@@ -1411,7 +1434,7 @@ function openSubmit() {
   const lim = on && ACC.limited;
   $('#sub-signin').hidden = on; $('#game-form').hidden = !on || lim; $('#sub-limited').hidden = !lim;
   if (lim) { $('#sub-limited-h').textContent = isTeenWait() ? 'Confirm your email first ✉️' : 'Ask a parent first 👪'; $('#sub-limited-p').textContent = `Sending in a game shows your nickname to everyone, so it opens ${unlockWhen()}.`; }
-  if (on && ACC.profile) $('#sub-me').textContent = ACC.profile.username;
+  if (on && ACC.profile) $('#sub-me').textContent = ACC.profile.nickname;
 }
 $('#sub-signin-btn').addEventListener('click', () => openSignIn(true));
 $('#game-form').addEventListener('input', () => ($('#g-err').hidden = true));
@@ -1576,11 +1599,13 @@ async function previewGame(g) {
 fetch(ROOT + 'games.json', { cache: 'no-cache' }).then(r => r.json()).then(list => {
   GAMES = list;
   return (ACC ? ACC.approvedGames().catch(() => []) : Promise.resolve([])).then(extra => {
-    let nick = {};
-    if (extra.length && ACC.publicNicknames) ACC.publicNicknames([...new Set(extra.map(c => c.creator_username))]).then(m => { nick = m; GAMES.forEach(g => { if (g.community && nick[g.author]) g.authorName = nick[g.author]; }); }).catch(() => {});
+    const nicks = extra.length && ACC.publicNicknames
+      ? Promise.race([ACC.publicNicknames([...new Set(extra.map(c => c.creator_username))]), new Promise(r => setTimeout(() => r({}), 4000))]).catch(() => ({})) : Promise.resolve({});
+    return nicks.then(nick => { nick = nick || {};
     for (const c of extra) GAMES.push({ slug: c.slug, title: c.title, desc: c.description || '', cats: [c.category], community: true, author: c.creator_username,
       coverUrl: ACC.publicUrl(c.cover_path), fileUrl: ACC.publicUrl(c.file_path), multiplayer: c.multiplayer, controls: [], tip: '', lang: 'English',
-      version: 1, added: (c.reviewed_at || c.created_at).slice(0, 10), notes: 'First release', mobile: false });
+      version: 1, added: (c.reviewed_at || c.created_at).slice(0, 10), notes: 'First release', mobile: false, authorName: nick[c.creator_username] || '' });
+    });
   });
 }).then(() => {
   buildHero();
