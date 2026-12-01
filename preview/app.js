@@ -1642,7 +1642,7 @@ async function renderDaily() {
   const s = streak(), unit = CHALLENGE[g.slug];
   const tomorrow = MAIN().filter(x => !x.soon && !x.community), next = tomorrow.length ? tomorrow[(dayNum() + 1) % tomorrow.length] : null;
   const board = h('ol', { class: 'daily-board' });
-  box.replaceChildren(
+  box.replaceChildren(...[
     h('a', { class: 'daily-art', href: '#/game/' + g.slug }, h('img', { src: ROOT + (g.cover || ''), alt: '' })),
     h('div', { class: 'daily-copy' },
       h('p', { class: 'daily-kick', text: '🔥 Today’s challenge' }),
@@ -1650,7 +1650,7 @@ async function renderDaily() {
       h('p', { class: 'daily-sub', text: s.today ? `Done for today! Your streak: ${s.n} day${s.n === 1 ? '' : 's'} 🔥` : s.n ? `Play it today to keep your ${s.n}-day streak 🔥` : 'Play it today to start a streak 🔥' }),
       h('a', { class: 'btn primary', href: '#/game/' + g.slug }, s.today ? '▶ Play again' : '▶ Play today’s game'),
       next ? h('p', { class: 'daily-next', text: `Tomorrow: ${next.title}` }) : null),
-    unit ? h('div', { class: 'daily-top' }, h('p', { class: 'daily-kick', text: '🏆 Today’s best' }), board) : null);
+    unit ? h('div', { class: 'daily-top' }, h('p', { class: 'daily-kick', text: '🏆 Today’s best' }), board) : null].filter(Boolean)); // replaceChildren would print a null as the word "null"
   if (!unit) return;
   board.replaceChildren(h('li', { class: 'muted', text: 'Loading…' }));
   let rows = []; try { rows = await ACC.kvList(g.slug, 'rank', 500); } catch {}
