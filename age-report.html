@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zanycade · This account is for a child under 13</title>
+<style>
+:root{--violet:#5b3fd0;--ink:#1d1b3a;--ink2:#5d5a7a;--line:#e3def7;--bg:#f6f4ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:600px;margin:0 auto;padding:24px 16px 48px}
+h1{color:var(--violet);margin:0 0 4px;font-size:28px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 20px;margin:16px 0}
+.muted{color:var(--ink2);font-size:15px}
+ul{padding-left:20px;margin:8px 0}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;font-weight:800;border-radius:999px;padding:12px 22px;cursor:pointer;border:2px solid var(--violet);background:var(--violet);color:#fff}
+button:disabled{opacity:.6;cursor:default}
+.msg{font-weight:700}.err{color:#b3123d}.ok{color:#0f8a63}
+</style>
+</head>
+<body>
+<main>
+  <h1>Zanycade · For parents</h1>
+  <p class="muted">Kid-made browser games. No ads, nothing for sale, no real names.</p>
+  <div id="box" class="card">
+    <p><b>Is this Zanycade account for a child under 13?</b></p>
+    <p>Children under 13 need a parent’s OK for leaderboards and online play. If you press the button, we will:</p>
+    <ul>
+      <li>switch the account to a child account (your child keeps playing every game),</li>
+      <li>turn off leaderboards, online play, writing ideas and sending in games,</li>
+      <li>delete this email address from the account.</li>
+    </ul>
+    <p class="muted">Later, your child can tap <b>Ask my parent</b> in My Games. You get one email and can approve those features there, if you want.</p>
+    <div class="btns"><button type="button" id="go">Yes, my child is under 13</button></div>
+    <p class="msg" id="m" role="status"></p>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
+<script>
+(function () {
+  // The link from the "Your Zanycade code" email (supabase/044 report_child). The link itself is the key; it works for 30 days.
+  const sb = window.supabase.createClient('https://mglfvwxlleevbvglijzl.supabase.co', 'sb_publishable_0jKAyNY2GzWyIU63M_eD3g_PkVubQ6X', { auth: { persistSession: false } });
+  const token = (location.hash.match(/t=([0-9a-f]{20,})/) || [])[1] || '';
+  history.replaceState(null, '', location.pathname);
+  const m = document.getElementById('m'), go = document.getElementById('go');
+  if (!token) { go.disabled = true; m.className = 'msg err'; m.textContent = 'This link is not complete. Please open the link from the email again.'; return; }
+  go.addEventListener('click', async () => {
+    go.disabled = true; m.className = 'msg'; m.textContent = 'Saving…';
+    const { data, error } = await sb.rpc('report_child', { p_token: token });
+    if (!error && data === 'ok') {
+      document.getElementById('box').innerHTML = '<p class="msg ok">Done. Thank you!</p><p>It is now a child account. Your child can keep playing every game. Leaderboards and online play stay off until you approve them from the email your child can send you (My Games → Ask my parent).</p><p class="muted">We deleted this email address from the account.</p>';
+      return;
+    }
+    go.disabled = false; m.className = 'msg err';
+    m.textContent = data === 'wait' ? 'Too many tries. Please wait an hour and try again.' : data === 'invalid' ? 'This link has run out or was already used. If you still need help, reply to the email.' : 'Something went wrong. Please try again.';
+  });
+})();
+</script>
+</body>
+</html>

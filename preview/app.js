@@ -30,6 +30,11 @@ const MAIN = () => GAMES.filter(g => !g.variantOf);
 const openFirst = list => list.filter(g => !g.soon).concat(list.filter(g => g.soon));
 const bySlug = s => GAMES.find(g => g.slug === s);
 
+// Remembered on this device when an under-13 birthday is entered or an under-13 account is used here:
+// a 13+ account made here afterwards gets a note for the admin (supabase/043).
+const KID_KEY = 'zc.kidseen';
+const kidSeen = () => { try { return localStorage.getItem(KID_KEY) || ''; } catch { return ''; } };
+const markKid = why => { try { if (!localStorage.getItem(KID_KEY)) localStorage.setItem(KID_KEY, why); } catch {} };
 /* ---------- small storage helpers (this device only) ---------- */
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('pc.' + k)) || []; } catch { return []; } },
@@ -425,7 +430,9 @@ function openMy(fromRefresh) {
   if (signedIn() && ACC.profile) { $('#ma-id').textContent = ACC.profile.username; $('#ma-nick').textContent = ACC.profile.nickname; $('#ma-age').textContent = ACC.profile.age ? (ACC.profile.age >= 18 ? '18+' : String(ACC.profile.age)) : '—'; }
   $('#my-paused').hidden = !(signedIn() && ACC.profile && ACC.profile.blocked);
   $('#my-waiting').hidden = !(signedIn() && ACC.profile && ACC.profile.approved === false);
-  if (!$('#my-waiting').hidden) ACC.myParentConsent().then(c => { $('#my-parent-line').textContent = c ? (c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet.` : c.expired ? `The message to ${c.email_hint} ran out.` : `We sent a message to ${c.email_hint}.`) : 'We haven’t emailed your parent yet.'; $('#my-parent-btn').textContent = c ? 'Send to my parent again' : 'Ask my parent'; }).catch(() => {});
+  if (!$('#my-waiting').hidden) $('#my-waiting-t').textContent = isTeenWait() ? '✉️ You can play every game. Leaderboards, online play and sending in games turn on after you confirm your email.' : '👪 You can play every game. Leaderboards, online play and sending in games turn on after your parent approves.';
+  if (!$('#my-waiting').hidden && isTeenWait()) { $('#my-parent-line').textContent = ''; $('#my-parent-btn').textContent = 'Confirm my email'; }
+  else if (!$('#my-waiting').hidden) ACC.myParentConsent().then(c => { $('#my-parent-line').textContent = c ? (c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet.` : c.expired ? `The message to ${c.email_hint} ran out.` : `We sent a message to ${c.email_hint}.`) : 'We haven’t emailed your parent yet.'; $('#my-parent-btn').textContent = c ? 'Send to my parent again' : 'Ask my parent'; }).catch(() => {});
   if (signedIn()) { renderLearnAcct(); renderRecovery(); }
   const st = $('#my-stats'), on = signedIn() && cloudStats;
   $('#my-lead').hidden = signedIn();
@@ -457,7 +464,7 @@ async function renderComments() {
   const isAdm = signedIn() && ACC.profile && ACC.profile.is_admin;
   form.hidden = true; gate.hidden = true;
   if (!signedIn()) { gate.hidden = false; gate.replaceChildren('Sign in to write an idea or give a ❤️. ', h('a', { href: '#', onclick: e => { e.preventDefault(); openSignIn(false); } }, 'Sign in')); }
-  else if (ACC.limited) { gate.hidden = false; gate.textContent = 'Writing ideas opens after your parent approves your account. You can still give ❤️ to ideas you like.'; }
+  else if (ACC.limited) { gate.hidden = false; gate.textContent = `Writing ideas opens ${unlockWhen()}. You can still give ❤️ to ideas you like.`; }
   else form.hidden = false;
   let rows = []; try { rows = await ACC.comments(g.slug); } catch { list.replaceChildren(h('li', { class: 'note', text: 'Couldn’t load ideas right now.' })); return; }
   if (current !== g) return;
@@ -490,7 +497,7 @@ $('#cmt-form').addEventListener('submit', async e => {
   go.disabled = false;
   if (r === 'shown' || r === 'pending') { $('#cmt-body').value = ''; $('#cmt-count').textContent = '0 / 300'; toast(r === 'shown' ? 'Thanks for your idea! 💡' : 'Thanks! A grown-up will check your idea, then everyone can see it.'); renderComments(); return; }
   toast(r === 'contact' ? 'Please take out emails, phone numbers and links.' : r === 'wait' ? 'That’s a lot of ideas! Wait a little and try again.' : r === 'long' ? 'Please keep it under 300 characters.'
-    : r === 'limited' ? 'Writing ideas opens after your parent approves your account.' : r === 'signin' ? 'Please sign in first.' : 'Couldn’t post. Try again.');
+    : r === 'limited' ? `Writing ideas opens ${unlockWhen()}.` : r === 'signin' ? 'Please sign in first.' : 'Couldn’t post. Try again.');
 });
 async function renderPendingComments() {
   const wrap = $('#adm-cmt-wrap'); let rows = [];
@@ -503,20 +510,46 @@ async function renderPendingComments() {
 }
 /* ---------- under-13 accounts waiting for a parent: make it obvious what's locked and how to unlock ---------- */
 const isWaiting = () => signedIn() && ACC.profile && ACC.profile.approved === false;
-function lockBand() { const b = $('#lock-band'); if (b) b.hidden = !isWaiting(); }
-$('#lock-band-btn').addEventListener('click', () => askParent());
+// 13+ accounts made from 12/1 start the same way (supabase/044); they turn everything on by confirming their own email.
+const isTeenWait = () => isWaiting() && ACC.profile.age >= 13;
+const unlockWhen = () => isTeenWait() ? 'after you confirm your email' : 'after your parent approves your account';
+const unlockNow = () => isTeenWait() ? confirmMyEmail() : askParent();
+async function confirmMyEmail() {
+  let r = null; try { r = await ACC.myRecoveryEmail(); } catch {}
+  if (r && r.pending_hint && (await ask(`We sent a code to ${r.pending_hint}. Type it now? (Choose Cancel to use a different email.)`))) await enterRecoveryCode();
+  else await addRecovery();
+}
+function lockBand() {
+  const b = $('#lock-band'); if (!b) return; b.hidden = !isWaiting(); if (b.hidden) return;
+  $('#lock-band-t').textContent = isTeenWait() ? '1:1 battles and rankings open after you confirm your email.' : '1:1 battles and rankings open after your parent says OK.';
+  $('#lock-band-btn').textContent = isTeenWait() ? 'Confirm my email' : 'Ask my parent';
+}
+$('#lock-band-btn').addEventListener('click', () => unlockNow());
 // Home: a bright box for accounts still waiting for a parent's OK, listing what they unlock, with the Ask my parent button.
 function perksBand() {
   const b = $('#home-perks'); if (!b) return; b.hidden = !isWaiting(); if (b.hidden) return;
+  const teen = isTeenWait();
+  $('#perks-emo').textContent = teen ? '✉️' : '👪'; $('#perks-h').textContent = teen ? 'Confirm your email to unlock more!' : 'Get your parent’s OK to unlock more!';
+  if (teen) { $('#perks-status').textContent = 'Type the 6-number code we email you and all of these turn on.'; $('#perks-btn').textContent = '✉️ Confirm my email'; return; }
   ACC.myParentConsent().then(c => {
     $('#perks-status').textContent = !c ? 'Ask a parent once and all of these turn on.' : c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet. You can ask again.` : c.expired ? `The email to ${c.email_hint} ran out. Send a new one.` : `We emailed ${c.email_hint}. Waiting for their OK.`;
     $('#perks-btn').textContent = c ? '👪 Send to my parent again' : '👪 Ask my parent';
   }).catch(() => { $('#perks-status').textContent = 'Ask a parent once and all of these turn on.'; });
 }
-$('#perks-btn').addEventListener('click', () => askParent());
+$('#perks-btn').addEventListener('click', () => unlockNow());
 async function waitingPopup() {
   if (!isWaiting()) return;
   try { if (sessionStorage.getItem('pc.lockpop') === ACC.profile.username) return; sessionStorage.setItem('pc.lockpop', ACC.profile.username); } catch {}
+  if (isTeenWait()) {
+    const t = h('dialog', { class: 'confirm gt-dialog' },
+      h('div', { class: 'gt-big', text: '✉️' }),
+      h('h3', { text: 'Confirm your email to unlock more' }),
+      h('p', { class: 'gt-sub', text: 'You can already play every game.\nTo battle other players 1:1 and put your nickname on the rankings, confirm your email with a 6-number code.' }),
+      h('ul', { class: 'lock-list' }, h('li', { text: '🥊 1:1 battles with other players' }), h('li', { text: '🏆 Your nickname on the rankings' }), h('li', { text: '🎮 Sharing games you make' })),
+      h('div', { class: 'gt-foot' }, h('button', { class: 'btn ghost', onclick: () => t.close() }, 'Later'),
+        h('button', { class: 'btn primary', onclick: () => { t.close(); confirmMyEmail(); } }, 'Confirm my email')));
+    t.addEventListener('close', () => setTimeout(() => t.remove(), 0)); document.body.append(t); t.showModal(); return;
+  }
   let c = null; try { c = await ACC.myParentConsent(); } catch {}
   const status = !c ? 'We haven’t emailed your parent yet.' : c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet.` : c.expired ? `The email to ${c.email_hint} ran out. Send a new one.` : `We emailed ${c.email_hint}. Waiting for their OK.`;
   const d = h('dialog', { class: 'confirm gt-dialog' },
@@ -596,13 +629,13 @@ function guestNote() {
   let n = $('#guest-note');
   if (!n) { n = h('p', { id: 'guest-note', class: 'guest-note' }); b.after(n); }
   const show = !signedIn() && !soonLocked(current); n.hidden = !show; if (!show) return;
-  n.replaceChildren(guestLeft() > 0 ? 'No account yet? You can try games for 5 minutes a day. ' : 'Today’s 5 try-out minutes are used. ',
+  n.replaceChildren(guestLeft() > 0 ? 'No account yet? You can try games for 10 minutes a day. ' : 'Today’s 10 try-out minutes are used. ',
     h('button', { type: 'button', class: 'linkish', onclick: () => { pendingPlay = current && current.slug; openSignIn(true); } }, 'Sign up'),
     ' to play as much as you like. It’s free!');
 }
-/* ---------- free play without an account: 5 minutes a day on this device, all games together ---------- */
+/* ---------- free play without an account: 10 minutes a day on this device, all games together ---------- */
 // Only counted while a game is on screen (tab visible). Leaderboards and online play still need an account.
-const GUEST_SECS = 300;
+const GUEST_SECS = 600;
 const guestDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function guestUsed() { try { const g = JSON.parse(localStorage.getItem('zc.guest') || '{}'); return g.d === guestDay() ? +g.s || 0 : 0; } catch { return GUEST_SECS; } }
 function guestSave(s) { try { localStorage.setItem('zc.guest', JSON.stringify({ d: guestDay(), s: Math.round(s) })); } catch {} }
@@ -632,7 +665,7 @@ function guestOver() {
   guestStop(); stopGame(); playLabel();
   const d = h('dialog', { class: 'confirm gt-dialog' },
     h('div', { class: 'gt-big', text: '🎟️' }),
-    h('p', {}, h('b', { text: 'Your 5 try-out minutes for today are up!' })),
+    h('p', {}, h('b', { text: 'Your 10 try-out minutes for today are up!' })),
     h('p', { text: 'Sign up to keep playing with no time limit. It’s free. Your games and scores come with you, and you can join the leaderboards and online games.' }),
     h('div', { class: 'si-actions' },
       h('button', { class: 'btn ghost', onclick: () => d.close() }, 'Later'),
@@ -681,7 +714,7 @@ async function askParent(reason) {
     : r.why === 'same' ? 'That’s your own recovery email. Please type your parent’s email.' : r.why === 'email' ? 'That email doesn’t look right.' : r.why === 'wait' ? 'Please wait 2 minutes before sending again.' : r.why === 'limit' ? 'You’ve sent 5 today. Try again tomorrow.' : 'Couldn’t send.');
   if (!$('#v-my').hidden) openMy(true);
 }
-$('#my-parent-btn').addEventListener('click', () => askParent());
+$('#my-parent-btn').addEventListener('click', () => unlockNow());
 /* ---------- password recovery ---------- */
 function infoDialog(title, text) {
   const d = h('dialog', { class: 'confirm' }, h('p', {}, h('b', { text: title })), h('p', { text }),
@@ -711,11 +744,15 @@ async function addRecovery(pw, email) {
   await enterRecoveryCode();
 }
 async function enterRecoveryCode() {
+  const was = isTeenWait();
   for (let i = 0; i < 5; i++) {
     const code = await askText('We emailed you a 6-number code. Type it here (it works for 15 minutes).', '', 'Confirm');
     if (code === null) break;
     let r; try { r = await ACC.confirmRecoveryEmail(code); } catch { toast('Couldn’t check the code. Try again.'); break; }
-    if (r === 'ok') { toast('Recovery email saved. ✓'); break; }
+    if (r === 'ok') {
+      await ACC.reloadProfile().catch(() => {});
+      toast(was && !isWaiting() ? 'Email confirmed ✓ Leaderboards and online play are on!' : 'Email saved. ✓'); break;
+    }
     if (r !== 'wrong') { toast('That code ran out. Add the email again to get a new one.'); break; }
     toast('That code isn’t right. Try again.');
   }
@@ -958,7 +995,7 @@ const dlg = $('#signin');
 function setTab(up) {
   $('#tab-in').setAttribute('aria-selected', String(!up)); $('#tab-up').setAttribute('aria-selected', String(up));
   $('#si-form').hidden = up; $('#su-form').hidden = !up;
-  setTimeout(() => (up ? $('#su-id') : $('#si-id')).focus(), 30);
+  if (up) signupStep(suAge ? 2 : 1); else setTimeout(() => $('#si-id').focus(), 30);
 }
 function openSignIn(up) {
   $('#si-form .si-lead').textContent = 'Your plays, play time and saved games follow you to any computer.';
@@ -998,9 +1035,35 @@ $('#su-form').addEventListener('input', () => ($('#su-err').hidden = true));
 dlg.addEventListener('close', () => document.querySelectorAll('.eye').forEach(b => { const i = document.getElementById(b.dataset.for); i.type = 'password'; b.setAttribute('aria-pressed', 'false'); }));
 
 // sign-up form
-const ageSel = $('#su-age');
-for (let a = 6; a <= 17; a++) ageSel.append(h('option', { value: a, text: `${a}` }));
-ageSel.append(h('option', { value: 18, text: '18 or older' }));
+// Sign-up step 1 (FTC-style neutral age screen): birth month and year, the same screen for every age, nothing hints at a cutoff.
+// Once Next is pressed the birthday stays on this device for a day, so going back can't change it.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+MONTHS.forEach((m, i) => $('#su-bm').append(h('option', { value: i + 1, text: m })));
+for (let y = new Date().getFullYear() - 3; y >= new Date().getFullYear() - 100; y--) $('#su-by').append(h('option', { value: y, text: String(y) }));
+const BIRTH_KEY = 'zc.birth', BIRTH_HOLD = 24 * 3600e3;
+const savedBirth = () => { try { const b = JSON.parse(localStorage.getItem(BIRTH_KEY) || 'null'); return b && Date.now() - b.t < BIRTH_HOLD ? b : null; } catch { return null; } };
+const ageFrom = (y, m) => { const n = new Date(); return n.getFullYear() - y - (n.getMonth() + 1 < m ? 1 : 0); };
+let suAge = 0;
+function signupStep(n) {
+  $('#su-step1').hidden = n !== 1; $('#su-step2').hidden = n !== 2; $('#su-err1').hidden = true;
+  const b = savedBirth();
+  $('#su-bm').disabled = $('#su-by').disabled = !!b;
+  if (b) { $('#su-bm').value = String(b.m); $('#su-by').value = String(b.y); $('#su-birth-hint').textContent = 'Your birthday is saved on this device.'; }
+  else $('#su-birth-hint').textContent = 'We use this to keep Zanycade safe. Other players never see it.';
+  if (n === 2) {
+    $('#su-parent-row').hidden = !(suAge < 13); $('#su-recovery-row').hidden = !(suAge >= 13);
+    setTimeout(() => $('#su-id').focus(), 30);
+  } else setTimeout(() => ($('#su-bm').disabled ? $('#su-next') : $('#su-bm')).focus(), 30);
+}
+$('#su-next').addEventListener('click', () => {
+  const m = +$('#su-bm').value, y = +$('#su-by').value, err = $('#su-err1');
+  if (!m || !y) { err.textContent = 'Please choose the month and year you were born.'; err.hidden = false; return; }
+  const a = ageFrom(y, m);
+  if (a < 5) { err.textContent = 'Zanycade accounts are for ages 5 and up.'; err.hidden = false; return; }
+  if (!savedBirth()) { try { localStorage.setItem(BIRTH_KEY, JSON.stringify({ y, m, t: Date.now() })); } catch {} }
+  if (a < 13) markKid('picked');
+  suAge = Math.min(a, 120); signupStep(2);
+});
 // Password rule (NIST SP 800-63B-4 style): length, no easy passwords, not the ID. No character-type rules. The server checks the same on resets.
 const COMMON_PW = new Set('12345678 123456789 1234567890 password password1 password12 password123 passw0rd qwerty123 qwertyuiop iloveyou iloveyou1 11111111 00000000 88888888 12341234 asdfasdf asdfghjkl qwertyui abc12345 abcd1234 1q2w3e4r 1qaz2wsx zaq12wsx zxcvbnm1 baseball baseball1 football football1 basketball soccer123 princess princess1 sunshine sunshine1 superman superman1 starwars pokemon1 pokemon123 minecraft minecraft1 fortnite fortnite1 roblox123 robloxian letmein1 welcome1 welcome123 trustno1 computer michelle jennifer whatever dragon123 monkey123 shadow123 master123 killer123 charlie1 freedom1 internet 00001111 87654321 11223344 12121212 qwer1234 asdf1234 zxcv1234 game1234 gamer123 playgame password! iloveyou! chocolate butterfly unicorn1 spiderman batman123 ninja123 hello123 hello1234 abcdefgh aaaaaaaa'.split(' '));
 const pwCommon = p => { const l = p.toLowerCase(); return COMMON_PW.has(l) || /^(.)\1+$/.test(l) || '01234567890123456789'.includes(l) || '98765432109876543210'.includes(l) || 'abcdefghijklmnopqrstuvwxyz'.includes(l); };
@@ -1015,12 +1078,7 @@ function checkMatch() {
   const ok = a === b; hint.textContent = ok ? '✓ Passwords match.' : '✗ Not the same yet.'; hint.classList.add(ok ? 'good' : 'bad');
 }
 $('#su-pw').addEventListener('input', checkMatch); $('#su-pw2').addEventListener('input', checkMatch);
-// Age gate (FTC-style): once an under-13 age is picked or an under-13 account is used on this device, it's remembered,
-// so picking a bigger age afterwards asks again and leaves a note for the admin (supabase/043).
-const KID_KEY = 'zc.kidseen';
-const kidSeen = () => { try { return localStorage.getItem(KID_KEY) || ''; } catch { return ''; } };
-const markKid = why => { try { if (!localStorage.getItem(KID_KEY)) localStorage.setItem(KID_KEY, why); } catch {} };
-ageSel.addEventListener('change', () => { const a = +ageSel.value; if (a && a < 13) markKid('picked'); $('#su-parent-row').hidden = !(a && a < 13); $('#su-recovery-row').hidden = !(a >= 13); });
+
 const ID_RE = /^[a-z0-9][a-z0-9._-]{2,19}$/;
 let idTimer;
 $('#su-id').addEventListener('input', () => {
@@ -1034,12 +1092,12 @@ $('#su-form').addEventListener('submit', async e => {
   e.preventDefault();
   const err = $('#su-err'), go = $('#su-go'), say = m => { err.textContent = m; err.hidden = false; };
   err.hidden = true;
-  const id = $('#su-id').value.trim().toLowerCase(), nick = $('#su-nick').value.trim(), age = +ageSel.value, pw = $('#su-pw').value;
+  const id = $('#su-id').value.trim().toLowerCase(), nick = $('#su-nick').value.trim(), age = suAge, pw = $('#su-pw').value;
   if (!ID_RE.test(id)) return say('Please choose an ID with 3–20 letters or numbers.');
   if (nick.length < 2) return say('Please choose a nickname with at least 2 characters.');
-  if (!age) return say('Please choose your age.');
-  const parentEmail = $('#su-parent').value.trim();
-  if (age < 13 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail)) return say('Because you’re under 13, please type your parent’s email so they can approve your account.');
+  if (!age) { signupStep(1); return; }
+  const parentEmail = $('#su-parent').value.trim(), later = $('#su-later').checked;
+  if (age < 13 && !later && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail)) return say('Type your parent’s email, or tick “I’ll ask my parent later”.');
   if (pw.length < 8) return say('Your password needs at least 8 characters.');
   if (pwCommon(pw)) return say('That password is too easy to guess. Try three words, like tiger-pizza-moon.');
   if (pwHasName(pw, id)) return say('Your password can’t contain your ID or “zanycade”.');
@@ -1048,19 +1106,18 @@ $('#su-form').addEventListener('submit', async e => {
   if (pw !== $('#su-pw2').value) return say('The two passwords don’t match. Type them again.');
   if (pw.toLowerCase().includes(id)) return say('Your password can’t contain your ID.');
   const kid = kidSeen();
-  if (age >= 13 && !(await ask(kid
-    ? `On this device, an age under 13 was ${kid === 'account' ? 'used before' : 'picked before'}. Are you really ${age >= 18 ? '18 or older' : age}? If you are under 13, go back and choose your real age. You can still play every game.`
-    : `You picked ${age >= 18 ? '18 or older' : 'age ' + age}. Is that your real age? If you are under 13, go back and choose your real age. You can still play every game.`))) return;
   go.disabled = true; go.textContent = 'Creating…';
   try {
     if (!(await ACC.idAvailable(id))) { say('Someone already has this ID. Try another one.'); }
     else {
+      if (recEmail) { try { sessionStorage.setItem('pc.lockpop', id); } catch {} } // the code window comes next, so skip the "confirm your email" popup
       await ACC.signUp({ id, password: pw, nickname: nick, age, guardianOk: age < 13 });
-      if (age >= 13 && kid) ACC.flagMyAge(kid === 'account' ? 'This device was used by an under-13 account' : 'Picked an age under 13 first, then changed it').catch(() => {});
-      if (age < 13) { try { await ACC.requestParentConsent(parentEmail); } catch { toast('Account made. Open My Games to send the message to your parent again.'); } }
-      dlg.close(); $('#su-form').reset(); $('#su-parent-row').hidden = true; $('#su-recovery-row').hidden = true;
+      if (age >= 13 && kid) ACC.flagMyAge(kid === 'account' ? 'This device was used by an under-13 account' : 'An under-13 birthday was entered on this device before').catch(() => {});
+      if (age < 13 && !later && parentEmail) { try { await ACC.requestParentConsent(parentEmail); } catch { toast('Account made. Open My Games to send the message to your parent again.'); } }
+      dlg.close(); $('#su-form').reset(); $('#su-parent-row').hidden = true; $('#su-recovery-row').hidden = true; suAge = 0;
       if (recEmail) setTimeout(() => addRecovery(pw, recEmail), 400); document.querySelectorAll('#pw-rules li').forEach(li => li.classList.remove('ok')); $('#su-pw2-hint').textContent = '';
-      toast(age < 13 ? `Welcome, ${nick}! 🎉 You can play now. We sent your parent an email so they can turn on leaderboards and online play.` : `Welcome to Zanycade, ${nick}! 🎉`);
+      toast(age < 13 ? (later || !parentEmail ? `Welcome, ${nick}! 🎉 You can play now. Ask your parent from My Games to turn on leaderboards and online play.` : `Welcome, ${nick}! 🎉 You can play now. We sent your parent an email so they can turn on leaderboards and online play.`)
+        : recEmail ? `Welcome, ${nick}! 🎉 Type the code from your email to turn on leaderboards and online play.` : `Welcome, ${nick}! 🎉 You can play now. Confirm your email in My Games to turn on leaderboards and online play.`);
     }
   } catch (x) {
     const m = (x && x.message || '').toLowerCase();
@@ -1116,6 +1173,7 @@ async function openAdmin() {
   if (!isAdm) return;
   renderReview(); renderDaily(); renderRequests(); renderPendingComments(); renderReactions();
   try { admData = await ACC.adminData(); } catch { toast('Couldn’t load admin data. Try Refresh.'); return; }
+  try { admData.flags = Object.fromEntries((await ACC.adminAgeFlags()).map(f => [f.user_id, f])); } catch { admData.flags = null; } // supabase/044
   renderAdmin();
 }
 
@@ -1124,7 +1182,7 @@ async function approveUser(p) {
   try { await ACC.adminSetApproved(p.id, true); toast(`${p.username} now has every feature.`); openAdmin(); } catch { toast('Couldn’t approve. Try again.'); }
 }
 async function renderWaiting(profiles) {
-  const w = profiles.filter(p => p.approved === false), d = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  const w = profiles.filter(p => p.approved === false && !(p.age >= 13)), d = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   $('#adm-wait-wrap').hidden = !w.length; $('#adm-wait-count').textContent = w.length ? `${w.length} waiting` : '';
   if (!w.length) return;
   const reqs = await ACC.adminParentConsents().catch(() => []), by = Object.fromEntries(reqs.map(r => [r.user_id, r]));
@@ -1202,14 +1260,14 @@ function renderAdmin() {
   renderWaiting(profiles);
   $('#adm-rows').replaceChildren(...list.map(p => {
     const u = per[p.id] || { plays: 0, secs: 0, last: null };
-    const status = p.approved === false ? h('span', { class: 'pill wait', text: 'Needs parent OK' }) : p.blocked ? h('span', { class: 'pill bad', text: 'Paused' }) : p.is_admin ? h('span', { class: 'pill adm', text: 'Admin' }) : h('span', { class: 'pill ok', text: 'Active' });
+    const status = p.approved === false ? h('span', { class: 'pill wait', text: p.age >= 13 ? 'Needs email' : 'Needs parent OK' }) : p.blocked ? h('span', { class: 'pill bad', text: 'Paused' }) : p.is_admin ? h('span', { class: 'pill adm', text: 'Admin' }) : h('span', { class: 'pill ok', text: 'Active' });
     const acts = h('div', { class: 'acts' });
     acts.append(h('button', { class: 'btn primary tiny', onclick: () => openPlayLog(p) }, 'Play log'));
     if (p.id !== me) {
       if (p.approved === false) acts.append(h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve'));
       acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'block') }, p.blocked ? 'Unpause' : 'Pause'));
       acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'admin') }, p.is_admin ? 'Remove admin' : 'Make admin'));
-      if (!p.age || p.age >= 13) acts.append(h('button', { class: 'btn ghost tiny', style: p.age_note ? 'color:#b3123d;border-color:#f3b6c6' : null, title: p.age_note || 'This player is really under 13', onclick: () => setChildAge(p) }, '🧒 Under 13'));
+      if (!p.age || p.age >= 13) acts.append(h('button', { class: 'btn ghost tiny', style: p.age_note || (admData.flags && admData.flags[p.id] && admData.flags[p.id].flags.length) ? 'color:#b3123d;border-color:#f3b6c6' : null, title: p.age_note || 'This player is really under 13', onclick: () => setChildAge(p) }, '🧒 Under 13'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Send a reset link to an email confirmed before (parent or recovery email)', onclick: () => sendResetLink(p) }, 'Send reset link'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Learning mode: other games cost coins earned in Word League', onclick: async () => { if (!(await ask(`${p.learn_mode ? 'Turn off' : 'Turn on'} learning mode for ${p.username}?`))) return; try { await ACC.adminSetLearnMode(p.id, !p.learn_mode); toast('Saved.'); openAdmin(); } catch { toast('Couldn’t change it.'); } } }, p.learn_mode ? '📘 Learning: on' : '📘 Learning: off'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Clear a forgotten parent PIN', onclick: async () => { if (!(await ask(`Clear the parent PIN for ${p.username}? A parent can then choose a new one.`))) return; try { await ACC.adminClearPin(p.id); toast('PIN cleared.'); } catch { toast('Couldn’t clear it.'); } } }, 'Clear PIN'));
@@ -1217,7 +1275,7 @@ function renderAdmin() {
     } else acts.append(h('span', { class: 'note', text: 'You' }));
     return h('tr', {}, h('td', { class: 'mono', text: p.username }), h('td', { text: p.nickname }),
       h('td', {}, p.age ? String(p.age >= 18 ? '18+' : p.age) : '—', p.age && p.age < 13 ? h('span', { class: 'g', title: 'Guardian OK ticked at sign-up', text: p.guardian_ok ? ' ✓G' : ' !G' }) : null,
-        p.age_note ? h('span', { class: 'g', style: 'color:#b3123d', title: p.age_note, text: ' ⚠' }) : null),
+        ageBadges(p)),
       h('td', { text: d(p.created_at) }), h('td', { text: d(u.last) }), h('td', { text: String(u.plays) }), h('td', { text: fmtTime(u.secs) }), h('td', {}, status), h('td', {}, acts));
   }));
 }
@@ -1254,6 +1312,15 @@ function statBar(label, n, max, title) {
   return h('li', {}, h('span', { class: 'bl', text: label }), h('span', { class: 'bt' }, h('span', { class: 'bf', style: `width:${Math.round(n / max * 100)}%` })), h('span', { class: 'bn', text: String(n), title }));
 }
 // Small confirm step built into the page (the browser’s confirm() is not used)
+// How the age was checked, and warning signs that a 13+ account may be a child or a parent approval may be the child's own (supabase/044)
+const FLAG_TEXT = { quick: 'Parent approval came within 10 minutes of the email', 'same-device': 'The approval link was opened on the child’s own device', 'own-email': 'The parent email is a player’s own email or contains the ID', 'school-email': 'The parent email looks like a school student email', 'kid-grade': '13+ account using a grade 1–6 math level' };
+function ageBadges(p) {
+  const f = admData && admData.flags && admData.flags[p.id], out = [];
+  if (f) out.push(h('small', { class: 'g', style: 'display:block;color:#5d5878', text: { parent: 'Parent OK', email: 'Email ✓', self: 'Self-reported', none: 'Not checked' }[f.verified] || '' }));
+  const why = [...((f && f.flags) || []).map(k => FLAG_TEXT[k] || k), ...(p.age_note ? [p.age_note] : [])];
+  if (why.length) out.push(h('span', { class: 'g', style: 'color:#b3123d;cursor:help', title: why.join('\n'), 'aria-label': 'Warning: ' + why.join('. '), text: ' ⚠' }));
+  return out;
+}
 // A child who signed up as 13+: set the real age. The account goes back to "needs parent OK" (games still work,
 // leaderboards and online play stay off), any recovery email is deleted, and they can ask a parent from My Games.
 async function setChildAge(p) {
@@ -1269,7 +1336,7 @@ async function adminAct(p, kind) {
   if (!(await ask(label))) return;
   try {
     if (kind === 'block') await ACC.adminSetBlocked(p.id, !p.blocked); else await ACC.adminSetAdmin(p.id, !p.is_admin);
-    toast('Done.'); admData = await ACC.adminData(); renderAdmin();
+    toast('Done.'); const fl = admData && admData.flags; admData = await ACC.adminData(); admData.flags = fl; renderAdmin();
   } catch (x) { toast('That didn’t work: ' + ((x && x.message) || 'try again')); }
 }
 // Give a player who forgot their password a temporary one (shown once, for the admin to pass on)
@@ -1343,6 +1410,7 @@ function openSubmit() {
   const on = signedIn();
   const lim = on && ACC.limited;
   $('#sub-signin').hidden = on; $('#game-form').hidden = !on || lim; $('#sub-limited').hidden = !lim;
+  if (lim) { $('#sub-limited-h').textContent = isTeenWait() ? 'Confirm your email first ✉️' : 'Ask a parent first 👪'; $('#sub-limited-p').textContent = `Sending in a game shows your nickname to everyone, so it opens ${unlockWhen()}.`; }
   if (on && ACC.profile) $('#sub-me').textContent = ACC.profile.username;
 }
 $('#sub-signin-btn').addEventListener('click', () => openSignIn(true));
@@ -1651,7 +1719,7 @@ async function sendChallenge(ev) {
   const btn = ev && ev.currentTarget && ev.currentTarget.tagName === 'BUTTON' ? ev.currentTarget : null;
   const g = current; if (!g || !CHALLENGE[g.slug]) return;
   if (!signedIn()) { infoDialog('Sign in first', 'Sign in and play to set a score your friends can try to beat.'); return; }
-  if (ACC.profile && ACC.profile.approved === false) { infoDialog('Ask your parent first', 'Scores are saved after your parent says OK. Then you can challenge friends.'); return; }
+  if (ACC.profile && ACC.profile.approved === false) { infoDialog(isTeenWait() ? 'Confirm your email first' : 'Ask your parent first', isTeenWait() ? 'Scores are saved after you confirm your email (My Games). Then you can challenge friends.' : 'Scores are saved after your parent says OK. Then you can challenge friends.'); return; }
   const best = await myBest(g.slug);
   if (best == null) { infoDialog('No score yet', `Play ${g.title} first to set your best score. Then challenge a friend to beat it!`); return; }
   countIt('share', g.slug);

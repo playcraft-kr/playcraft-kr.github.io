@@ -684,3 +684,9 @@ textarea.ask-input{width:100%;box-sizing:border-box;font:inherit;border:2px soli
 /* copy feedback: button turns green for a moment, and a window shows what was copied */
 .btn.copied{background:#18a874!important;border-color:#18a874!important;color:#fff!important}
 .copy-dlg .copy-box{width:100%;min-width:min(420px,80vw);font:600 14px/1.45 var(--f-body,system-ui);padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:#f6f4ff;color:var(--ink);resize:none;margin:4px 0 10px}
+
+/* sign-up step 1: birth month and year, the same screen for every age */
+.su-birth{display:flex;gap:12px;flex-wrap:wrap}
+.su-birth>div{display:grid;gap:4px;flex:1 1 120px}
+#su-form label.su-later{display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px}
+#su-form label.su-later input{width:20px;height:20px;margin:0;flex:none;padding:0}

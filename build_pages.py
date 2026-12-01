@@ -69,7 +69,7 @@ for g in games:
     body = f"""<div class="hero"><div><h1>{esc(g['title'])}</h1><p class="by">Made by {esc(who)} · v{esc(g.get('ver') or '')}</p>
 <div class="chips">{''.join(f'<span>{esc(c)}</span>' for c in g.get('cats') or [])}{'<span>👥 Online</span>' if g.get('multiplayer') else ''}</div>
 <p>{esc(desc)}</p><p><a class="play" href="../../#/game/{slug}">▶ Play {esc(g['title'])}</a></p>
-<p class="note">Free in your browser, no download. Try it for 5 minutes a day, or sign up free to play as much as you like.</p></div>
+<p class="note">Free in your browser, no download. Try it for 10 minutes a day, or sign up free to play as much as you like.</p></div>
 <img src="../../{esc(g.get('wide') or g.get('cover'))}" alt="{esc(g['title'])}" width="640" height="360"></div>
 <section><h2>How to play</h2>{f'<ul class="keys">{keys}</ul>' if keys else ''}{f'<p>💡 {esc(g.get("tip"))}</p>' if g.get('tip') else ''}
 <p class="note">{'Works on a computer or a touch screen.' if g.get('mobile') else 'Best on a computer with a keyboard and mouse.'}</p></section>

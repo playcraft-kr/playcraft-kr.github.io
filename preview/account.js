@@ -132,6 +132,8 @@ const Account = {
   async streakMark(day) { if (!user) return null; const { data, error } = await sb.rpc('streak_mark', { p_day: day }); if (error) throw error; return data || null; },
   async myParentConsent() { const { data, error } = await sb.rpc('my_parent_consent'); if (error) throw error; return (data && data[0]) || null; },
   async adminParentConsents() { const { data, error } = await sb.rpc('admin_parent_consents'); if (error) throw error; return data || []; },
+  async reloadProfile() { await loadProfile(); emit(); },
+  async adminAgeFlags() { const { data, error } = await sb.rpc('admin_age_flags'); if (error) throw error; return data || []; },
   async adminSetChildAge(id, age) { const { error } = await sb.rpc('admin_set_child_age', { target: id, new_age: age }); if (error) throw error; },
   async flagMyAge(note) { if (!sb) return; const { error } = await sb.rpc('flag_my_age', { note }); if (error) throw error; },
   async adminSetApproved(id, value) { const { error } = await sb.rpc('admin_set_approved', { target: id, value }); if (error) throw error; },

@@ -59,6 +59,15 @@ button{font:inherit;font-weight:800;border-radius:999px;padding:12px 22px;cursor
     if (error || !r) return say('<p class="msg err">This link has already been used or is not valid. Ask your child to send a new one from Zanycade (My Games).</p>');
     if (r.expired) return say('<p class="msg err">This link has run out (links work for 14 days). Ask your child to send a new one from Zanycade (My Games).</p>');
     const first = !r.approved;
+    // The child's own browser (their Zanycade account is signed in here): don't approve from here, and tell the admin it happened (supabase/044).
+    let here = ''; try { const a = JSON.parse(localStorage.getItem('pc.auth') || 'null'); here = ((a && a.user && a.user.email) || '').split('@')[0].toLowerCase(); } catch (e) {}
+    if (first && here && here === String(r.username).toLowerCase()) {
+      sb.rpc('consent_same_device', { p_token: token }).then(() => {}, () => {});
+      return say(`<p class="kid">${esc(r.username)} <span class="muted">(nickname ${esc(r.nickname)})</span></p>
+        <p class="msg err">This link was opened on a device where <b>${esc(r.username)}</b> is signed in to Zanycade.</p>
+        <p>Only a parent or guardian can approve. Please open the email on <b>your own</b> phone or computer.</p>
+        <p class="muted">Your child can keep playing every game while they wait.</p>`);
+    }
     say(`
       <p class="kid">${esc(r.username)} <span class="muted">(nickname ${esc(r.nickname)}, age ${esc(r.age)})</span></p>
       <p>${first ? 'Your child made this Zanycade account and asked for your approval.' : 'Your child asked you to check their Zanycade settings.'}</p>

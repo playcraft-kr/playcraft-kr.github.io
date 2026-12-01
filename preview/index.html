@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130182146">
+<link rel="stylesheet" href="app.css?v=20261130192242">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en"},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":"https://zanycade.com/img/app/icon-512.png","email":"hello@zanycade.com"}]}</script>
 </head>
 <body>
@@ -79,7 +79,7 @@
     </a>
 
     <section class="perks" id="home-perks" hidden aria-labelledby="perks-h">
-      <div class="perks-top"><span class="perks-emo" aria-hidden="true">👪</span><div><h2 id="perks-h">Get your parent’s OK to unlock more!</h2><p class="perks-status" id="perks-status"></p></div></div>
+      <div class="perks-top"><span class="perks-emo" id="perks-emo" aria-hidden="true">👪</span><div><h2 id="perks-h">Get your parent’s OK to unlock more!</h2><p class="perks-status" id="perks-status"></p></div></div>
       <ul class="perks-list">
         <li><span aria-hidden="true">🏆</span><b>Leaderboards</b><small>Your nickname on the game rankings</small></li>
         <li><span aria-hidden="true">👥</span><b>Play online</b><small>Battle friends and other players</small></li>
@@ -160,7 +160,7 @@
   <section id="v-my" class="view" hidden>
     <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">My Games</h2></div>
     <p class="lead" id="my-lead">Games you saved with ♥ and games you played lately. They’re kept on this device only. <a href="#" id="my-signin">Sign in</a> to keep them everywhere.</p>
-    <div class="warn-box" id="my-waiting" hidden>👪 You can play every game. Leaderboards, online play and sending in games turn on after your parent approves. <span id="my-parent-line"></span> <button class="btn ghost tiny" id="my-parent-btn" type="button">Send to my parent again</button></div>
+    <div class="warn-box" id="my-waiting" hidden><span id="my-waiting-t">👪 You can play every game. Leaderboards, online play and sending in games turn on after your parent approves.</span> <span id="my-parent-line"></span> <button class="btn ghost tiny" id="my-parent-btn" type="button">Send to my parent again</button></div>
     <div class="warn-box" id="my-paused" hidden>⏸ Your account is paused by an admin, so new plays aren’t being saved right now.</div>
     <section class="panel level-panel" id="my-level" hidden aria-labelledby="lv-h"></section>
     <h2 class="sub">Saved</h2>
@@ -210,7 +210,7 @@
   <section id="v-submit" class="view" hidden>
     <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Submit a game</h2></div>
     <div class="empty" id="sub-signin" hidden><img src="../img/app/icon-512.png" alt=""><div><h2>Sign in first</h2><p>You need a free account so we can show “Made by” with your nickname.</p><button class="btn primary" id="sub-signin-btn">Sign in or create an account</button></div></div>
-    <div class="empty" id="sub-limited" hidden><img src="../img/app/icon-512.png" alt=""><div><h2>Ask a parent first 👪</h2><p>Sending in a game shows your nickname to everyone, so it opens after your parent approves your account.</p></div></div>
+    <div class="empty" id="sub-limited" hidden><img src="../img/app/icon-512.png" alt=""><div><h2 id="sub-limited-h">Ask a parent first 👪</h2><p id="sub-limited-p">Sending in a game shows your nickname to everyone, so it opens after your parent approves your account.</p></div></div>
     <form class="panel sub-form" id="game-form" hidden novalidate>
       <p class="lead">Your game shows up after an admin plays it and says OK. It will say <strong>Made by <span id="sub-me"></span></strong>.</p>
       <label for="g-title-in">Game name</label>
@@ -291,7 +291,7 @@
       <a class="back" href="#/">← All games</a>
       <nav class="crumbs" aria-label="Breadcrumb" id="crumbs"></nav>
     </div>
-    <div class="lock-band" id="lock-band" hidden>🔒 <span>1:1 battles and rankings open after your parent says OK.</span> <button class="btn primary tiny" id="lock-band-btn">Ask my parent</button></div>
+    <div class="lock-band" id="lock-band" hidden>🔒 <span id="lock-band-t">1:1 battles and rankings open after your parent says OK.</span> <button class="btn primary tiny" id="lock-band-btn">Ask my parent</button></div>
     <div class="stage-wrap">
       <div class="stage" id="stage">
         <div class="start" id="start">
@@ -387,22 +387,35 @@
 
     <form id="su-form" class="si-form" hidden novalidate>
       <h2>Join Zanycade</h2>
+      <div id="su-step1">
+        <p class="si-lead">When were you born?</p>
+        <div class="su-birth">
+          <div><label for="su-bm">Month</label><select id="su-bm"><option value="">Month</option></select></div>
+          <div><label for="su-by">Year</label><select id="su-by"><option value="">Year</option></select></div>
+        </div>
+        <p class="hint" id="su-birth-hint">We use this to keep Zanycade safe. Other players never see it.</p>
+        <p class="si-err" id="su-err1" role="alert" hidden></p>
+        <div class="si-actions">
+          <button type="button" class="btn ghost si-cancel">Cancel</button>
+          <button type="button" class="btn primary" id="su-next">Next</button>
+        </div>
+      </div>
+      <div id="su-step2" hidden>
       <p class="si-lead">Pick an ID and a nickname. <strong>Don’t use your real name</strong> for either one.</p>
       <label for="su-id">ID <small>(3–20 letters or numbers, used to sign in)</small></label>
       <input id="su-id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="e.g. rocket_fox">
       <p class="hint" id="su-id-hint"></p>
       <label for="su-nick">Nickname <small>(what other players see)</small></label>
       <input id="su-nick" maxlength="16" placeholder="e.g. Rocket Fox">
-      <label for="su-age">Age</label>
-      <select id="su-age"><option value="">Choose your age</option></select>
       <div class="learn-box" id="su-recovery-row" hidden>
-        <label for="su-recovery">Recovery email <small>(optional)</small></label>
+        <label for="su-recovery">Your email <small>(optional, you can add it later)</small></label>
         <input id="su-recovery" type="email" autocomplete="email" maxlength="200" placeholder="you@example.com">
-        <p class="hint">Only used to get back into your account if you forget your password. We’ll send a code to check it. Without one, a forgotten password can’t be recovered.</p>
+        <p class="hint">You can play every game right away. Confirm your email with a 6-number code to turn on leaderboards, online play and sending in games. It also gets you back in if you forget your password.</p>
       </div>
       <div class="learn-box" id="su-parent-row" hidden>
         <label for="su-parent">Your parent’s email</label>
         <input id="su-parent" type="email" autocomplete="off" maxlength="200" placeholder="parent@example.com">
+        <label class="su-later"><input type="checkbox" id="su-later"> I’ll ask my parent later</label>
         <p class="hint">You can play right away. We email your parent so they can approve leaderboards and online play, and choose learning mode. (We keep your ID, nickname, age, play records and your parent’s email. <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>)</p>
       </div>
       <label for="su-pw">Password</label>
@@ -423,13 +436,14 @@
         <button type="button" class="btn ghost si-cancel">Cancel</button>
         <button type="submit" class="btn primary" id="su-go">Create account</button>
       </div>
-      <p class="si-note">By joining you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. We never ask for your school or phone number. An email is optional (13 and over), only for getting back into your account.</p>
+      </div>
+      <p class="si-note">By joining you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. We never ask for your school or phone number.</p>
     </form>
   </div>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="account.js?v=20261130182146"></script>
-<script src="app.js?v=20261130182146"></script>
+<script src="account.js?v=20261130192242"></script>
+<script src="app.js?v=20261130192242"></script>
 </body>
 </html>

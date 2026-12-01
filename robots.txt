@@ -3,5 +3,6 @@ Disallow: /pin.html
 Disallow: /parent.html
 Disallow: /reset.html
 Disallow: /weekly-stop.html
+Disallow: /age-report.html
 Allow: /
 Sitemap: https://zanycade.com/sitemap.xml
