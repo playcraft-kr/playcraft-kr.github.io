@@ -1117,7 +1117,6 @@ $('#su-form').addEventListener('submit', async e => {
   const id = $('#su-id').value.trim().toLowerCase(), nick = $('#su-nick').value.trim(), age = suAge, pw = $('#su-pw').value;
   if (!ID_RE.test(id)) return say(id ? 'Use 3–20 letters or numbers for your ID (you can also use . _ -).' : 'Please choose an ID.', '#su-id');
   if (nick.length < 2) return say('Please choose a nickname with at least 2 characters.', '#su-nick');
-  if (nick.toLowerCase().replace(/\s+/g, '') === id) return say('Your nickname is what everyone sees, so make it different from your ID.', '#su-nick');
   if (!age) { signupStep(1); return; }
   const parentEmail = $('#su-parent').value.trim(), later = $('#su-later').checked;
   if (age < 13 && !later && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail)) return say(parentEmail ? 'That email doesn’t look right. Check it, or tick “I’ll ask my parent later”.' : 'Type your parent’s email, or tick “I’ll ask my parent later”.', '#su-parent');
