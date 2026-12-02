@@ -844,5 +844,70 @@
   "mobile": true,
   "cover": "img/cover-voidbound.webp",
   "wide": "img/wide-voidbound.webp"
+ },
+ {
+  "slug": "starheir",
+  "title": "Starheir",
+  "emoji": "☄️",
+  "cats": [
+   "Action",
+   "3D",
+   "Simulation"
+  ],
+  "desc": "Start as a tiny meteorite and grow into a black hole. Eat smaller bodies, chip bigger ones, dodge the red ones, capture planets and evolve with new powers.",
+  "lang": "English",
+  "controls": [
+   [
+    "W A S D",
+    "Move"
+   ],
+   [
+    "Click",
+    "Aimed shot"
+   ],
+   [
+    "Right-drag",
+    "Turn the camera"
+   ],
+   [
+    "Q · E",
+    "Rotate"
+   ],
+   [
+    "Wheel",
+    "Zoom"
+   ],
+   [
+    "Space",
+    "Dash"
+   ],
+   [
+    "U",
+    "Evolution Tree"
+   ],
+   [
+    "R",
+    "Launch moon"
+   ],
+   [
+    "F",
+    "Pulse"
+   ],
+   [
+    "Esc",
+    "Pause"
+   ]
+  ],
+  "tip": "Eat green-ringed bodies and stay away from red ones until you are bigger.",
+  "mobile": true,
+  "version": 1,
+  "ver": "1.0",
+  "added": "2026-12-02",
+  "updated": "2026-12-02",
+  "notes": "New game! Grow from a tiny meteorite into a giant black hole.",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "cover": "img/cover-starheir.webp",
+  "wide": "img/wide-starheir.webp"
  }
 ]
