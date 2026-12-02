@@ -733,7 +733,6 @@
  },
  {
   "slug": "click-clack-rush",
-  "soon": true,
   "title": "Click Clack Rush",
   "emoji": "⌨️",
   "cats": [
@@ -741,7 +740,7 @@
    "3D",
    "Racing"
   ],
-  "desc": "Opening soon! Run across a giant keyboard. Every key you step on goes click and makes you faster. Clear 60 stages in six worlds.",
+  "desc": "Run across a giant keyboard! Every key you step on goes click and makes you faster. Clear 60 stages in six worlds, jump big gaps and show off your dance moves.",
   "controls": [
    [
     "W A S D",
@@ -765,12 +764,12 @@
    ]
   ],
   "tip": "The faster you run, the farther you jump. Build up speed before a big gap!",
-  "notes": "A keyboard running game with 60 stages is coming soon!",
+  "notes": "New game! Race across a giant keyboard through 60 stages.",
   "lang": "English",
-  "version": 1,
+  "version": 2,
   "ver": "1.0",
-  "updated": "2026-11-30",
-  "added": "2026-11-30",
+  "updated": "2026-12-01",
+  "added": "2026-12-01",
   "author": "hugo",
   "authorName": "Hugo",
   "mobile": true,
@@ -779,7 +778,6 @@
  },
  {
   "slug": "voidbound",
-  "soon": true,
   "title": "Voidbound",
   "emoji": "🌌",
   "cats": [
@@ -787,7 +785,7 @@
    "3D",
    "Simulation"
   ],
-  "desc": "Opening soon! Start with one clod of soil in an endless Void. Catch drifting pieces, build, farm and welcome survivors to your floating island.",
+  "desc": "Start with one clod of soil in an endless Void. Catch drifting pieces, build, farm and welcome survivors to your floating island.",
   "controls": [
    [
     "W A S D",
@@ -835,12 +833,12 @@
    ]
   ],
   "tip": "Grab wood and stone first. A new survivor arrives every 5 days!",
-  "notes": "A floating-island building adventure is coming soon!",
+  "notes": "New game! Build a floating island and welcome survivors from the Void.",
   "lang": "English",
-  "version": 1,
+  "version": 2,
   "ver": "1.0",
-  "updated": "2026-11-30",
-  "added": "2026-11-30",
+  "updated": "2026-12-01",
+  "added": "2026-12-01",
   "author": "hugo",
   "authorName": "Hugo",
   "mobile": true,

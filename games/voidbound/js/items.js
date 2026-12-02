@@ -1,0 +1,53 @@
+// VOIDBOUND — 재료와 연구 (제작법은 recipes.js 한 곳에서 관리)
+export const ITEMS = {
+  dirt:     { name: 'Soil',           desc: 'Soil torn from somewhere. The most basic building material.', color: '#8a6446' },
+  stone:    { name: 'Stone',           desc: 'Cold grey stone. For tools, water bowls and stonework.', color: '#9a978f' },
+  wood:     { name: 'Wood',         desc: 'Driftwood and timber.', color: '#b08458' },
+  fiber:    { name: 'Fiber',         desc: 'Leaves and tough stalks. Twist them into cord.', color: '#7fb08a' },
+  crystal:  { name: 'Crystal Shard', desc: 'It hums faintly. It holds a small field of its own.', color: '#63f0dc' },
+  ore:      { name: 'Void Iron',       desc: 'A heavy black metal that drifts in after nightfall.', color: '#6f7a88' },
+  fruit:    { name: 'Glowpear',         desc: 'A soft fruit with a gentle glow. Edible.', color: '#ffd27a', food: 38, water: 6 },
+  tuber:    { name: 'Glowroot',       desc: 'A hearty root vegetable grown in planters. Edible.', color: '#d8a86a', food: 45 },
+  seed:     { name: 'Pear Seed',      desc: 'Plant it in bare soil to grow a glowpear tree.', color: '#c7a066' },
+  mushroom: { name: 'Void Mushroom',     desc: 'A chewy mushroom that grows by itself in a mushroom box. Edible.', color: '#d8c8b0', food: 30 },
+  algae:    { name: 'Glowmoss',       desc: 'Blue-green moss that grows fast in a moss tank. A light meal.', color: '#5fe0a0', food: 22 },
+  soup:     { name: 'Root Soup',    desc: 'A warm soup of glowroot and water boiled over a campfire. Very filling.', color: '#e0a060', food: 75 },
+  rootseed: { name: 'Glowroot Seed',  desc: 'Plant it in a planter.', color: '#b9905a' },
+  relic:    { name: 'Carved Relic',  desc: 'A fragment carved by someone who knew the Void.', color: '#e0b86a' },
+  plank:    { name: 'Plank',         desc: 'Sawn timber. Made at the workbench.', color: '#c49a6c' },
+  cord:     { name: 'Cord',           desc: 'Cord twisted from fiber.', color: '#a48a5c' },
+  brick:    { name: 'Clay Brick',       desc: 'A brick of soil packed with water and dried.', color: '#a8745a' },
+  ingot:    { name: 'Iron Ingot',      desc: 'A bar of metal smelted from void iron.', color: '#b8c2cc' },
+  coil:     { name: 'Resonance Coil',    desc: 'A crystal wound in metal. It channels the field\'s energy.', color: '#9b7bff' },
+  lens:     { name: 'Farsight Lens', desc: 'A crystal lens that sees through the Void\'s mist.', color: '#bfe9ff' },
+  fe:       { name: 'Iron (Fe)',      desc: 'Iron from the forges of Emberhold. Mix with carbon to make steel ingots.', color: '#a8b0b8', el: 'metal' },
+  pb:       { name: 'Lead (Pb)',      desc: 'A heavy, soft grey metal. It soaks up Void Storm lightning — lead shielding.', color: '#6a7280', el: 'metal' },
+  sul:      { name: 'Sulfur (S)',       desc: 'Yellow rock powder. Mixed with calcium it makes fertilizer that speeds up crops.', color: '#e8d84a', el: 'rock' },
+  al:       { name: 'Aluminum (Al)', desc: 'A light, strong metal from the island of wind. Makes the airship hull lighter.', color: '#d0d8e0', el: 'metal' },
+  si:       { name: 'Silicon (Si)',    desc: 'A stone that shines like glass. Set in an aluminum rim it becomes a farsight lens.', color: '#8a8fa8', el: 'rock' },
+  ag:       { name: 'Silver (Ag)',      desc: 'A white metal mined under the ice lake. It filters water clean — silver filter.', color: '#e6ecf2', el: 'metal' },
+  sn:       { name: 'Tin (Sn)',    desc: 'A soft silvery metal. Mixed with silver to make filter frames.', color: '#b8b0a0', el: 'metal' },
+  cc:       { name: 'Carbon (C)',     desc: 'Charcoal burned on the forest island. Mixed with iron it makes steel.', color: '#3a3a40', el: 'rock' },
+  ca:       { name: 'Calcium (Ca)',    desc: 'White powder from shells and bones. Used in fertilizer.', color: '#f0ede0', el: 'rock' },
+  cu:       { name: 'Copper (Cu)',    desc: 'The red metal the lightning islanders use to catch lightning. Wound with crystal it becomes a resonance coil.', color: '#d0804a', el: 'metal' },
+  au:       { name: 'Gold (Au)',      desc: 'Gold piled on the altars of Thunder Ridge. Gold contacts on a crystal generator make it grow faster.', color: '#f0c040', el: 'metal' },
+  glider:   { name: 'Glider',    desc: 'A wing of fiber cloth over a plank frame. Hold Space in the air to glide down slowly. You can jump off the island\'s edge and make it back alive.', color: '#d8c8a0', tool: true },
+  shaper:   { name: 'Shaper',       desc: 'A tool with a stone blade. Cuts trees and builds faster.', color: '#cfc6b4', tool: true },
+};
+for (const k in ITEMS) ITEMS[k].id = k;
+export const STORABLE_CAP = 40;
+
+// 연구 (연구 책상 필요, 책상에서 일하면 통찰이 쌓인다)
+export const RESEARCH = [
+  { id: 'woodwork',  name: 'Woodwork',         pts: 25, cost: { wood: 4, fiber: 2 },   req: [],            desc: 'Doors, windows, stairs, beds, storage crates, gable roofs.' },
+  { id: 'masonry',   name: 'Masonry',         pts: 35, cost: { stone: 6, dirt: 4 },   req: [],            desc: 'Stone and clay-brick building. Stone cisterns hold more water.' },
+  { id: 'resonance', name: 'Crystal Resonance', pts: 45, cost: { crystal: 3 },          req: [],            desc: 'Understand the field that keeps the island afloat. Coils, stabiliser pylons, crystal building materials.' },
+  { id: 'soil',      name: 'Soil Binding',      pts: 40, cost: { dirt: 8, crystal: 1 }, req: ['resonance'], desc: 'Bigger soil foundations. Push the island further into the Void.' },
+  { id: 'condense',  name: 'Mist Condensing',    pts: 50, cost: { coil: 1, plank: 2 },   req: ['resonance'], desc: 'Pull water from the Void\'s mist. Mist condenser.' },
+  { id: 'smelting',  name: 'Void Smelting',    pts: 45, cost: { ore: 3, stone: 4 },    req: ['masonry'],   desc: 'Smelt void iron into ingots. Metal building.' },
+  { id: 'curves',    name: 'Curved Building',    pts: 40, cost: { plank: 4, stone: 4 },  req: ['woodwork', 'masonry'], desc: 'Curved walls and arches.' },
+  { id: 'farsight',  name: 'Farsight',    pts: 60, cost: { crystal: 4, plank: 2 }, req: ['resonance'], desc: 'Grind a lens that sees through the mist. There may be something else out there.' },
+  { id: 'wards',     name: 'Storm Warding',    pts: 70, cost: { coil: 2, crystal: 4 }, req: ['resonance'], desc: 'Wards that bleed off storm energy so the island isn\'t torn apart.' },
+  { id: 'levitation', name: 'Levitation', pts: 80, cost: { coil: 1, crystal: 4, plank: 2 }, req: ['resonance', 'woodwork'], desc: 'Carry the crystal power that floats the island onto a ship. Build a crystal airship and cross the Void to other islands.' },
+  { id: 'cartog',    name: 'Void Cartography',  pts: 90, cost: { lens: 1, relic: 2 },   req: ['farsight'],  desc: 'Chart the positions of distant islands from relic records.' },
+];
