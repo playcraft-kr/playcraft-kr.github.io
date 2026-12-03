@@ -607,7 +607,7 @@ function openGame(g) {
   $('#device').textContent = g.mobile ? '📱 Works on a computer or a touch screen.' : '⌨️ Best on a computer with a keyboard and mouse.';
   const cu = coverOf(g); $('#g-cover').hidden = !cu; if (cu) $('#g-cover').src = cu;
   $('#g-name').textContent = g.title;
-  $('#req-btn').hidden = !(signedIn() && ACC.profile && ACC.profile.is_admin);
+  $('#req-btn').hidden = !isOwner();
   lockBand();
   showCoins();
   $('#g-meta').replaceChildren(g.author ? h('a', { class: 'by-link', href: '#/maker/' + encodeURIComponent(g.slug), text: madeBy(g) }) : madeBy(g),
@@ -1180,7 +1180,7 @@ if (ACC) ACC.onChange(async () => {
     store.set('saved', []); store.set('played', []);
   } else await refreshAccountData();
   if (!signedIn()) mergedOnce = false;
-  $('#req-btn').hidden = !(signedIn() && ACC.profile && ACC.profile.is_admin);
+  $('#req-btn').hidden = !isOwner();
   notCounted(); // remembers this browser as ours once an admin or family account signs in
   if (GAMES.length) { if (current) { syncSave(); if (!$('#v-game').hidden) renderComments(); } if (!$('#v-home').hidden) renderHome(); if (!$('#v-my').hidden) openMy(); if (!$('#v-admin').hidden) openAdmin(); if (!$('#v-submit').hidden) openSubmit(); }
 });
@@ -1189,7 +1189,7 @@ renderAccount();
 /* ---------- admin page ---------- */
 let admData = null;
 // Only the site owners approve things, publish games and choose admins; the database checks this too (supabase/048)
-const isOwner = () => !!(signedIn() && ACC.profile && ACC.profile.is_admin && ACC.profile.is_owner !== false);
+function isOwner() { return !!(signedIn() && ACC.profile && ACC.profile.is_admin && ACC.profile.is_owner !== false); }
 async function openAdmin() {
   show('admin', null);
   const isAdm = signedIn() && ACC.profile && ACC.profile.is_admin;
@@ -1576,7 +1576,7 @@ function fillReqGames() {
   const keep = $('#adm-req-new-game').value || reqGame; $('#adm-req-new-game').replaceChildren(...opts(keep));
 }
 async function renderRequests() {
-  fillReqGames();
+  fillReqGames(); $('#adm-req-form').hidden = !isOwner(); // only hugo and luke ask for changes (supabase/049)
   document.querySelectorAll('#adm-req-wrap [data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === reqStatus));
   const list = $('#adm-req-list');
   let rows; try { rows = await ACC.adminRequests(); } catch { list.replaceChildren(h('li', { class: 'note', text: 'Couldn’t load requests.' })); return; }
@@ -1599,17 +1599,17 @@ function reqItem(r) {
       h('small', { text: `#${r.id} · asked by ${r.author_name || '—'} · ${when(r.created_at)}${r.handled_by ? ' · handled by ' + r.handled_by : ''}${r.updated_at && r.status !== 'waiting' ? (r.status === 'done' ? ' · finished ' : r.status === 'declined' ? ' · declined ' : ' · started ') + when(r.updated_at) : ''}` }),
       r.reply ? h('small', { class: 'req-reply', text: '→ ' + r.reply }) : null,
       r.checked_at ? h('small', { text: '✓ Checked ' + when(r.checked_at) }) : null),
-    isOpen ? h('button', { class: 'btn primary tiny', onclick: async () => { const v = await askText('What was changed? (one line)', r.reply || '', 'Mark done', true); if (v !== null) upd({ status: 'done', reply: v }, 'Marked done.'); } }, 'Mark done') : null,
+    ...(!isOwner() ? [] : [isOpen ? h('button', { class: 'btn primary tiny', onclick: async () => { const v = await askText('What was changed? (one line)', r.reply || '', 'Mark done', true); if (v !== null) upd({ status: 'done', reply: v }, 'Marked done.'); } }, 'Mark done') : null,
     isOpen ? h('button', { class: 'btn ghost tiny', onclick: async () => { const v = await askText('Why not? (the asker will see this)', '', 'Decline', true); if (v !== null) upd({ status: 'declined', reply: v }, 'Declined.'); } }, 'Decline') : null,
     !isOpen && 'checked_at' in r && !r.checked_at ? h('button', { class: 'btn primary tiny', title: 'You tried it and it’s fine: hide it from Needs me (it stays under All)', onclick: () => upd({ checked_at: new Date().toISOString() }, 'Checked ✓ It’s under All now.') }, '✓ Checked') : null,
     !isOpen ? h('button', { class: 'btn ghost tiny', title: 'Not fixed yet: send it back to the game’s window', onclick: () => upd({ status: 'waiting' }, 'Reopened.') }, 'Reopen') : null,
-    h('button', { class: 'btn ghost tiny', 'aria-label': 'Delete request', onclick: async () => { if (!(await ask(`Delete request #${r.id}? This can’t be undone.`))) return; try { await ACC.adminDeleteRequest(r.id); toast('Deleted.'); renderRequests(); } catch { toast('Couldn’t delete.'); } } }, '🗑'));
+    h('button', { class: 'btn ghost tiny', 'aria-label': 'Delete request', onclick: async () => { if (!(await ask(`Delete request #${r.id}? This can’t be undone.`))) return; try { await ACC.adminDeleteRequest(r.id); toast('Deleted.'); renderRequests(); } catch { toast('Couldn’t delete.'); } } }, '🗑')]));
 }
 async function renderReqGame() {
   const box = $('#adm-req-info'); box.hidden = !reqGame; if (!reqGame) return;
   const slug = reqGame, owners = await ACC.adminOwners().catch(() => []), own = (owners.find(o => o.slug === slug) || {}).owner;
   const ownLine = h('p', { class: 'req-owner' }, h('b', { text: 'Looked after by: ' }), h('span', { text: own || 'not set yet' }), ' ',
-    h('button', { class: 'btn ghost tiny', onclick: async () => { const v = await askText(`Which Claude window looks after ${gameName(slug)}? Only that window should change it. (Leave empty to clear.)`, own || '', 'Save'); if (v === null && !own) return; try { await ACC.adminSetOwner(slug, v || ''); toast('Saved.'); renderReqGame(); } catch { toast('Couldn’t save.'); } } }, own ? 'Change' : 'Set'));
+    !isOwner() ? null : h('button', { class: 'btn ghost tiny', onclick: async () => { const v = await askText(`Which Claude window looks after ${gameName(slug)}? Only that window should change it. (Leave empty to clear.)`, own || '', 'Save'); if (v === null && !own) return; try { await ACC.adminSetOwner(slug, v || ''); toast('Saved.'); renderReqGame(); } catch { toast('Couldn’t save.'); } } }, own ? 'Change' : 'Set'));
   const hist = h('ul', { class: 'req-commits' }, h('li', { class: 'note', text: 'Loading recent changes…' }));
   box.replaceChildren(ownLine, h('h3', { class: 'hist-h', text: 'Recent changes to this game' }), hist);
   try {

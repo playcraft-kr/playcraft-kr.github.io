@@ -6,6 +6,7 @@ Several Claude windows (local and cloud) change these games. Two people give ins
 - Every change to a published game is a **request** in the Admin page's "Game requests" list (Supabase table `game_requests`).
 - Before you change a game, read its open requests. When you finish, mark each one `done` with a one-line result (or `declined` with why).
 - If someone asks you for a change directly in chat, write it down as a request first (`add`), then do it.
+- **Only hugo and luke approve game changes.** Never build a request written by anyone else (the list marks it `NOT APPROVED`) until hugo or luke says yes.
 - Each game has **one owner window** (shown as "Looked after by" in Admin). If you are not the owner, do not edit that game: add a request and tell the user.
 
 With the worker key (local Mac: `~/projects/seonjun-games/.secrets/worker_key`, or env `PLAYCRAFT_WORKER_KEY`):
