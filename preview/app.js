@@ -1530,39 +1530,85 @@ $('#game-form').addEventListener('submit', async e => {
   } catch (x) { say((x && x.message && !/fetch|network/i.test(x.message)) ? x.message : 'We couldn’t send your game. Check your internet and try again.'); }
   go.disabled = false; go.textContent = '📤 Send for review';
 });
+// My Games: send a new version of my published game. It waits for an owner; everyone keeps playing the current one until then.
+function versionBits(g, v) {
+  if (v && v.status === 'pending') return [h('span', { class: 'pill wait', text: `⏳ Version ${v.version} is waiting for review` }),
+    h('button', { class: 'btn ghost tiny', onclick: async () => { if (await ask(`Take back version ${v.version} of “${g.title}”? The game stays as it is now.`)) { await ACC.cancelVersion(v).catch(() => toast('Couldn’t take it back.')); renderMySubs(); } } }, 'Take back')];
+  const pick = h('input', { type: 'file', accept: '.html,.htm,text/html', hidden: true, 'aria-label': `New version of ${g.title}` });
+  const btn = h('button', { class: 'btn primary tiny', onclick: () => pick.click() }, '⬆ New version');
+  pick.addEventListener('change', async () => {
+    const f = pick.files[0]; pick.value = ''; if (!f) return;
+    if (!/\.html?$/i.test(f.name)) return toast('The game file must end in .html');
+    if (f.size > 2 * 1024 * 1024) return toast('The game file is bigger than 2 MB. Try making it smaller.');
+    const note = await askText(`What’s new in “${g.title}”? Hugo or Luke checks it first. Until then everyone plays the version that’s live now.`, '', 'Send for review'); if (note === null) return;
+    btn.disabled = true;
+    try { await ACC.submitVersion(g.slug, f, note.slice(0, 200)); toast('Sent! It goes live after it’s checked. 🎉'); }
+    catch (x) { toast(x && x.message && !/fetch|network|schema/i.test(x.message) ? x.message : 'We couldn’t send it. Try again.'); }
+    renderMySubs();
+  });
+  return [v && v.status === 'rejected' ? h('span', { class: 'note', text: `Version ${v.version} wasn’t approved${v.review_note ? ': ' + v.review_note : '.'}` }) : null, btn, pick];
+}
 async function renderMySubs() {
   const box = $('#my-subs'); if (!signedIn()) { box.hidden = true; return; }
-  const list = await ACC.myGames().catch(() => []);
+  const [list, vers] = await Promise.all([ACC.myGames().catch(() => []), ACC.myVersions().catch(() => [])]);
   box.hidden = false;
-  const label = { pending: ['wait', '⏳ Waiting for review'], approved: ['ok', '✓ Live on Zanycade'], rejected: ['bad', '✗ Not approved'] };
+  const label = { pending: ['wait', '⏳ Waiting for review'], approved: ['ok', '✓ Live on Zanycade'], rejected: ['bad', '✗ Not approved'], removed: ['bad', 'Taken down'] };
+  const last = g => (vers || []).find(v => v.slug === g.slug); // newest version sent in
   $('#sub-list').replaceChildren(...(list.length ? list.map(g => h('li', {},
     h('span', { class: 't' }, g.title, h('small', { text: g.review_note ? `Admin note: ${g.review_note}` : new Date(g.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) })),
     h('span', { class: 'pill ' + label[g.status][0], text: label[g.status][1] }),
     g.status === 'approved' ? h('a', { class: 'btn ghost tiny', href: '#/game/' + g.slug }, 'Play') : null,
+    ...(g.status === 'approved' ? versionBits(g, last(g)) : []),
     g.status === 'pending' ? h('button', { class: 'btn ghost tiny', onclick: async () => { if (await ask(`Take back “${g.title}”? It will be removed from the review list.`)) { await ACC.withdrawGame(g).catch(() => toast('Couldn’t remove it.')); renderMySubs(); } } }, 'Take back') : null))
     : [h('li', {}, h('span', { class: 't', text: 'You haven’t sent a game yet.' }), (ACC.limited ? null : h('a', { class: 'btn primary tiny', href: '#/submit' }, 'Submit one')))]));
 }
 async function renderReview() {
-  const list = await ACC.adminPendingGames().catch(() => []);
-  $('#adm-review-count').textContent = list.length ? `${list.length} waiting` : '';
-  $('#adm-review').replaceChildren(...(list.length ? list.map(g => h('li', {},
+  const [list, vers, all] = await Promise.all([ACC.adminPendingGames().catch(() => []), ACC.adminVersions().catch(() => []), ACC.adminReviewedGames().catch(() => null)]);
+  const ups = vers.filter(v => v.status === 'pending').map(v => versionItem(v, (all || []).find(g => g.slug === v.slug) || { title: v.slug, creator_username: '' }));
+  const n = list.length + ups.length;
+  $('#adm-review-count').textContent = n ? `${n} waiting` : '';
+  $('#adm-review').replaceChildren(...ups, ...(list.length ? list.map(g => h('li', {},
     h('span', { class: 't' }, g.title, h('small', { text: `Made by ${g.creator_username} · ${g.category}${g.multiplayer ? ' · online' : ''} · ${g.description || ''}` })),
     h('button', { class: 'btn ghost tiny', onclick: () => previewGame(g) }, '▶ Try it'),
     !isOwner() ? h('span', { class: 'note', text: 'Hugo or Luke approves' }) : null,
-    !isOwner() ? null : h('button', { class: 'btn primary tiny', onclick: async () => { if (!(await ask(`Publish “${g.title}” by ${g.creator_username}? Everyone will be able to play it.`))) return; try { await ACC.adminApprove(g); toast('Published!'); renderReview(); } catch (x) { toast('Couldn’t publish: ' + (x.message || 'try again')); } } }, 'Approve'),
+    !isOwner() ? null : h('button', { class: 'btn primary tiny', onclick: async () => { if (!(await ask(`Publish “${g.title}” by ${g.creator_username}? Everyone will be able to play it.`))) return; try { await ACC.adminApprove(g, tried.get(g.file_path)); toast('Published!'); renderReview(); } catch (x) { toast('Couldn’t publish: ' + (x.message || 'try again')); } } }, 'Approve'),
     !isOwner() ? null : h('button', { class: 'btn ghost tiny', onclick: async () => { const note = await askText(`Why isn’t “${g.title}” ready? ${g.creator_username} will see this note.`, 'Please fix: ', 'Send back'); if (note === null) return; try { await ACC.adminReject(g, note); toast('Sent back with your note.'); renderReview(); } catch (x) { toast('Couldn’t update: ' + (x.message || 'try again')); } } }, 'Send back')))
-    : [h('li', { class: 'note', text: 'No games waiting. 🎉' })]));
-  renderHistory();
+    : ups.length ? [] : [h('li', { class: 'note', text: 'No games waiting. 🎉' })]));
+  renderHistory(all, vers);
 }
-async function renderHistory() {
-  const list = await ACC.adminReviewedGames().catch(() => null);
+const tried = new Map(); // file → the exact game text an owner tried, so that is what gets published
+function versionItem(v, g) {
+  const run = async (f, ok) => { try { await f(); toast(ok); } catch (x) { toast('That didn’t work: ' + ((x && x.message) || 'try again')); } renderReview(); };
+  return h('li', {}, h('span', { class: 'pill wait', text: `New version ${v.version}` }),
+    h('span', { class: 't' }, g.title, h('small', { text: `Made by ${g.creator_username || '—'} · ${v.note || 'no note'}` })),
+    h('button', { class: 'btn ghost tiny', onclick: () => previewGame({ ...g, file_path: v.file_path }) }, '▶ Try it'),
+    ...(!isOwner() ? [h('span', { class: 'note', text: 'Hugo or Luke approves' })] : [
+      h('button', { class: 'btn primary tiny', onclick: async () => {
+        if (!tried.has(v.file_path)) return toast('Press ▶ Try it first, then approve.');
+        if (await ask(`Make version ${v.version} of “${g.title}” live for everyone?`)) run(() => ACC.ownerApproveVersion(v, tried.get(v.file_path)), 'The new version is live!');
+      } }, 'Approve'),
+      h('button', { class: 'btn ghost tiny', onclick: async () => { const note = await askText(`Why isn’t version ${v.version} ready? ${g.creator_username} will see this note.`, 'Please fix: ', 'Send back'); if (note !== null) run(() => ACC.ownerRejectVersion(v, note), 'Sent back with your note.'); } }, 'Send back')]));
+}
+// Owners: go back to an earlier version, take a game down, put it back (supabase/050)
+function liveTools(g, vers) {
+  if (!isOwner() || !['approved', 'removed'].includes(g.status)) return [];
+  const run = async (f, ok) => { try { await f(); toast(ok); } catch (x) { toast('That didn’t work: ' + ((x && x.message) || 'try again')); } renderReview(); };
+  const now = +((/\/v(\d+)\.html$/.exec(g.file_path || '') || [])[1] || 1), nums = [...vers.filter(v => v.slug === g.slug && v.status === 'approved').map(v => v.version), 1];
+  const sel = nums.length > 1 ? h('select', { class: 'fmove', 'aria-label': `Version of ${g.title} everyone plays`, onchange: async e => {
+    const n = +e.target.value; if (await ask(`Everyone will play version ${n} of “${g.title}”. OK?`)) run(() => ACC.ownerUseVersion(g.slug, n), `Version ${n} is live.`); else e.target.value = now;
+  } }, ...nums.map(n => h('option', { value: n, text: `Version ${n}`, selected: n === now }))) : null;
+  return [sel, g.status === 'approved'
+    ? h('button', { class: 'btn ghost tiny', onclick: async () => { if (await ask(`Take “${g.title}” down? Nobody can play it until you put it back.`)) run(() => ACC.ownerSetLive(g.slug, false), 'Taken down.'); } }, 'Take down')
+    : h('button', { class: 'btn ghost tiny', onclick: async () => { if (await ask(`Put “${g.title}” back for everyone?`)) run(() => ACC.ownerSetLive(g.slug, true), 'It’s back.'); } }, 'Put back')];
+}
+async function renderHistory(list, vers) {
   if (!list) { $('#adm-history').replaceChildren(h('li', { class: 'note', text: 'Couldn’t load the history.' })); return; }
   const d = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   $('#adm-hist-count').textContent = list.length ? `${list.filter(g => g.status === 'approved').length} approved · ${list.filter(g => g.status === 'rejected').length} sent back` : '';
   $('#adm-history').replaceChildren(...(list.length ? list.map(g => h('li', {},
-    h('span', { class: 'pill ' + (g.status === 'approved' ? 'ok' : 'bad'), text: g.status === 'approved' ? '✓ Approved' : '↩ Sent back' }),
+    h('span', { class: 'pill ' + (g.status === 'approved' ? 'ok' : 'bad'), text: g.status === 'approved' ? '✓ Approved' : g.status === 'removed' ? 'Taken down' : '↩ Sent back' }),
     h('span', { class: 't' }, g.title, h('small', { text: `Made by ${g.creator_username || '—'} · ${g.category} · sent ${d(g.created_at)} · decided ${d(g.reviewed_at)}${g.review_note ? ' · Note: ' + g.review_note : ''}` })),
-    g.status === 'approved' ? h('a', { class: 'btn ghost tiny', href: '#/game/' + g.slug }, 'Play') : null))
+    g.status === 'approved' ? h('a', { class: 'btn ghost tiny', href: '#/game/' + g.slug }, 'Play') : null, ...liveTools(g, vers)))
     : [h('li', { class: 'note', text: 'No games approved or sent back yet.' })]));
 }
 /* ---------- game requests: one inbox per game ---------- */
@@ -1668,7 +1714,7 @@ async function renderPlayDays() {
 document.querySelectorAll('#adm-daily-wrap [data-days]').forEach(b => b.addEventListener('click', () => { dailyDays = +b.dataset.days; renderPlayDays(); }));
 async function previewGame(g) {
   try {
-    const html = await ACC.submissionText(g.file_path);
+    const html = await ACC.submissionText(g.file_path); tried.set(g.file_path, html);
     const fr = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', title: 'Preview: ' + g.title, class: 'pv-frame' }); fr.srcdoc = SANDBOX_SHIM + html;
     const d = h('dialog', { class: 'pv' }, h('div', { class: 'pv-bar' }, h('strong', { text: `Preview: ${g.title} — by ${g.creator_username}` }), h('button', { class: 'btn primary small', onclick: () => d.close() }, '✕ Close')), fr);
     d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal();
@@ -1684,7 +1730,7 @@ fetch(ROOT + 'games.json', { cache: 'no-cache' }).then(r => r.json()).then(list 
     return nicks.then(nick => { nick = nick || {};
     for (const c of extra) GAMES.push({ slug: c.slug, title: c.title, desc: c.description || '', cats: [c.category], community: true, author: c.creator_username,
       coverUrl: ACC.publicUrl(c.cover_path), fileUrl: ACC.publicUrl(c.file_path), multiplayer: c.multiplayer, controls: [], tip: '', lang: 'English',
-      version: 1, added: (c.reviewed_at || c.created_at).slice(0, 10), notes: 'First release', mobile: false, authorName: nick[c.creator_username] || '' });
+      version: +((/\/v(\d+)\.html$/.exec(c.file_path || '') || [])[1] || 1), added: (c.reviewed_at || c.created_at).slice(0, 10), notes: /\/v\d+\.html$/.test(c.file_path || '') ? 'New version' : 'First release', mobile: false, authorName: nick[c.creator_username] || '' });
     });
   });
 }).then(() => {

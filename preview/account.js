@@ -109,7 +109,7 @@ const Account = {
   },
   // games the admin already approved or sent back, newest decision first
   async adminReviewedGames() {
-    const { data, error } = await sb.from('community_games').select('slug, title, category, creator_username, status, review_note, created_at, reviewed_at').in('status', ['approved', 'rejected']).order('reviewed_at', { ascending: false }).limit(200);
+    const { data, error } = await sb.from('community_games').select('slug, title, category, creator_username, status, review_note, created_at, reviewed_at, file_path').in('status', ['approved', 'rejected', 'removed']).order('reviewed_at', { ascending: false }).limit(200);
     if (error) throw error; return data || [];
   },
   // ---- game requests: one inbox per game (admin only; checked in the database) ----
@@ -219,8 +219,28 @@ const Account = {
   async submissionText(path) {
     const { data, error } = await sb.storage.from('submissions').download(path); if (error) throw error; return await data.text();
   },
-  async adminApprove(g) {
-    const html = await sb.storage.from('submissions').download(g.file_path); if (html.error) throw html.error;
+  // ---- new versions of a published player game (supabase/050). They wait for an owner; the current version stays live. ----
+  async myVersions() { if (!user) return []; const { data } = await sb.from('community_game_versions').select('*').eq('creator_id', user.id).order('id', { ascending: false }); return data || []; },
+  async adminVersions() { const { data, error } = await sb.from('community_game_versions').select('*').order('id', { ascending: false }).limit(500); if (error) throw error; return data || []; },
+  async submitVersion(slug, file, note) {
+    if (!user) throw new Error('Please sign in first.');
+    const path = `${user.id}/${slug}/update-${Date.now()}.html`;
+    const up = await sb.storage.from('submissions').upload(path, file, { contentType: 'text/html', upsert: false }); if (up.error) throw up.error;
+    const { data, error } = await sb.rpc('submit_game_version', { p_slug: slug, p_file: path, p_note: note || '' });
+    if (error) { await sb.storage.from('submissions').remove([path]); throw error; }
+    return data;
+  },
+  async cancelVersion(v) { const { error } = await sb.rpc('cancel_game_version', { p_id: v.id }); if (error) throw error; await sb.storage.from('submissions').remove([v.file_path]); },
+  // html = exactly what the owner tried, so a file swapped after the try-out can't slip through
+  async ownerApproveVersion(v, html) {
+    const up = await sb.storage.from('community').upload(`${v.slug}/v${v.version}.html`, new Blob([html], { type: 'text/html' }), { contentType: 'text/html', upsert: true }); if (up.error) throw up.error;
+    const { error } = await sb.rpc('owner_review_version', { p_id: v.id, p_approve: true, p_note: '' }); if (error) throw error;
+  },
+  async ownerRejectVersion(v, note) { const { error } = await sb.rpc('owner_review_version', { p_id: v.id, p_approve: false, p_note: note || '' }); if (error) throw error; },
+  async ownerUseVersion(slug, n) { const { error } = await sb.rpc('owner_use_version', { p_slug: slug, p_version: n }); if (error) throw error; },
+  async ownerSetLive(slug, live) { const { error } = await sb.rpc('owner_set_live', { p_slug: slug, p_live: live }); if (error) throw error; },
+  async adminApprove(g, tried) {
+    const html = tried != null ? { data: new Blob([tried]) } : await sb.storage.from('submissions').download(g.file_path); if (html.error) throw html.error;
     const pubFile = `${g.slug}/game.html`;
     const htmlBlob = new Blob([await html.data.arrayBuffer()], { type: 'text/html' }); // storage hands HTML back labeled as plain text
     const u1 = await sb.storage.from('community').upload(pubFile, htmlBlob, { contentType: 'text/html', upsert: true }); if (u1.error) throw u1.error;
