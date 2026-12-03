@@ -478,10 +478,10 @@ async function renderComments() {
     const tools = h('span', { class: 'cmt-tools' });
     if (c.mine) tools.append(h('button', { class: 'linkish', onclick: async () => { if (!(await ask('Delete your idea?'))) return; try { await ACC.deleteComment(c.id); renderComments(); } catch { toast('Couldn’t delete it.'); } } }, 'Delete'));
     if (isAdm) {
-      tools.append(c.picked_version
+      if (isOwner()) tools.append(c.picked_version
         ? h('button', { class: 'linkish', onclick: async () => { await ACC.adminPickComment(c.id, null).catch(() => {}); renderComments(); } }, 'Unpick')
         : h('button', { class: 'linkish', onclick: async () => { if (!(await ask(`Pick this idea for the next update? It moves to the top and is added to the game requests.`))) return; try { await ACC.adminPickComment(c.id, nextVersion(g)); toast('Picked! It’s in the game requests too.'); } catch { toast('Couldn’t pick it.'); } renderComments(); } }, `⭐ Pick for v${nextVersion(g)}`));
-      tools.append(h('button', { class: 'linkish', onclick: async () => { await ACC.adminCommentStatus(c.id, c.status === 'pending' ? 'shown' : 'hidden').catch(() => {}); renderComments(); } }, c.status === 'pending' ? 'Show' : 'Hide'));
+      if (isOwner() || c.status !== 'pending') tools.append(h('button', { class: 'linkish', onclick: async () => { await ACC.adminCommentStatus(c.id, c.status === 'pending' ? 'shown' : 'hidden').catch(() => {}); renderComments(); } }, c.status === 'pending' ? 'Show' : 'Hide'));
     }
     return h('li', { class: 'cmt' + (c.picked_version ? ((+g.version || 1) >= c.picked_version ? ' picked added' : ' picked') : '') + (c.status === 'pending' ? ' pending' : '') },
       c.picked_version ? ((+g.version || 1) >= c.picked_version ? h('div', { class: 'cmt-badge done', text: `✅ Added in an update! Thanks, ${c.nickname}` }) : h('div', { class: 'cmt-badge', text: `⭐ Picked! Coming in the next update` })) : null,
@@ -508,7 +508,7 @@ async function renderPendingComments() {
   $('#adm-cmt').replaceChildren(...rows.map(c => h('li', {}, h('div', {}, h('b', { text: c.username }), ' on ', h('a', { href: '#/game/' + c.slug, text: c.slug }), h('p', { class: 'cmt-body', text: c.body })),
     h('div', { class: 'si-actions' },
       h('button', { class: 'btn ghost tiny', onclick: async () => { await ACC.adminCommentStatus(c.id, 'hidden').catch(() => {}); renderPendingComments(); } }, 'Hide'),
-      h('button', { class: 'btn primary tiny', onclick: async () => { await ACC.adminCommentStatus(c.id, 'shown').catch(() => {}); renderPendingComments(); } }, 'Show')))));
+      !isOwner() ? null : h('button', { class: 'btn primary tiny', onclick: async () => { await ACC.adminCommentStatus(c.id, 'shown').catch(() => {}); renderPendingComments(); } }, 'Show')))));
 }
 /* ---------- under-13 accounts waiting for a parent: make it obvious what's locked and how to unlock ---------- */
 const isWaiting = () => signedIn() && ACC.profile && ACC.profile.approved === false;
@@ -1188,6 +1188,8 @@ renderAccount();
 
 /* ---------- admin page ---------- */
 let admData = null;
+// Only the site owners approve things, publish games and choose admins; the database checks this too (supabase/048)
+const isOwner = () => !!(signedIn() && ACC.profile && ACC.profile.is_admin && ACC.profile.is_owner !== false);
 async function openAdmin() {
   show('admin', null);
   const isAdm = signedIn() && ACC.profile && ACC.profile.is_admin;
@@ -1213,12 +1215,12 @@ async function renderWaiting(profiles) {
   const head = ready === false ? [h('li', { class: 'note', text: '✉️ The email service isn’t set up yet, so nothing is sent automatically. Copy each parent link below and send it to the parent yourself.' })] : [];
   $('#adm-wait').replaceChildren(...head, ...w.map(p => {
     const r = by[p.id];
-    const info = r ? `parent ${r.parent_email} · ${r.status === 'declined' ? 'parent said not yet' : 'waiting for parent'} · sent ${r.sends}× · last ${d(r.last_sent)} · link until ${d(r.expires_at)}` : 'no parent email yet';
+    const info = !isOwner() ? 'Hugo or Luke approves' : r ? `parent ${r.parent_email} · ${r.status === 'declined' ? 'parent said not yet' : 'waiting for parent'} · sent ${r.sends}× · last ${d(r.last_sent)} · link until ${d(r.expires_at)}` : 'no parent email yet';
     return h('li', {},
       h('span', { class: 'pill wait', text: 'Needs parent OK' }),
       h('span', { class: 't' }, `${p.username} · ${p.nickname}`, h('small', { text: `age ${p.age ?? '—'} · signed up ${d(p.created_at)} · ${info}` })),
       r && r.manual_link ? h('button', { class: 'btn ghost tiny', onclick: () => navigator.clipboard.writeText(r.manual_link).then(() => toast('Parent link copied. Send it to the parent.'), () => toast(r.manual_link)) }, '📋 Copy parent link') : null,
-      h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve'),
+      isOwner() ? h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve') : null,
       h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'block') }, p.blocked ? 'Unpause' : 'Pause'));
   }));
 }
@@ -1351,10 +1353,11 @@ function renderAdmin() {
     const status = p.approved === false ? h('span', { class: 'pill wait', text: p.age >= 13 ? 'Needs email' : 'Needs parent OK' }) : p.blocked ? h('span', { class: 'pill bad', text: 'Paused' }) : p.is_admin ? h('span', { class: 'pill adm', text: 'Admin' }) : h('span', { class: 'pill ok', text: 'Active' });
     const acts = h('div', { class: 'acts' });
     acts.append(h('button', { class: 'btn primary tiny', onclick: () => openPlayLog(p) }, 'Play log'));
-    if (p.id !== me) {
-      if (p.approved === false) acts.append(h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve'));
+    if (p.id !== me && p.is_admin && !isOwner()) acts.append(h('span', { class: 'note', text: 'Admin' }));
+    else if (p.id !== me) {
+      if (p.approved === false && isOwner()) acts.append(h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve'));
       acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'block') }, p.blocked ? 'Unpause' : 'Pause'));
-      acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'admin') }, p.is_admin ? 'Remove admin' : 'Make admin'));
+      if (isOwner()) acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'admin') }, p.is_admin ? 'Remove admin' : 'Make admin'));
       if (!p.age || p.age >= 13) acts.append(h('button', { class: 'btn ghost tiny', style: p.age_note || (admData.flags && admData.flags[p.id] && admData.flags[p.id].flags.length) ? 'color:#b3123d;border-color:#f3b6c6' : null, title: p.age_note || 'This player is really under 13', onclick: () => setChildAge(p) }, '🧒 Under 13'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Send a reset link to an email confirmed before (parent or recovery email)', onclick: () => sendResetLink(p) }, 'Send reset link'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Learning mode: other games cost coins earned in Word League', onclick: async () => { if (!(await ask(`${p.learn_mode ? 'Turn off' : 'Turn on'} learning mode for ${p.username}?`))) return; try { await ACC.adminSetLearnMode(p.id, !p.learn_mode); toast('Saved.'); openAdmin(); } catch { toast('Couldn’t change it.'); } } }, p.learn_mode ? '📘 Learning: on' : '📘 Learning: off'));
@@ -1545,8 +1548,9 @@ async function renderReview() {
   $('#adm-review').replaceChildren(...(list.length ? list.map(g => h('li', {},
     h('span', { class: 't' }, g.title, h('small', { text: `Made by ${g.creator_username} · ${g.category}${g.multiplayer ? ' · online' : ''} · ${g.description || ''}` })),
     h('button', { class: 'btn ghost tiny', onclick: () => previewGame(g) }, '▶ Try it'),
-    h('button', { class: 'btn primary tiny', onclick: async () => { if (!(await ask(`Publish “${g.title}” by ${g.creator_username}? Everyone will be able to play it.`))) return; try { await ACC.adminApprove(g); toast('Published!'); renderReview(); } catch (x) { toast('Couldn’t publish: ' + (x.message || 'try again')); } } }, 'Approve'),
-    h('button', { class: 'btn ghost tiny', onclick: async () => { const note = await askText(`Why isn’t “${g.title}” ready? ${g.creator_username} will see this note.`, 'Please fix: ', 'Send back'); if (note === null) return; try { await ACC.adminReject(g, note); toast('Sent back with your note.'); renderReview(); } catch (x) { toast('Couldn’t update: ' + (x.message || 'try again')); } } }, 'Send back')))
+    !isOwner() ? h('span', { class: 'note', text: 'Hugo or Luke approves' }) : null,
+    !isOwner() ? null : h('button', { class: 'btn primary tiny', onclick: async () => { if (!(await ask(`Publish “${g.title}” by ${g.creator_username}? Everyone will be able to play it.`))) return; try { await ACC.adminApprove(g); toast('Published!'); renderReview(); } catch (x) { toast('Couldn’t publish: ' + (x.message || 'try again')); } } }, 'Approve'),
+    !isOwner() ? null : h('button', { class: 'btn ghost tiny', onclick: async () => { const note = await askText(`Why isn’t “${g.title}” ready? ${g.creator_username} will see this note.`, 'Please fix: ', 'Send back'); if (note === null) return; try { await ACC.adminReject(g, note); toast('Sent back with your note.'); renderReview(); } catch (x) { toast('Couldn’t update: ' + (x.message || 'try again')); } } }, 'Send back')))
     : [h('li', { class: 'note', text: 'No games waiting. 🎉' })]));
   renderHistory();
 }

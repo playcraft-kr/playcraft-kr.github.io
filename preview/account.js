@@ -338,6 +338,8 @@ async function loadProfile() {
   if (!user) { profile = null; return; }
   const { data } = await sb.from('profiles').select('username, nickname, is_admin, blocked, age, learn_mode, approved').eq('id', user.id).maybeSingle();
   profile = data || { username: (user.email || '').split('@')[0], nickname: (user.email || '').split('@')[0], is_admin: false };
+  // owners (hugo, luke) approve things; other admins can't (supabase/048). Before 048 runs every admin counts as an owner.
+  if (profile.is_admin) { const r = await sb.rpc('is_owner'); profile.is_owner = r.error ? /PGRST202|42883/.test(r.error.code || '') : !!r.data; }
 }
 if (sb) {
   // Don't call the database inside this callback (Supabase docs): defer so the session is fully set first.
