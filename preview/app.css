@@ -706,5 +706,8 @@ textarea.ask-input{width:100%;box-sizing:border-box;font:inherit;border:2px soli
 .adm-folders .fd-tools{display:inline-flex;gap:6px;margin-left:auto}
 .adm-folders .note{font-size:13px}
 .adm-table select.fmove{margin-top:6px;display:block;max-width:150px;font:700 12.5px/1 inherit;border:1.5px solid var(--line);border-radius:8px;padding:5px 6px;background:#fff;color:var(--ink-2)}
+#adm-body.lv1>:not(#adm-level,#adm-daily-wrap,#adm-pt),#adm-body:not(.lv1) #adm-pt{display:none!important}
+#adm-pt .adm-table{min-width:520px}
+.adm-table select.lv-menu{font:700 13px/1 inherit;border:1.5px solid var(--line);border-radius:8px;padding:6px;background:#fff;color:var(--ink)}
 .adm-table tr[draggable=true]{cursor:grab}
 .adm-table tr.dragging{opacity:.45}

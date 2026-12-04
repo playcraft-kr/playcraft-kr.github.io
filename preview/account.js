@@ -60,7 +60,9 @@ const Account = {
     // totals are added up inside the database, so they stay right no matter how many plays there are
     const [p, us, gs, tot] = await Promise.all([
       // age_note comes with supabase/043; before that runs, read the profiles without it
-      sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved, age_note').order('created_at', { ascending: false }).range(0, 4999)
+      // play_viewer (admin level 1) comes with supabase/051
+      sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved, age_note, is_owner, play_viewer').order('created_at', { ascending: false }).range(0, 4999)
+        .then(r => r.error ? sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved, age_note').order('created_at', { ascending: false }).range(0, 4999) : r)
         .then(r => r.error ? sb.from('profiles').select('id, username, nickname, age, guardian_ok, is_admin, blocked, created_at, learn_mode, approved').order('created_at', { ascending: false }).range(0, 4999) : r),
       sb.rpc('admin_user_stats'), sb.rpc('admin_game_stats'), sb.rpc('admin_totals'),
     ]);
@@ -177,6 +179,12 @@ const Account = {
     st.doc.claims = [...(st.doc.claims || []), { name, cost, at: new Date().toISOString(), pc: 1 }];
     st.data.docs[st.key] = st.doc; st.data.ts = (+st.data.ts || 0) + 1; await this.writeSave(WALLET_SLUG, st.data);
   },
+  async adminSetLevel(id, level) {
+    const { error } = await sb.rpc('admin_set_level', { target: id, p_level: level });
+    if (error && error.code === 'PGRST202' && level !== 1) return this.adminSetAdmin(id, level === 2); // before supabase/051
+    if (error) throw error;
+  },
+  async adminPlayTimes() { const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; const { data, error } = await sb.rpc('admin_play_times', { zone }); if (error) throw error; return data || []; },
   async adminSetAdmin(id, value) { const { error } = await sb.rpc('admin_set_admin', { target: id, value }); if (error) throw error; },
 
   // ---- player-made games ----
@@ -356,7 +364,8 @@ function walletState(sv) {
 const coinsOf = d => Math.max(0, d.pcCoins != null ? +d.pcCoins : (+d.xp || 0) - (+d.spent || 0));
 async function loadProfile() {
   if (!user) { profile = null; return; }
-  const { data } = await sb.from('profiles').select('username, nickname, is_admin, blocked, age, learn_mode, approved').eq('id', user.id).maybeSingle();
+  const cols = 'username, nickname, is_admin, blocked, age, learn_mode, approved', q = c => sb.from('profiles').select(c).eq('id', user.id).maybeSingle();
+  let { data, error } = await q(cols + ', play_viewer'); if (error) ({ data } = await q(cols)); // play_viewer comes with supabase/051
   profile = data || { username: (user.email || '').split('@')[0], nickname: (user.email || '').split('@')[0], is_admin: false };
   // owners (hugo, luke) approve things; other admins can't (supabase/048). Before 048 runs every admin counts as an owner.
   if (profile.is_admin) { const r = await sb.rpc('is_owner'); profile.is_owner = r.error ? /PGRST202|42883/.test(r.error.code || '') : !!r.data; }

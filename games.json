@@ -3,38 +3,39 @@
   "slug": "study-arcade",
   "soon": true,
   "title": "Study Arcade",
-  "desc": "Make your own flashcard deck, then study it with 13 arcade games: shoot the right answer, defend your castle, beat the boss and more!",
+  "desc": "Make your own flashcard deck, then study it with 13 games in 3D: mine gold, defend your castle, climb the sky tower and beat the boss!",
   "emoji": "🕹️",
   "cats": [
    "Puzzle",
-   "Action"
+   "Action",
+   "3D"
   ],
   "lang": "English",
   "controls": [
    [
-    "Click / Tap",
-    "Pick an answer"
-   ],
-   [
-    "1–4",
-    "Pick an answer"
-   ],
-   [
-    "Arrows / W A S D",
-    "Move in action games"
+    "W A S D / Arrows",
+    "Move"
    ],
    [
     "Space",
-    "Jump or fire"
+    "Jump, stomp or fire"
+   ],
+   [
+    "Mouse",
+    "Aim in Space Hunt"
+   ],
+   [
+    "Esc",
+    "Pause"
    ]
   ],
   "tip": "Turn on “Show cards I often miss more often” to practice the tricky ones.",
   "mobile": true,
-  "version": 10,
-  "ver": "1.9",
-  "updated": "2026-11-28",
+  "version": 11,
+  "ver": "2.0",
+  "updated": "2026-12-03",
   "added": "2026-11-25",
-  "notes": "New pause button! Take a break any time and your game will wait for you.",
+  "notes": "All 13 study games are now 3D! Run, jump and fight your way to the right answer.",
   "author": "hugo",
   "authorName": "Hugo",
   "cover": "img/cover-study-arcade.webp",
@@ -909,5 +910,66 @@
   "authorName": "Hugo",
   "cover": "img/cover-starheir.webp",
   "wide": "img/wide-starheir.webp"
+ },
+ {
+  "slug": "lantern-line",
+  "title": "Lantern Line",
+  "emoji": "🎿",
+  "cats": [
+   "Sports",
+   "3D",
+   "Racing"
+  ],
+  "desc": "Ski down a sleeping mountain village and land tricks to light up every home. Ride rails, chain jumps, collect lanterns and fill your Trick Book.",
+  "lang": "English",
+  "controls": [
+   [
+    "A · D",
+    "Turn · spin in the air"
+   ],
+   [
+    "W · S",
+    "Speed up · brake · flips"
+   ],
+   [
+    "← →",
+    "Side flip"
+   ],
+   [
+    "Space",
+    "Hold, then let go to jump"
+   ],
+   [
+    "G · Q · E",
+    "Grab your skis"
+   ],
+   [
+    "F",
+    "Aurora rush"
+   ],
+   [
+    "C",
+    "Photo mode"
+   ],
+   [
+    "R",
+    "Restart"
+   ],
+   [
+    "Esc",
+    "Pause"
+   ]
+  ],
+  "tip": "Let go of the keys before you land and your skier straightens out.",
+  "mobile": true,
+  "version": 1,
+  "ver": "1.0",
+  "added": "2026-12-03",
+  "updated": "2026-12-03",
+  "notes": "New game! Do ski tricks and wake up a snowy village with lights.",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "cover": "img/cover-lantern-line.webp",
+  "wide": "img/wide-lantern-line.webp"
  }
 ]

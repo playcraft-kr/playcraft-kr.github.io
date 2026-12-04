@@ -1165,7 +1165,7 @@ function renderAccount() {
   const b = $('#acct-btn'), on = signedIn();
   b.classList.toggle('on', on);
   $('#acct-label').textContent = on ? (ACC.profile ? ACC.profile.nickname : 'Me') : 'Sign in';
-  $('#admin-link').hidden = !(on && ACC.profile && ACC.profile.is_admin);
+  $('#admin-link').hidden = !admLevel();
   if (on) { $('#acct-nick').textContent = ACC.profile ? ACC.profile.nickname : ''; $('#acct-id').textContent = 'ID: ' + (ACC.profile ? ACC.profile.username : ''); }
 }
 let mergedOnce = false;
@@ -1190,16 +1190,41 @@ renderAccount();
 let admData = null;
 // Only the site owners approve things, publish games and choose admins; the database checks this too (supabase/048)
 function isOwner() { return !!(signedIn() && ACC.profile && ACC.profile.is_admin && ACC.profile.is_owner !== false); }
+// Admin levels (supabase/051): 1 = play time only, 2 = helper, 3 = hugo and luke
+function admLevel() { const p = signedIn() && ACC.profile; return !p ? 0 : isOwner() ? 3 : p.is_admin ? 2 : p.play_viewer && !p.blocked ? 1 : 0; }
 async function openAdmin() {
   show('admin', null);
-  const isAdm = signedIn() && ACC.profile && ACC.profile.is_admin;
-  $('#adm-denied').hidden = !!isAdm; $('#adm-body').hidden = !isAdm;
-  if (!isAdm) return;
+  const lv = admLevel();
+  $('#adm-denied').hidden = lv > 0; $('#adm-body').hidden = !lv; $('#adm-body').classList.toggle('lv1', lv === 1);
+  if (!lv) return;
+  $('#adm-level').textContent = lv === 1 ? 'Admin level 1: you can see play time.' : lv === 2 ? 'Admin level 2: you can look after players and ideas.' : 'Admin level 3: you can do everything.';
+  if (lv === 1) { renderPlayDays(); renderPlayTimes(); return; }
   renderReview(); renderPlayDays(); renderRequests(); renderPendingComments(); renderReactions();
   try { admData = await ACC.adminData(); } catch { toast('Couldn’t load admin data. Try Refresh.'); return; }
   try { admData.flags = Object.fromEntries((await ACC.adminAgeFlags()).map(f => [f.user_id, f])); } catch { admData.flags = null; } // supabase/044
   admFold = await ACC.adminFolders().catch(() => null); // supabase/046
   renderAdmin();
+}
+
+// Level 1 sees this instead of the Players list: nicknames and minutes only
+async function renderPlayTimes() {
+  let rows; try { rows = await ACC.adminPlayTimes(); } catch { $('#adm-pt-rows').replaceChildren(h('tr', {}, h('td', { colspan: '5', class: 'note', text: 'Couldn’t load play times. Try Refresh.' }))); return; }
+  const m = v => fmtTime(Math.round(+v * 60)), d = t => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
+  $('#adm-pt-rows').replaceChildren(...(rows.length ? rows.map(r => h('tr', {}, h('td', { text: r.nickname }), h('td', { text: m(r.today_min) }), h('td', { text: m(r.week_min) }), h('td', { text: m(r.total_min) }), h('td', { text: d(r.last_played) }))) : [h('tr', {}, h('td', { colspan: '5', class: 'note', text: 'No plays yet.' }))]));
+}
+const LEVELS = ['Player', 'Level 1: play time', 'Level 2: helper'];
+function levelMenu(p) {
+  if (p.is_owner) return h('span', { class: 'note', text: 'Level 3' });
+  const now = p.is_admin ? 2 : p.play_viewer ? 1 : 0;
+  const s = h('select', { class: 'lv-menu', 'aria-label': 'Admin level for ' + p.username }, ...LEVELS.map((t, i) => h('option', { value: String(i), text: t })));
+  s.value = String(now);
+  s.addEventListener('change', async () => {
+    const to = +s.value, what = ['a normal player', 'admin level 1 (sees play time only)', 'admin level 2 (sees every player’s records, can pause players and hide ideas)'][to];
+    if (!(await ask(`Make ${p.username} ${what}?`))) { s.value = String(now); return; }
+    try { await ACC.adminSetLevel(p.id, to); toast('Done.'); openAdmin(); }
+    catch (x) { s.value = String(now); toast(/function|schema/i.test((x && x.message) || '') ? 'Run supabase/051 first, then try again.' : 'That didn’t work: ' + ((x && x.message) || 'try again')); }
+  });
+  return s;
 }
 
 async function approveUser(p) {
@@ -1350,14 +1375,14 @@ function renderAdmin() {
   renderWaiting(profiles);
   $('#adm-rows').replaceChildren(...list.map(p => {
     const u = per[p.id] || { plays: 0, secs: 0, last: null };
-    const status = p.approved === false ? h('span', { class: 'pill wait', text: p.age >= 13 ? 'Needs email' : 'Needs parent OK' }) : p.blocked ? h('span', { class: 'pill bad', text: 'Paused' }) : p.is_admin ? h('span', { class: 'pill adm', text: 'Admin' }) : h('span', { class: 'pill ok', text: 'Active' });
+    const status = p.approved === false ? h('span', { class: 'pill wait', text: p.age >= 13 ? 'Needs email' : 'Needs parent OK' }) : p.blocked ? h('span', { class: 'pill bad', text: 'Paused' }) : p.is_admin || p.play_viewer ? h('span', { class: 'pill adm', text: 'Level ' + (p.is_owner ? 3 : p.is_admin ? 2 : 1) }) : h('span', { class: 'pill ok', text: 'Active' });
     const acts = h('div', { class: 'acts' });
     acts.append(h('button', { class: 'btn primary tiny', onclick: () => openPlayLog(p) }, 'Play log'));
     if (p.id !== me && p.is_admin && !isOwner()) acts.append(h('span', { class: 'note', text: 'Admin' }));
     else if (p.id !== me) {
       if (p.approved === false && isOwner()) acts.append(h('button', { class: 'btn primary tiny', onclick: () => approveUser(p) }, 'Approve'));
       acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'block') }, p.blocked ? 'Unpause' : 'Pause'));
-      if (isOwner()) acts.append(h('button', { class: 'btn ghost tiny', onclick: () => adminAct(p, 'admin') }, p.is_admin ? 'Remove admin' : 'Make admin'));
+      if (isOwner()) acts.append(levelMenu(p));
       if (!p.age || p.age >= 13) acts.append(h('button', { class: 'btn ghost tiny', style: p.age_note || (admData.flags && admData.flags[p.id] && admData.flags[p.id].flags.length) ? 'color:#b3123d;border-color:#f3b6c6' : null, title: p.age_note || 'This player is really under 13', onclick: () => setChildAge(p) }, '🧒 Under 13'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Send a reset link to an email confirmed before (parent or recovery email)', onclick: () => sendResetLink(p) }, 'Send reset link'));
       acts.append(h('button', { class: 'btn ghost tiny', title: 'Learning mode: other games cost coins earned in Word League', onclick: async () => { if (!(await ask(`${p.learn_mode ? 'Turn off' : 'Turn on'} learning mode for ${p.username}?`))) return; try { await ACC.adminSetLearnMode(p.id, !p.learn_mode); toast('Saved.'); openAdmin(); } catch { toast('Couldn’t change it.'); } } }, p.learn_mode ? '📘 Learning: on' : '📘 Learning: off'));
