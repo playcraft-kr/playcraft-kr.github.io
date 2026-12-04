@@ -31,7 +31,7 @@
   ],
   "tip": "Turn on “Show cards I often miss more often” to practice the tricky ones.",
   "mobile": true,
-  "version": 11,
+  "version": 12,
   "ver": "2.0",
   "updated": "2026-12-03",
   "added": "2026-11-25",
@@ -962,7 +962,7 @@
   ],
   "tip": "Let go of the keys before you land and your skier straightens out.",
   "mobile": true,
-  "version": 1,
+  "version": 2,
   "ver": "1.0",
   "added": "2026-12-03",
   "updated": "2026-12-03",
@@ -971,5 +971,66 @@
   "authorName": "Hugo",
   "cover": "img/cover-lantern-line.webp",
   "wide": "img/wide-lantern-line.webp"
+ },
+ {
+  "slug": "deep-space-miner",
+  "title": "Deep Space Miner",
+  "emoji": "⛏️",
+  "cats": [
+   "Space",
+   "3D",
+   "Adventure"
+  ],
+  "desc": "An asteroid will hit Earth in 90 days. Land on it, dig it away, sell the ore and buy bigger tools, drones and ship guns to save the planet!",
+  "lang": "English",
+  "controls": [
+   [
+    "Click",
+    "Start looking around"
+   ],
+   [
+    "W A S D",
+    "Move"
+   ],
+   [
+    "Space",
+    "Jump · jetpack"
+   ],
+   [
+    "Left-click",
+    "Dig (hold)"
+   ],
+   [
+    "Right-click",
+    "Scan for ore"
+   ],
+   [
+    "1 – 8",
+    "Switch tools"
+   ],
+   [
+    "E",
+    "Use · board the lander"
+   ],
+   [
+    "Tab",
+    "Cargo and gear"
+   ],
+   [
+    "Esc",
+    "Free the mouse"
+   ]
+  ],
+  "tip": "Watch your oxygen! Go back to the lander before it runs out.",
+  "mobile": false,
+  "version": 1,
+  "ver": "1.0",
+  "added": "2026-12-03",
+  "updated": "2026-12-03",
+  "notes": "New game! Dig away a giant asteroid before it reaches Earth.",
+  "author": "hugo",
+  "authorName": "Hugo",
+  "cover": "img/cover-deep-space-miner.webp",
+  "wide": "img/wide-deep-space-miner.webp"
  }
 ]

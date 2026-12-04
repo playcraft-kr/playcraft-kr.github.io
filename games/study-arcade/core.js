@@ -98,7 +98,7 @@ const MPOOL=[
   {id:'r20',txt:'Get 20 questions right',goal:20,m:'right',rw:30},{id:'r50',txt:'Get 50 questions right',goal:50,m:'right',rw:60},
   {id:'w5',txt:'Get 5 often-missed cards right',goal:5,m:'weak',rw:40},{id:'o2',txt:'Fully beat 2 weak cards',goal:2,m:'over',rw:50},
   {id:'g3',txt:'Play 3 games',goal:3,m:'games',rw:30},{id:'k2',txt:'Play 2 different games',goal:2,m:'kinds',rw:30},
-  {id:'a80',txt:'Score 80% or better in one game (5+ questions)',goal:1,m:'acc',rw:35},{id:'t10',txt:'Get 10 right in Typing Challenge',goal:10,m:'type',rw:45},
+  {id:'a80',txt:'Score 80% or better in one game (5+ questions)',goal:1,m:'acc',rw:35},{id:'t10',txt:'Get 10 right in Rune Quest',goal:10,m:'type',rw:45},
   {id:'f1',txt:'Finish a whole deck in Flashcards',goal:1,m:'flash',rw:30},
 ];
 const MP=Object.fromEntries(MPOOL.map(m=>[m.id,m]));
