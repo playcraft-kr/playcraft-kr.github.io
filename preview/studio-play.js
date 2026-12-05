@@ -71,13 +71,19 @@
   const MAX = 4000, MAXS = 8;
 
   function cleanGame(g) {
-    const o = { type: 'obby', weapon: 'none', wcolor: 14 };
+    const o = { type: 'obby', weapon: 'none', wcolor: 14, wshape: 0, wsize: 2, wcolor2: 12, wglow: false, fweapon: 'sword' };
     for (const k in KNOBS) o[k] = KNOBS[k][0];
     if (!g || typeof g !== 'object') return o;
     if (GAME_TYPES[g.type]) o.type = g.type;
     if (WEAPONS[g.weapon]) o.weapon = g.weapon;
     if (Number.isInteger(g.wcolor) && g.wcolor >= 0 && g.wcolor < COLORS.length) o.wcolor = g.wcolor;
     for (const k in KNOBS) if (Number.isInteger(g[k]) && g[k] >= KNOBS[k][1] && g[k] <= KNOBS[k][2]) o[k] = g[k];
+    if (Number.isInteger(g.wshape) && g.wshape >= 0 && g.wshape <= 2) o.wshape = g.wshape;
+    if (Number.isInteger(g.wsize) && g.wsize >= 1 && g.wsize <= 3) o.wsize = g.wsize;
+    if (Number.isInteger(g.wcolor2) && g.wcolor2 >= 0 && g.wcolor2 < COLORS.length) o.wcolor2 = g.wcolor2;
+    if (g.wglow === true) o.wglow = true;
+    if (FWEAPONS.includes(g.fweapon)) o.fweapon = g.fweapon;
+    const z = cleanLook(g.zlook), f = cleanLook(g.flook); if (z) o.zlook = z; if (f) o.flook = f;
     return o;
   }
   // Size of a placed thing: [width, height, depth] in blocks (1-8). Characters and pick-ups grow evenly.
@@ -133,18 +139,53 @@
     fighter: c => ({ body: '#9aa3b5', accent: '#f5e6c8', trim: COLORS[c], eyes: '#e63946', face: 'visor', hat: 'cap', hatColor: COLORS[c], shirt: 'jacket', shirtColor: COLORS[c], pants: 'long', pantsColor: '#3a3f4b', shoes: 'boots', shoeColor: '#3a3f4b' }),
     bot: c => ({ body: COLORS[c], accent: '#ffd84d', trim: '#ffffff', eyes: '#3fc6d9', face: 'happy', hat: 'antenna', hatColor: '#ffd84d' }),
   };
-  function weaponModel(THREE, kind, color) {
+  // Weapon design: shape (3 per weapon), size, main color, second color, glow. Enemy design: avatar parts and colors.
+  const WSHAPES = { sword: ['Classic', 'Broadsword', 'Katana'], hammer: ['Hammer', 'Axe', 'Spiky mace'], blaster: ['Blaster', 'Ray gun', 'Cannon'], staff: ['Orb staff', 'Crystal staff', 'Star wand'] };
+  const FWEAPONS = ['sword', 'hammer', 'staff', 'none'];
+  const LOOK_KEYS = () => window.ZanyAvatar ? { opt: window.ZanyAvatar.OPT, cols: Object.keys(window.ZanyAvatar.COLORS), pal: window.ZanyAvatar.PALETTE } : null;
+  function cleanLook(x) {
+    const K = LOOK_KEYS(); if (!K || !x || typeof x !== 'object') return null;
+    const o = {}; for (const k in K.opt) if (K.opt[k].includes(x[k])) o[k] = x[k];
+    for (const k of K.cols) if (typeof x[k] === 'string' && K.pal.includes(x[k].toLowerCase())) o[k] = x[k].toLowerCase();
+    return Object.keys(o).length ? o : null;
+  }
+  let CUR = null; // the game whose enemy design makeBlock uses
+  function useGame(g) { CUR = cleanGame(g); return CUR; }
+  function weaponModel(THREE, kind, color, d) {
+    d = d || {}; const shape = d.wshape || 0, c2 = COLORS[d.wcolor2 == null ? 12 : d.wcolor2], glow = d.wglow ? { emissive: color, emissiveIntensity: 0.7 } : {};
     const g = new THREE.Group(), M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3, ...(o || {}) });
     const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; g.add(me); return me; };
-    if (kind === 'sword') { add(new THREE.BoxGeometry(0.06, 0.22, 0.06), M('#8b5a2b'), 0, 0, 0); add(new THREE.BoxGeometry(0.3, 0.05, 0.08), M(color), 0, -0.12, 0); add(new THREE.BoxGeometry(0.09, 0.85, 0.025), M('#e9eef7', { metalness: 0.8, roughness: 0.2 }), 0, -0.57, 0); }
-    if (kind === 'hammer') { add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8), M('#8b5a2b'), 0, -0.3, 0); add(new THREE.BoxGeometry(0.45, 0.24, 0.24), M(color, { metalness: 0.5 }), 0, -0.75, 0); }
-    if (kind === 'blaster') { add(new THREE.BoxGeometry(0.14, 0.3, 0.18), M(color), 0, -0.1, 0); add(new THREE.CylinderGeometry(0.045, 0.045, 0.35, 10), M('#3a3f4b'), 0, -0.38, 0.02); add(new THREE.SphereGeometry(0.05, 8, 6), M('#3fc6d9', { emissive: '#3fc6d9', emissiveIntensity: 1 }), 0, -0.56, 0.02); }
-    if (kind === 'staff') { add(new THREE.CylinderGeometry(0.03, 0.035, 1.1, 8), M('#8b5a2b'), 0, -0.35, 0); add(new THREE.IcosahedronGeometry(0.12, 0), M(color, { emissive: color, emissiveIntensity: 0.9 }), 0, -0.95, 0); }
-    g.position.y = -0.58; return g;
+    const steel = M('#e9eef7', { metalness: 0.8, roughness: 0.2, ...(d.wglow ? { emissive: color, emissiveIntensity: 0.5 } : {}) });
+    if (kind === 'sword') {
+      add(new THREE.BoxGeometry(0.06, 0.22, 0.06), M(c2), 0, 0, 0);
+      if (shape === 0) { add(new THREE.BoxGeometry(0.3, 0.05, 0.08), M(color), 0, -0.12, 0); add(new THREE.BoxGeometry(0.09, 0.85, 0.025), steel, 0, -0.57, 0); }
+      if (shape === 1) { add(new THREE.BoxGeometry(0.42, 0.07, 0.1), M(color), 0, -0.13, 0); add(new THREE.BoxGeometry(0.17, 0.95, 0.04), steel, 0, -0.64, 0); const tip = add(new THREE.ConeGeometry(0.12, 0.2, 4), steel, 0, -1.2, 0); tip.rotation.x = Math.PI; tip.rotation.y = Math.PI / 4; }
+      if (shape === 2) { add(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 12), M(color), 0, -0.12, 0); const b = add(new THREE.BoxGeometry(0.05, 1.0, 0.02), steel, 0.03, -0.64, 0); b.rotation.z = 0.06; }
+    }
+    if (kind === 'hammer') {
+      add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8), M(c2), 0, -0.3, 0);
+      if (shape === 0) add(new THREE.BoxGeometry(0.45, 0.24, 0.24), M(color, { metalness: 0.5, ...glow }), 0, -0.75, 0);
+      if (shape === 1) { const a = add(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16, 1, false, 0, Math.PI), M(color, { metalness: 0.6, ...glow }), 0.02, -0.68, 0); a.rotation.x = Math.PI / 2; a.rotation.z = -Math.PI / 2; }
+      if (shape === 2) { add(new THREE.SphereGeometry(0.2, 14, 10), M(color, { metalness: 0.5, ...glow }), 0, -0.78, 0); for (let i = 0; i < 6; i++) { const sp = add(new THREE.ConeGeometry(0.05, 0.16, 6), M('#e9eef7', { metalness: 0.8 }), 0, -0.78, 0); const v = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]][i]; sp.position.x += v[0] * 0.22; sp.position.y += v[1] * 0.22; sp.position.z += v[2] * 0.22; sp.lookAt(sp.position.x + v[0], sp.position.y + v[1], sp.position.z + v[2]); sp.rotateX(Math.PI / 2); } }
+    }
+    if (kind === 'blaster') {
+      const light = M(color === '#3fc6d9' ? '#ffd84d' : '#3fc6d9', { emissive: color === '#3fc6d9' ? '#ffd84d' : '#3fc6d9', emissiveIntensity: 1 });
+      if (shape === 0) { add(new THREE.BoxGeometry(0.14, 0.3, 0.18), M(color, glow), 0, -0.1, 0); add(new THREE.CylinderGeometry(0.045, 0.045, 0.35, 10), M(c2), 0, -0.38, 0.02); add(new THREE.SphereGeometry(0.05, 8, 6), light, 0, -0.56, 0.02); }
+      if (shape === 1) { add(new THREE.SphereGeometry(0.13, 12, 10), M(color, glow), 0, -0.12, 0); add(new THREE.CylinderGeometry(0.03, 0.05, 0.32, 10), M(c2), 0, -0.38, 0); for (const y of [-0.3, -0.42]) { const r = add(new THREE.TorusGeometry(0.07, 0.015, 6, 16), light, 0, y, 0); r.rotation.x = Math.PI / 2; } }
+      if (shape === 2) { add(new THREE.BoxGeometry(0.2, 0.28, 0.22), M(color, glow), 0, -0.1, 0); add(new THREE.CylinderGeometry(0.11, 0.09, 0.5, 14), M(c2), 0, -0.45, 0.02); add(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 14), light, 0, -0.71, 0.02); }
+    }
+    if (kind === 'staff') {
+      const orb = M(color, { emissive: color, emissiveIntensity: d.wglow ? 1.4 : 0.9 });
+      if (shape === 0) { add(new THREE.CylinderGeometry(0.03, 0.035, 1.1, 8), M(c2), 0, -0.35, 0); add(new THREE.IcosahedronGeometry(0.12, 0), orb, 0, -0.95, 0); }
+      if (shape === 1) { add(new THREE.CylinderGeometry(0.03, 0.04, 1.2, 6), M(c2), 0, -0.38, 0); for (const [x, r] of [[0, 0], [0.07, 0.5], [-0.07, -0.5]]) { const c = add(new THREE.OctahedronGeometry(0.1, 0), orb, x, -1.05, 0); c.scale.y = 1.8; c.rotation.z = r; } }
+      if (shape === 2) { add(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 8), M(c2), 0, -0.1, 0); const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? 0.07 : 0.17; st[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } const m = add(new THREE.ExtrudeGeometry(st, { depth: 0.04, bevelEnabled: false }), orb, 0, -0.52, -0.02); m.rotation.z = Math.PI; }
+    }
+    g.scale.setScalar([0.8, 1, 1.3][(d.wsize || 2) - 1]); g.position.y = -0.58; return g;
   }
   function charModel(THREE, t, c) {
-    const L = t === 'zombie' ? LOOKS.zombie : LOOKS[t](c), ch = window.ZanyAvatar.build(THREE, L);
-    if (t === 'fighter') ch.getObjectByName('armR').add(weaponModel(THREE, 'sword', COLORS[c]));
+    const G = CUR || cleanGame(null), mine = t === 'zombie' ? G.zlook : t === 'fighter' ? G.flook : null;
+    const base = t === 'zombie' ? LOOKS.zombie : LOOKS[t](c), L = mine ? { ...base, ...mine } : base, ch = window.ZanyAvatar.build(THREE, L);
+    if (t === 'fighter' && G.fweapon !== 'none') ch.getObjectByName('armR').add(weaponModel(THREE, G.fweapon, mine && mine.trim ? mine.trim : COLORS[c], { wsize: 2 }));
     return ch;
   }
   function place(me, b) {
@@ -219,6 +260,7 @@
   // ---------- playing ----------
   function start(THREE, host, worldIn, opts = {}) {
     const W = clean(worldIn), Z = window.ZanyAvatar, GM = W.game, combat = COMBAT(GM.type);
+    useGame(GM);
     const SPD = 3 + GM.speed * 0.7, JMP = 6 + GM.jump * 0.9, COOL = 1.2 / (0.5 + GM.rate * 0.25), REACH = 1.0 + GM.range * 0.35, SHOT = 6 + GM.range * 3;
     const PDMG = GM.dmg * 5, EHP = GM.ehp * 10, EDMG = GM.edmg, ESPD = 1 + GM.espeed * 0.45;
     host.classList.add('zp-host');
@@ -290,7 +332,7 @@
     const enemiesAtStart = chars.filter(c => c.t !== 'bot').length;
     // player
     const look = Z.normalize(opts.look || Z.local()), av = Z.build(THREE, look); av.scale.setScalar(0.74); scene.add(av);
-    let weapon = null; if (armed) { weapon = weaponModel(THREE, GM.weapon, COLORS[GM.wcolor]); av.getObjectByName('armR').add(weapon); }
+    let weapon = null; if (armed) { weapon = weaponModel(THREE, GM.weapon, COLORS[GM.wcolor], GM); av.getObjectByName('armR').add(weapon); }
     const P = { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, ground: null, face: 0, check: spawn.slice(), coins: 0, t0: performance.now(), won: false, dead: 0, hp: GM.hp, hurt: 0, cd: 0, swing: 0, boost: 0, swim: false, passed: new Set(), kos: 0 };
     const HW = 0.3, HH = 1.7;
     let yaw = Math.PI, pitch = 0.35, dist = 7, sens = getSens(), lock = false;
@@ -583,5 +625,5 @@
       peer, peerGone,
     };
   }
-  window.ZanyPlay = { ext, MAXS, GROUPS, GAME_TYPES, WEAPONS, KNOBS, COMBAT, cleanGame, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { ext, MAXS, GROUPS, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();

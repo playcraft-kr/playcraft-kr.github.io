@@ -61,7 +61,16 @@ window.ZanyGen = (function () {
     const q = String(text || '').match(/["“']([^"”']{2,30})["”']/) || String(text || '').match(/\b(?:called|named)\s+([A-Za-z0-9 ]{2,30})/i) || String(text || '').match(/(?:이름은|제목은)\s*([^\s.,!]{1,20})/);
     if (q) name = q[1].trim();
     if (!name) name = `${THEMES[theme].name}${castle ? ' Castle' : ''} ${{ adventure: 'Adventure', action: 'Survival', fight: 'Arena', race: 'Race', obby: 'Obby', hangout: 'Hangout' }[type]}`;
-    return { type, theme, sky, weapon, diff, size, zombies, fighters, boss, fast, castle, houses, pond, coins: true, name: cap(name).slice(0, 30) };
+    // weapon design words
+    const wd = {};
+    const shapeWords = { sword: [['broadsword', 'greatsword', 'big sword'], ['katana', 'samurai', '카타나']], hammer: [['axe', '도끼'], ['mace', 'spiky', '철퇴']], blaster: [['ray gun', 'raygun', 'laser gun'], ['cannon', 'bazooka', '대포']], staff: [['crystal staff', 'crystal wand'], ['wand', 'star', '별']] };
+    if (shapeWords[weapon]) shapeWords[weapon].forEach((ws, i) => { if (has(t, ws)) wd.wshape = i + 1; });
+    const WN = '(?:sword|blade|katana|hammer|axe|mace|blaster|gun|ray gun|cannon|staff|wand|weapon|칼|검|망치|도끼|총|지팡이)';
+    if (new RegExp('(?:giant|huge|big|massive|거대한|커다란|큰)\\s+(?:\\S+\\s+){0,2}' + WN).test(t)) wd.wsize = 3; else if (new RegExp('(?:tiny|little|small|작은)\\s+(?:\\S+\\s+){0,2}' + WN).test(t) || has(t, ['dagger', '단검'])) wd.wsize = 1;
+    if (has(t, ['glow*', 'fire sword', 'flaming', 'flame', 'magic sword', 'laser sword', 'lightsaber', 'shiny', '빛나', '불타는'])) wd.wglow = true;
+    const COLW = [[10, ['gold', 'golden', 'yellow', '황금', '금색', '노란']], [7, ['red', 'ruby', 'fire', '빨간']], [3, ['blue', 'ice', 'sapphire', '파란']], [1, ['green', 'emerald', 'poison', '초록']], [4, ['purple', 'violet', 'amethyst', '보라']], [6, ['pink', '분홍']], [15, ['black', 'shadow', 'dark', '검은']], [13, ['white', 'silver', 'diamond', '하얀', '은색']]];
+    for (const [ci, ws] of COLW) if (ws.some(w => new RegExp((/^[a-z]/.test(w) ? '\\b' + w + '\\s+' : w + '\\s*') + '(?:sword|blade|katana|hammer|axe|mace|blaster|gun|ray|cannon|staff|wand|칼|검|망치|도끼|총|지팡이)').test(t))) { wd.wcolor = ci; break; }
+    return { wd, type, theme, sky, weapon, diff, size, zombies, fighters, boss, fast, castle, houses, pond, coins: true, name: cap(name).slice(0, 30) };
   }
 
   // ---------- building ----------
@@ -120,7 +129,7 @@ window.ZanyGen = (function () {
 
   function make(text, roll = 0) {
     const plan = read(text), th = THEMES[plan.theme], r = rng(hash(String(text || '') + '#' + roll)), B = builder(r);
-    const D = plan.diff, S = [20, 28, 36][plan.size], game = { type: plan.type, weapon: plan.weapon, wcolor: [7, 10, 3, 5][Math.floor(r() * 4)] };
+    const D = plan.diff, S = [20, 28, 36][plan.size], game = { type: plan.type, weapon: plan.weapon, wcolor: [7, 10, 3, 5][Math.floor(r() * 4)], ...plan.wd };
     const lw = { hp: [10, 6, 4, 3][D], ehp: [2, 3, 5, 8][D], edmg: [1, 1, 2, 3][D], espeed: [3, 4, 6, 8][D] };
     if (P().COMBAT(plan.type)) Object.assign(game, lw);
     if (plan.fast) game.speed = 8;

@@ -164,7 +164,7 @@ window.ZanyStudio = (function () {
     });
   }
   function resetScene() {
-    scene = new THREE.Scene(); meshes = new Map();
+    scene = new THREE.Scene(); meshes = new Map(); P().useGame(world.game);
     P().lights(THREE, scene, world.sky);
     const g = new THREE.PlaneGeometry(400, 400); g.rotateX(-Math.PI / 2);
     ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: world.sky === 'night' ? '#2b2950' : '#dfe9d6', roughness: 1 }));
@@ -310,30 +310,82 @@ window.ZanyStudio = (function () {
   // ---------- game settings: type, weapon, balance ----------
   const KN = { hp: '❤️ Your hearts', speed: '🏃 Your speed', jump: '🦘 Jump height', dmg: '💪 Weapon damage', rate: '⚡ Attack speed', range: '📏 Weapon reach', ehp: '🧟 Enemy health', edmg: '💢 Enemy damage', espeed: '👣 Enemy speed', waves: '🌀 Waves to win' };
   function settings() {
-    const g = world.game, G = P().GAME_TYPES, combat = () => P().COMBAT(g.type);
-    const body = h('div', { class: 'st-set' });
-    const draw = () => {
-      const rows = [h('h4', { text: 'Game type' }), h('div', { class: 'chips' }, ...Object.keys(G).map(k => h('button', { class: 'chip', 'aria-pressed': String(g.type === k), onclick: () => { g.type = k; draw(); } }, `${G[k].icon} ${G[k].name}`)))];
-      rows.push(h('p', { class: 'note', text: G[g.type].blurb }));
-      if (combat()) {
-        rows.push(h('h4', { text: 'Weapon' }), h('div', { class: 'chips' }, ...Object.keys(P().WEAPONS).map(k => h('button', { class: 'chip', 'aria-pressed': String(g.weapon === k), onclick: () => { g.weapon = k; draw(); } }, P().WEAPONS[k]))));
-        if (g.weapon !== 'none') rows.push(h('h4', { text: 'Weapon color' }), h('div', { class: 'av-sw' }, ...P().COLORS.map((c, i) => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': 'Weapon color ' + c, 'aria-pressed': String(g.wcolor === i), onclick: () => { g.wcolor = i; draw(); } }))));
+    const g = JSON.parse(JSON.stringify(world.game)), G = P().GAME_TYPES, combat = () => P().COMBAT(g.type), A = window.ZanyAvatar;
+    let tab = 'game', foe = world.blocks.some(b => b[3] === 'fighter') && !world.blocks.some(b => b[3] === 'zombie' || b[3] === 'spawner') ? 'fighter' : 'zombie';
+    const body = h('div', { class: 'st-set' }), tabs = h('div', { class: 'chips st-tabs' }), cv = h('canvas', { class: 'st-prev', width: '240', height: '240', 'aria-label': 'Preview' });
+    const chips = (list, cur, set, label = x => x) => h('div', { class: 'chips' }, ...list.map(k => h('button', { class: 'chip', 'aria-pressed': String(cur === k), onclick: () => { set(k); draw(); } }, label(k))));
+    const swatch = (pal, cur, set, name) => h('div', { class: 'av-sw' }, ...pal.map((c, i) => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': name + ' ' + c, 'aria-pressed': String(cur === i || cur === c), onclick: () => { set(i, c); draw(); } })));
+    const capw = x => x[0].toUpperCase() + x.slice(1);
+    // a small 3D preview of the weapon in your avatar's hand, or of the enemy
+    let pr = null;
+    const preview = () => {
+      if (!THREE) return;
+      if (!pr) { pr = { ren: new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }), cam: new THREE.PerspectiveCamera(35, 1, 0.1, 50), raf: 0, t0: performance.now() }; pr.ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); pr.ren.setSize(240, 240, false); }
+      const sc = new THREE.Scene(); P().lights(THREE, sc, 'day'); sc.background = null;
+      const grp = new THREE.Group(); sc.add(grp);
+      if (tab === 'weapon') {
+        if (g.weapon !== 'none') {
+          const w = P().weaponModel(THREE, g.weapon, P().COLORS[g.wcolor], g), box = new THREE.Box3().setFromObject(w), c = box.getCenter(new THREE.Vector3());
+          w.position.sub(c); const holder = new THREE.Group(); holder.add(w); holder.rotation.z = Math.PI; holder.rotation.x = 0.2; grp.add(holder);
+          const sz = box.getSize(new THREE.Vector3()), m = Math.max(sz.x, sz.y, sz.z);
+          pr.cam.position.set(0, 0.15, m * 2.1 + 0.4); pr.cam.lookAt(0, 0, 0);
+        } else { const av = A.build(THREE, A.local()); grp.add(av); pr.cam.position.set(0, 1.6, 4.6); pr.cam.lookAt(0, 1.1, 0); }
+      } else {
+        P().useGame(g);
+        const ch = P().charModel(THREE, foe, foe === 'zombie' ? 0 : 7);
+        if (foe === 'zombie') for (const a of ['armL', 'armR']) ch.getObjectByName(a).rotation.x = -1.4;
+        grp.add(ch); const bb = new THREE.Box3().setFromObject(ch), cy = (bb.min.y + bb.max.y) / 2, hh = bb.max.y - bb.min.y; pr.cam.position.set(0, cy + 0.3, hh * 1.9 + 1); pr.cam.lookAt(0, cy, 0);
       }
-      rows.push(h('h4', { text: 'Balance' }));
-      const show = ['speed', 'jump'].concat(combat() ? ['hp', 'dmg', 'rate', 'range', 'ehp', 'edmg', 'espeed'] : []).concat(g.type === 'action' ? ['waves'] : []);
-      for (const k of show) {
-        const [, lo, hi] = P().KNOBS[k], v = h('b', { text: String(g[k]) });
-        const r = h('input', { type: 'range', min: String(lo), max: String(hi), step: '1', 'aria-label': KN[k] }); r.value = String(g[k]);
-        r.addEventListener('input', () => { g[k] = +r.value; v.textContent = r.value; });
-        rows.push(h('label', { class: 'st-knob' }, h('span', { text: KN[k] }), r, v));
-      }
-      rows.push(h('button', { class: 'chip', onclick: () => { const d = P().cleanGame({ type: g.type, weapon: g.weapon, wcolor: g.wcolor }); Object.assign(g, d, TEMPLATES[g.type]().game); draw(); } }, '↺ Normal balance'));
-      body.replaceChildren(...rows);
+      pr.sc = sc; pr.grp = grp;
+      cancelAnimationFrame(pr.raf);
+      const step = () => { if (!cv.isConnected) return; pr.grp.rotation.y = (performance.now() - pr.t0) / 1400; pr.ren.render(pr.sc, pr.cam); pr.raf = requestAnimationFrame(step); };
+      pr.raf = requestAnimationFrame(step);
     };
-    draw();
-    const dl = h('dialog', { class: 'confirm st-setd' }, h('h3', { text: '⚙️ Game settings' }), body, h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
-    dl.addEventListener('close', () => { world.game = P().cleanGame(g); dirty = true; tools(); setTimeout(() => dl.remove(), 0); });
-    document.body.append(dl); dl.showModal();
+    const draw = () => {
+      if (!combat() && tab !== 'game') tab = 'game';
+      tabs.replaceChildren(...[['game', '⚙️ Game'], ['weapon', '🗡️ Weapon design'], ['enemy', '🧟 Enemy design']].filter(([k]) => k === 'game' || combat()).map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(tab === k), onclick: () => { tab = k; draw(); } }, t)));
+      const rows = [];
+      if (tab === 'game') {
+        rows.push(h('h4', { text: 'Game type' }), chips(Object.keys(G), g.type, k => { g.type = k; }, k => `${G[k].icon} ${G[k].name}`), h('p', { class: 'note', text: G[g.type].blurb }));
+        if (combat()) rows.push(h('h4', { text: 'Weapon' }), chips(Object.keys(P().WEAPONS), g.weapon, k => { g.weapon = k; }, k => P().WEAPONS[k]));
+        rows.push(h('h4', { text: 'Balance' }));
+        const show = ['speed', 'jump'].concat(combat() ? ['hp', 'dmg', 'rate', 'range', 'ehp', 'edmg', 'espeed'] : []).concat(g.type === 'action' ? ['waves'] : []);
+        for (const k of show) {
+          const [, lo, hi] = P().KNOBS[k], v = h('b', { text: String(g[k]) });
+          const r = h('input', { type: 'range', min: String(lo), max: String(hi), step: '1', 'aria-label': KN[k] }); r.value = String(g[k]);
+          r.addEventListener('input', () => { g[k] = +r.value; v.textContent = r.value; });
+          rows.push(h('label', { class: 'st-knob' }, h('span', { text: KN[k] }), r, v));
+        }
+        rows.push(h('button', { class: 'chip', onclick: () => { const d = P().cleanGame(null), t = TEMPLATES[g.type]().game; for (const k in P().KNOBS) g[k] = k in t ? t[k] : d[k]; draw(); } }, '↺ Normal balance'));
+      } else if (tab === 'weapon') {
+        rows.push(h('h4', { text: 'Weapon' }), chips(Object.keys(P().WEAPONS), g.weapon, k => { g.weapon = k; }, k => P().WEAPONS[k]));
+        if (g.weapon !== 'none') {
+          const W = P().WSHAPES[g.weapon];
+          rows.push(h('h4', { text: 'Shape' }), chips([0, 1, 2], g.wshape, k => { g.wshape = k; }, k => W[k]),
+            h('h4', { text: 'Size' }), chips([1, 2, 3], g.wsize, k => { g.wsize = k; }, k => ['Small', 'Normal', 'Big'][k - 1]),
+            h('h4', { text: 'Main color' }), swatch(P().COLORS, g.wcolor, i => { g.wcolor = i; }, 'Main color'),
+            h('h4', { text: g.weapon === 'sword' || g.weapon === 'hammer' || g.weapon === 'staff' ? 'Handle color' : 'Barrel color' }), swatch(P().COLORS, g.wcolor2, i => { g.wcolor2 = i; }, 'Second color'),
+            h('h4', { text: 'Glow' }), chips([false, true], !!g.wglow, k => { g.wglow = k; }, k => k ? '✨ Glowing' : 'Plain'));
+        }
+      } else {
+        const lk = foe === 'zombie' ? 'zlook' : 'flook', L = g[lk] || {};
+        const set = (k, v) => { g[lk] = { ...(g[lk] || {}), [k]: v }; };
+        rows.push(h('h4', { text: 'Which enemy' }), chips(['zombie', 'fighter'], foe, k => { foe = k; }, k => k === 'zombie' ? '🧟 Zombie' : '🥷 Fighter'));
+        for (const k of ['face', 'hair', 'hat', 'shirt', 'pants', 'shoes']) rows.push(h('h4', { text: capw(k) }), chips(A.OPT[k], L[k] || (k === 'face' ? (foe === 'zombie' ? 'square' : 'visor') : null), v => set(k, v), capw));
+        for (const [k, n] of [['body', 'Body'], ['eyes', 'Eyes'], ['trim', foe === 'fighter' ? 'Team color' : 'Trim'], ['hairColor', 'Hair color'], ['hatColor', 'Hat color'], ['shirtColor', 'Shirt color'], ['pantsColor', 'Pants color'], ['shoeColor', 'Shoe color']]) rows.push(h('h4', { text: n }), swatch(A.PALETTE, L[k], (i, c) => set(k, c), n));
+        if (foe === 'fighter') rows.push(h('h4', { text: 'Fighter’s weapon' }), chips(P().FWEAPONS, g.fweapon, k => { g.fweapon = k; }, k => k === 'none' ? 'No weapon' : P().WEAPONS[k]));
+        rows.push(h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => { const r = A.random(); g[lk] = {}; for (const k of ['face', 'hair', 'hat', 'shirt', 'pants', 'shoes', 'body', 'eyes', 'trim', 'hairColor', 'hatColor', 'shirtColor', 'pantsColor', 'shoeColor']) g[lk][k] = r[k]; draw(); } }, '🎲 Random'),
+          h('button', { class: 'chip', onclick: () => { delete g[lk]; draw(); } }, '↺ Normal look')));
+      }
+      body.replaceChildren(...rows);
+      cv.hidden = tab === 'game'; if (tab !== 'game') preview();
+    };
+    const dl = h('dialog', { class: 'confirm st-setd' }, h('h3', { text: '⚙️ Game settings' }), tabs, h('div', { class: 'st-setwrap' }, cv, body), h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
+    dl.addEventListener('close', () => {
+      if (pr) { cancelAnimationFrame(pr.raf); pr.ren.dispose(); }
+      world.game = P().cleanGame(g); dirty = true; resetScene(); tools(); setTimeout(() => dl.remove(), 0);
+    });
+    document.body.append(dl); dl.showModal(); draw();
   }
 
   // ---------- test, play with friends, send in ----------
