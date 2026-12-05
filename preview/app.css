@@ -750,3 +750,4 @@ textarea.ask-input{width:100%;box-sizing:border-box;font:inherit;border:2px soli
 .st-play-stage{height:min(72vh,680px);border-radius:18px;overflow:hidden;border:2px solid var(--line)}
 @media (max-width:860px){.st-main{grid-template-columns:1fr}.st-view{order:-1}#st-canvas{height:56vh}.st-types{grid-template-columns:repeat(4,minmax(0,1fr))}.st-name{width:130px}}
 .st-group{grid-column:1/-1;margin:6px 0 0;font-size:14px}
+.st-size{display:grid;gap:6px}.st-step{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.st-step>span{min-width:70px;font-weight:800;font-size:14px}.st-step b{min-width:22px;text-align:center}.st-step .btn.small{min-height:34px;padding:0 12px}

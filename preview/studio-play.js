@@ -34,7 +34,15 @@
   const getSens = () => { try { const v = +localStorage.getItem(SENS_KEY); return v >= 0.2 && v <= 3 ? v : 1; } catch { return 1; } };
   const COLORS = ['#8ee05a', '#2fbf71', '#3fc6d9', '#3b82f6', '#7a4fd0', '#b28bff', '#ff6fae', '#e63946', '#f26b3a', '#ffa15c', '#ffd84d', '#f5e6c8', '#8b5a2b', '#ffffff', '#9aa3b5', '#3a3f4b'];
   const SKIES = { day: ['#8fd3ff', '#e9f7ff'], sunset: ['#ff9a6b', '#ffe1a8'], night: ['#151a3d', '#3b2f6b'] };
-  const MAX = 4000;
+  const MAX = 4000, MAXS = 8;
+  // Size of a placed thing: [width, height, depth] in blocks (1-8). Characters and coins grow evenly.
+  function ext(b) {
+    let [sx, sy, sz] = Array.isArray(b[7]) ? b[7] : [1, 1, 1]; const t = b[3];
+    if (t === 'zombie' || t === 'bot') sx = sz = sy;
+    if (t === 'coin') sx = sy = sz = Math.max(sx, sy, sz);
+    const r = (b[5] || 0) % 2, ex = r ? sz : sx, ez = r ? sx : sz;
+    return { sx, sy, sz, ex, ey: sy, ez, cx: b[0] + (ex - 1) / 2, cz: b[2] + (ez - 1) / 2, big: sx > 1 || sy > 1 || sz > 1 };
+  }
   function clean(w) {
     const o = { v: 1, name: 'My world', sky: 'day', blocks: [] };
     if (!w || typeof w !== 'object') return o;
@@ -46,7 +54,9 @@
       const [x, y, z, t, c] = b; if (![x, y, z].every(n => Number.isInteger(n) && Math.abs(n) <= 200) || !TYPES[t]) continue;
       const k = x + ',' + y + ',' + z; if (seen.has(k)) continue; seen.add(k);
       const nb = [x, y, z, t, Number.isInteger(c) && c >= 0 && c < COLORS.length ? c : 0, [0, 1, 2, 3].includes(b[5]) ? b[5] : 0];
-      if (t === 'bot') nb.push(sayText(b[6]) || 'Hi! Good luck!');
+      nb.push(t === 'bot' ? sayText(b[6]) || 'Hi! Good luck!' : null);
+      const sz = Array.isArray(b[7]) && b[7].length === 3 && b[7].every(n => Number.isInteger(n) && n >= 1 && n <= MAXS) ? b[7] : null;
+      if (sz && sz.some(n => n > 1)) nb.push(sz.slice()); else if (t !== 'bot') nb.pop();
       o.blocks.push(nb);
     }
     return o;
@@ -77,6 +87,11 @@
     return Z.build(THREE_, look);
   }
   let THREE_ = null;
+  function place(me, b) {
+    const E = ext(b); me.rotation.y = (b[5] || 0) * Math.PI / 2;
+    me.scale.set(E.sx, E.sy, E.sz); me.position.set(E.cx, b[1] + E.ey / 2, E.cz);
+    me.userData.block = b; me.userData.base = [E.sx, E.sy, E.sz]; return me;
+  }
   function makeBlock(THREE, b, cache, geo) {
     THREE_ = THREE;
     const [x, y, z, t, c] = b, rot = b[5] || 0; let me;
@@ -95,9 +110,7 @@
       if (t === 'fence') { for (const fx of [-0.4, 0, 0.4]) part(me, geo.picket || (geo.picket = new THREE.BoxGeometry(0.12, 0.9, 0.08)), M(COLORS[c]), fx, -0.05, 0); for (const fy of [-0.2, 0.2]) part(me, geo.rail || (geo.rail = new THREE.BoxGeometry(1, 0.08, 0.06)), M(COLORS[c]), 0, fy, 0.05); }
       if (t === 'rock') { const r = part(me, geo.rock || (geo.rock = new THREE.DodecahedronGeometry(0.55, 0)), M('#9aa3b5', { flatShading: true }), 0, -0.1, 0); r.scale.set(1, 0.75, 0.9); }
       if (t === 'zombie' || t === 'bot') { const ch = charModel(t, c); ch.scale.setScalar(0.74); ch.position.y = -0.5; if (t === 'zombie') for (const a of ['armL', 'armR']) ch.getObjectByName(a).rotation.x = -1.4; me.add(ch); me.userData.char = ch; }
-      me.rotation.y = rot * Math.PI / 2;
-      me.position.set(x, y + 0.5, z); me.userData.block = b;
-      return me;
+      return place(me, b);
     }
     if (t === 'coin') { me = new THREE.Mesh(geo.coin || (geo.coin = new THREE.CylinderGeometry(0.32, 0.32, 0.08, 20)), blockMesh(THREE, t, c, cache)); me.rotation.x = Math.PI / 2; }
     else {
@@ -108,9 +121,8 @@
       if (t === 'jump') { const s = new THREE.Mesh(geo.pad || (geo.pad = new THREE.CylinderGeometry(0.38, 0.38, 0.1, 20)), blockMesh(THREE, 'block', 7, cache)); s.position.y = 0.55; me.add(s); }
       if (t === 'move') { const s = new THREE.Mesh(geo.arrow || (geo.arrow = new THREE.BoxGeometry(0.7, 0.04, 0.12)), blockMesh(THREE, 'block', 13, cache)); s.position.y = 0.52; me.add(s); }
     }
-    me.position.set(x, y + 0.5, z); me.castShadow = t !== 'glass' && t !== 'coin'; me.receiveShadow = true;
-    me.userData.block = b;
-    return me;
+    me.castShadow = t !== 'glass' && t !== 'coin'; me.receiveShadow = true;
+    return place(me, b);
   }
   function lights(THREE, scene, sky) {
     const [a, b] = SKIES[sky] || SKIES.day;
@@ -155,20 +167,23 @@
     ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true;
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
     const sun = lights(THREE, scene, W.sky);
-    const cache = {}, geo = {}, solid = new Map(), specials = [];
+    const cache = {}, geo = {}, solid = new Map(), specials = [], bigs = [], ramps = [];
     const key = (x, y, z) => x + ',' + y + ',' + z;
     let spawn = [0, 1, 0];
     for (const b of W.blocks) {
       const me = makeBlock(THREE, b, cache, geo); scene.add(me);
-      const [x, y, z, t] = b, s = { b, me, t, x, y, z, on: true, timer: 0, ox: x };
-      if (t === 'spawn') spawn = [x, y + 1, z];
+      const [x, y, z, t] = b, E = ext(b), s = { b, me, t, x, y, z, E, on: true, timer: 0, ox: E.cx };
+      if (t === 'spawn') spawn = [E.cx, y + E.ey, E.cz];
       if (t === 'move' || t === 'coin' || t === 'vanish') specials.push(s);
-      if (t !== 'move' && t !== 'coin') solid.set(key(x, y, z), s);
+      if (t === 'wedge') ramps.push(s);
+      else if (t !== 'move' && t !== 'coin' && TYPES[t].solid && E.big) {
+        const w = t === 'tree' ? Math.max(0.4, E.ex * 0.3) / 2 : null;
+        bigs.push({ s, x0: w ? E.cx - w : E.cx - E.ex / 2, x1: w ? E.cx + w : E.cx + E.ex / 2, y0: y, y1: y + E.ey, z0: w ? E.cz - w : E.cz - E.ez / 2, z1: w ? E.cz + w : E.cz + E.ez / 2 });
+      } else if (t !== 'move' && t !== 'coin') solid.set(key(x, y, z), s);
     }
     const movers = specials.filter(s => s.t === 'move');
-    const wedges = new Map(), chars = [];
-    for (const [k, s] of solid) if (s.t === 'wedge') { wedges.set(k, s); solid.delete(k); }
-    scene.traverse(o => { const b = o.userData && o.userData.block; if (b && (b[3] === 'zombie' || b[3] === 'bot')) chars.push({ b, me: o, t: b[3], x: b[0], y: b[1], z: b[2], hx: b[0], hz: b[2], on: true, say: b[6] || '' }); });
+    const chars = [];
+    scene.traverse(o => { const b = o.userData && o.userData.block; if (b && (b[3] === 'zombie' || b[3] === 'bot')) { const E = ext(b); chars.push({ b, me: o, t: b[3], k: E.sy, x: E.cx, y: b[1], z: E.cz, hx: E.cx, hz: E.cz, on: true, say: b[6] || '' }); } });
     const bubble = document.createElement('div'); bubble.className = 'zp-say'; hud.append(bubble);
     // player
     const look = Z.normalize(opts.look || Z.local()), av = Z.build(THREE, look); av.scale.setScalar(0.74); scene.add(av);
@@ -214,10 +229,16 @@
     const restart = () => { msg(''); P.check = spawn.slice(); respawn(); P.coins = 0; P.won = false; P.t0 = performance.now(); for (const s of specials) { s.on = true; s.me.visible = true; s.timer = 0; } for (const c of chars) { c.on = true; c.me.visible = true; c.x = c.hx; c.z = c.hz; } };
 
     // a ramp's floor height at (x, z) in its cell, or null
-    function rampHeight(x, z, y) {
-      const s = wedges.get(key(Math.round(x), y, Math.round(z))); if (!s) return null;
-      const r = s.b[5] || 0, dx = [0, 1, 0, -1][r], dz = [1, 0, -1, 0][r];
-      return y + Math.max(0, Math.min(1, (x - s.x) * dx + (z - s.z) * dz + 0.5));
+    function rampFloor(x, z, py) {
+      let best = null;
+      for (const s of ramps) {
+        const E = s.E, r = s.b[5] || 0, dx = [0, 1, 0, -1][r], dz = [1, 0, -1, 0][r];
+        const ax = x - E.cx, az = z - E.cz, along = ax * dx + az * dz, across = ax * dz - az * dx;
+        if (Math.abs(along) > E.sz / 2 || Math.abs(across) > E.sx / 2 + 0.2) continue;
+        const h = s.y + Math.max(0, Math.min(1, along / E.sz + 0.5)) * E.sy;
+        if (py <= h + 0.05 && py >= h - 0.7 && (best == null || h > best)) best = h;
+      }
+      return best;
     }
     function blockAt(x, y, z) {
       const s = solid.get(key(x, y, z)); if (s && s.on && TYPES[s.t].solid) return s;
@@ -228,7 +249,8 @@
       for (let x = Math.floor(x0 - 0.5) + 0; x <= Math.floor(x1 + 0.5); x++)
         for (let y = Math.floor(y0); y <= Math.floor(y1); y++)
           for (let z = Math.floor(z0 - 0.5); z <= Math.floor(z1 + 0.5); z++) { const s = blockAt(x, y, z); if (s) out.push({ s, x0: x - 0.5, x1: x + 0.5, y0: y, y1: y + 1, z0: z - 0.5, z1: z + 0.5 }); }
-      for (const s of movers) { const mx = s.me.position.x; if (Math.abs(mx - x0) < 3 && Math.abs(s.y - y0) < 3 && Math.abs(s.z - z0) < 3) out.push({ s, x0: mx - 0.5, x1: mx + 0.5, y0: s.y, y1: s.y + 1, z0: s.z - 0.5, z1: s.z + 0.5 }); }
+      for (const s of movers) { const mx = s.me.position.x, E = s.E; out.push({ s, x0: mx - E.ex / 2, x1: mx + E.ex / 2, y0: s.y, y1: s.y + E.ey, z0: E.cz - E.ez / 2, z1: E.cz + E.ez / 2 }); }
+      for (const b of bigs) if (b.s.on && b.x1 > x0 && b.x0 < x1 && b.y1 > y0 && b.y0 < y1 && b.z1 > z0 && b.z0 < z1) out.push(b);
       return out;
     }
     const hit = (b, x, y, z) => x + HW > b.x0 && x - HW < b.x1 && y + HH > b.y0 && y < b.y1 && z + HW > b.z0 && z - HW < b.z1;
@@ -239,7 +261,7 @@
     function touch(s, fromTop) {
       if (s.t === 'lava') return respawn();
       if (s.t === 'jump' && fromTop) P.vy = 17;
-      if (s.t === 'check' && (P.check[0] !== s.x || P.check[2] !== s.z || P.check[1] !== s.y + 1)) { P.check = [s.x, s.y + 1, s.z]; flash('Checkpoint! 🚩'); }
+      if (s.t === 'check' && (P.check[0] !== s.E.cx || P.check[2] !== s.E.cz || P.check[1] !== s.y + s.E.ey)) { P.check = [s.E.cx, s.y + s.E.ey, s.E.cz]; flash('Checkpoint! 🚩'); }
       if (s.t === 'vanish' && s.timer <= 0) s.timer = 0.8;
       if (s.t === 'goal' && !P.won) win();
     }
@@ -258,9 +280,9 @@
       // specials
       for (const s of specials) {
         if (s.t === 'move') { const nx = s.ox + Math.sin(t * 1.2) * 2; s.dx = nx - s.me.position.x; s.me.position.x = nx; }
-        if (s.t === 'coin' && s.on) { s.me.rotation.z += dt * 3; if (Math.abs(P.x - s.x) < 0.7 && Math.abs(P.z - s.z) < 0.7 && P.y < s.y + 1 && P.y + HH > s.y) { s.on = false; s.me.visible = false; P.coins++; } }
-        if (s.t === 'vanish' && s.timer > 0) { s.timer -= dt; s.me.material = s.me.material; s.me.scale.setScalar(s.on ? 0.85 + 0.15 * Math.max(0, s.timer / 0.8) : 1); if (s.timer <= 0) { if (s.on) { s.on = false; s.me.visible = false; s.timer = -3; } } }
-        if (s.t === 'vanish' && !s.on) { s.timer += dt; if (s.timer >= 0) { s.on = true; s.me.visible = true; s.me.scale.setScalar(1); s.timer = 0; } }
+        if (s.t === 'coin' && s.on) { s.me.rotation.z += dt * 3; if (Math.abs(P.x - s.E.cx) < s.E.ex / 2 + 0.2 && Math.abs(P.z - s.E.cz) < s.E.ez / 2 + 0.2 && P.y < s.y + s.E.ey && P.y + HH > s.y) { s.on = false; s.me.visible = false; P.coins++; } }
+        if (s.t === 'vanish' && s.timer > 0) { s.timer -= dt; s.me.material = s.me.material; { const f = s.on ? 0.85 + 0.15 * Math.max(0, s.timer / 0.8) : 1, B = s.me.userData.base; s.me.scale.set(B[0] * f, B[1] * f, B[2] * f); } if (s.timer <= 0) { if (s.on) { s.on = false; s.me.visible = false; s.timer = -3; } } }
+        if (s.t === 'vanish' && !s.on) { s.timer += dt; if (s.timer >= 0) { s.on = true; s.me.visible = true; const B = s.me.userData.base; s.me.scale.set(B[0], B[1], B[2]); s.timer = 0; } }
       }
       if (!P.won) {
         // input relative to the camera
@@ -284,9 +306,7 @@
         for (const b of near) if (hit(b, P.x, P.y, P.z)) {
           if (P.vy <= 0) { P.y = b.y1; P.vy = 0; P.ground = b.s; touch(b.s, true); } else { P.y = b.y0 - HH - 1e-4; P.vy = 0; touch(b.s, false); }
         }
-        if (P.vy <= 0) for (const wy of [Math.floor(P.y), Math.floor(P.y) - 1]) {
-          const rh = rampHeight(P.x, P.z, wy); if (rh != null && P.y <= rh + 0.05 && P.y >= rh - 0.7) { P.y = rh; P.vy = 0; P.ground = { t: 'wedge' }; break; }
-        }
+        if (P.vy <= 0 && ramps.length) { const rh = rampFloor(P.x, P.z, P.y); if (rh != null) { P.y = rh; P.vy = 0; P.ground = { t: 'wedge' }; } }
         if (P.y < -25) respawn();
         // zombies chase you; jump on their heads to knock them out. Bots turn to you and talk.
         let talk = null, nd = 3.5;
@@ -296,15 +316,15 @@
           const g = c.me.userData.char;
           if (c.t === 'zombie') {
             let moving = 0;
-            if (d < 12 && d > 0.4 && Math.abs(dy) < 3) {
+            if (d < 12 + 2 * c.k && d > 0.4 && Math.abs(dy) < 3 * c.k) {
               const sp = 2.4 * dt, nx = c.x + dx / d * sp, nz = c.z + dz / d * sp, gx = Math.round(nx), gz = Math.round(nz);
               if (blockAt(gx, c.y - 1, gz) && !blockAt(gx, c.y, gz) && Math.hypot(nx - c.hx, nz - c.hz) < 10) { c.x = nx; c.z = nz; moving = 1; }
               c.me.rotation.y = Math.atan2(dx, dz);
             }
-            c.me.position.set(c.x, c.y + 0.5, c.z); window.ZanyAvatar.animate(g, t + c.hx, moving * 0.6);
+            c.me.position.set(c.x, c.y + c.k / 2, c.z); window.ZanyAvatar.animate(g, t + c.hx, moving * 0.6);
             for (const a of ['armL', 'armR']) g.getObjectByName(a).rotation.x = -1.4;
-            if (d < 0.75 && P.y < c.y + 1.75 && P.y + HH > c.y) {
-              if (P.vy < 0 && P.y > c.y + 1.1) { c.on = false; c.me.visible = false; P.vy = 9; flash('Zombie down! 💥'); } else if (P.dead <= 0) respawn();
+            if (d < 0.45 + 0.3 * c.k && P.y < c.y + 1.75 * c.k && P.y + HH > c.y) {
+              if (P.vy < 0 && P.y > c.y + 1.1 * c.k) { c.on = false; c.me.visible = false; P.vy = 9; flash('Zombie down! 💥'); } else if (P.dead <= 0) respawn();
             }
           } else {
             if (d < 6) { let a = Math.atan2(dx, dz) - c.me.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); c.me.rotation.y += a * Math.min(1, dt * 6); }
@@ -345,5 +365,5 @@
       press: (code, on) => { keys[code] = on; if (code === 'Space' && on) jumpQ = true; },
     };
   }
-  window.ZanyPlay = { GROUPS, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { ext, MAXS, GROUPS, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();

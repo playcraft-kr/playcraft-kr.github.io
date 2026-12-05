@@ -4,7 +4,7 @@ window.ZanyStudio = (function () {
   const LKEY = 'zany.studio', SLUG = 'zany-studio', MAXW = 8;
   const P = () => window.ZanyPlay, $ = s => document.querySelector(s);
   let THREE, ren, scene, cam, raf = 0, ghost, ground, meshes = new Map(), cache = {}, geo = {}, sunObj, hemi;
-  let st = { tool: 'build', type: 'block', color: 0, rot: 0 }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
+  let st = { tool: 'build', type: 'block', color: 0, rot: 0, size: [1, 1, 1] }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
   let player = null, ctx = null, dirty = false;
   const key = (x, y, z) => x + ',' + y + ',' + z;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -63,10 +63,12 @@ window.ZanyStudio = (function () {
       const hits = ray.intersectObjects([...meshes.values(), ground], true);
       if (!hits.length) return null;
       let o = hits[0].object; while (o && !o.userData.block && o !== ground) o = o.parent;
-      if (o === ground) { const p = hits[0].point; return { place: [Math.round(p.x), 0, Math.round(p.z)], on: null }; }
+      const pt = hits[0].point;
+      if (o === ground) return { place: [Math.round(pt.x), 0, Math.round(pt.z)], on: null };
       const b = o.userData.block, n = hits[0].face ? hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld) : new THREE.Vector3(0, 1, 0);
       const ax = Math.abs(n.x) > 0.5 ? Math.sign(n.x) : 0, ay = Math.abs(n.y) > 0.5 ? Math.sign(n.y) : 0, az = Math.abs(n.z) > 0.5 ? Math.sign(n.z) : 0;
-      return { place: [b[0] + ax, Math.max(0, b[1] + ay), b[2] + az], on: b };
+      // the cell just outside the face you clicked (works for big things too)
+      return { place: [Math.round(pt.x + ax * 0.5), Math.max(0, Math.floor(pt.y + ay * 0.5 + 1e-4)), Math.round(pt.z + az * 0.5)], on: b };
     };
     cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, id: e.pointerId, b: e.button }; moved = false; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', e => {
@@ -111,10 +113,11 @@ window.ZanyStudio = (function () {
   function delMesh(x, y, z) { const k = key(x, y, z), me = meshes.get(k); if (me) { scene.remove(me); meshes.delete(k); } }
   function showGhost(p) {
     if (!ghost) return; if (!p) { ghost.visible = false; return; }
-    const erase = st.tool !== 'build', c = erase ? p.on : p.place;
+    const build = st.tool === 'build', c = build ? p.place : p.on;
     if (!c) { ghost.visible = false; return; }
-    ghost.visible = true; ghost.position.set(c[0], c[1] + 0.5, c[2]); ghost.rotation.y = st.rot * Math.PI / 2;
-    ghost.material.color.set(st.tool === 'erase' ? '#ff4d4d' : st.tool === 'paint' ? P().COLORS[st.color] : '#ffffff');
+    const b = build ? [c[0], c[1], c[2], st.type, 0, st.rot, null, st.size] : st.tool === 'size' ? [c[0], c[1], c[2], c[3], 0, c[5] || 0, null, st.size] : c, E = P().ext(b);
+    ghost.visible = true; ghost.position.set(E.cx, b[1] + E.ey / 2, E.cz); ghost.rotation.y = (b[5] || 0) * Math.PI / 2; ghost.scale.set(E.sx, E.sy, E.sz);
+    ghost.material.color.set(st.tool === 'erase' ? '#ff4d4d' : st.tool === 'paint' ? P().COLORS[st.color] : st.tool === 'size' ? '#ffd84d' : '#ffffff');
   }
   const find = (x, y, z) => world.blocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z);
   function change(fn) { const before = JSON.stringify(world.blocks); if (fn() === false) return; undo.push(before); if (undo.length > 60) undo.shift(); redo = []; dirty = true; count(); }
@@ -131,13 +134,14 @@ window.ZanyStudio = (function () {
       if (world.blocks.length >= P().MAX) { ctx.toast(`A world can have up to ${P().MAX} blocks.`); return; }
       change(() => {
         if (st.type === 'spawn') { const i = world.blocks.findIndex(b => b[3] === 'spawn'); if (i >= 0) { const o = world.blocks[i]; world.blocks.splice(i, 1); delMesh(o[0], o[1], o[2]); } }
-        const b = [x, y, z, st.type, st.color, st.rot]; if (st.type === 'bot') b.push(botSay); world.blocks.push(b); addMesh(b);
+        const b = P().clean({ blocks: [[x, y, z, st.type, st.color, st.rot, st.type === 'bot' ? botSay : null, st.size]] }).blocks[0]; world.blocks.push(b); addMesh(b);
       });
     } else if (p.on) {
       const [x, y, z] = p.on, i = find(x, y, z); if (i < 0) return;
       change(() => {
         if (tool === 'erase') { world.blocks.splice(i, 1); delMesh(x, y, z); }
-        else { if (world.blocks[i][4] === st.color) return false; world.blocks[i] = [x, y, z, world.blocks[i][3], st.color]; delMesh(x, y, z); addMesh(world.blocks[i]); }
+        else if (tool === 'size') { const o = world.blocks[i], nb = P().clean({ blocks: [[...o.slice(0, 6), o[6] == null ? null : o[6], st.size]] }).blocks[0]; if (JSON.stringify(nb) === JSON.stringify(o)) return false; world.blocks[i] = nb; delMesh(x, y, z); addMesh(nb); }
+        else { if (world.blocks[i][4] === st.color) return false; const nb = world.blocks[i].slice(); nb[4] = st.color; world.blocks[i] = nb; delMesh(x, y, z); addMesh(nb); }
       });
     }
   }
@@ -165,10 +169,16 @@ window.ZanyStudio = (function () {
   const h = (...a) => ctx.h(...a);
   function tools() {
     const T = P().TYPES;
-    $('#st-tools').replaceChildren(...[['build', '🧱 Build'], ['paint', '🎨 Paint'], ['erase', '🧽 Erase']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(st.tool === k), onclick: () => { st.tool = k; tools(); } }, t)));
+    $('#st-tools').replaceChildren(...[['build', '🧱 Build'], ['paint', '🎨 Paint'], ['size', '📏 Resize'], ['erase', '🧽 Erase']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(st.tool === k), onclick: () => { st.tool = k; tools(); } }, t)));
     const btn = k => h('button', { class: 'st-type', 'aria-pressed': String(st.type === k && st.tool === 'build'), title: T[k].name, onclick: () => { st.type = k; st.tool = 'build'; tools(); } }, h('span', { 'aria-hidden': 'true', text: T[k].icon }), h('small', { text: T[k].name }));
     $('#st-types').replaceChildren(...P().GROUPS.flatMap(([g, gn]) => [h('h4', { class: 'st-group', text: gn }), ...Object.keys(T).filter(k => (T[k].group || 'blocks') === g).map(btn)]));
     $('#st-rot').textContent = '↻ Turn ' + ['⬆', '➡', '⬇', '⬅'][st.rot];
+    const stepper = (i, label) => h('div', { class: 'st-step' }, h('span', { text: label }),
+      h('button', { class: 'btn ghost small', 'aria-label': label + ' smaller', onclick: () => { st.size[i] = Math.max(1, st.size[i] - 1); tools(); } }, '−'),
+      h('b', { text: String(st.size[i]) }),
+      h('button', { class: 'btn ghost small', 'aria-label': label + ' bigger', onclick: () => { st.size[i] = Math.min(P().MAXS, st.size[i] + 1); tools(); } }, '+'));
+    $('#st-size').replaceChildren(h('h3', { class: 'av-h', text: 'Size' }), stepper(0, '↔ Wide'), stepper(1, '↕ Tall'), stepper(2, '⤢ Deep'),
+      h('div', { class: 'st-step' }, h('button', { class: 'chip', onclick: () => { st.size = [1, 1, 1]; tools(); } }, '1×1×1'), h('button', { class: 'chip', onclick: () => { const m = Math.min(P().MAXS, Math.max(...st.size) + 1); st.size = [m, m, m]; tools(); } }, 'Bigger all'), h('button', { class: 'chip', 'aria-pressed': String(st.tool === 'size'), onclick: () => { st.tool = 'size'; tools(); } }, '📏 Use on a thing')));
     $('#st-colors').replaceChildren(...P().COLORS.map((c, i) => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': 'Color ' + c, 'aria-pressed': String(st.color === i), onclick: () => { st.color = i; if (st.tool === 'erase') st.tool = 'build'; tools(); } })));
     $('#st-sky').replaceChildren(...Object.keys(P().SKIES).map(k => h('button', { class: 'chip', 'aria-pressed': String(world.sky === k), onclick: () => { world.sky = k; dirty = true; resetScene(); tools(); } }, { day: '☀️ Day', sunset: '🌅 Sunset', night: '🌙 Night' }[k])));
   }
