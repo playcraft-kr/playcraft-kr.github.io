@@ -181,7 +181,7 @@ const Account = {
   },
   async adminSetLevel(id, level) {
     const { error } = await sb.rpc('admin_set_level', { target: id, p_level: level });
-    if (error && error.code === 'PGRST202' && level !== 1) return this.adminSetAdmin(id, level === 2); // before supabase/051
+    if (error && error.code === 'PGRST202' && (level === 0 || level === 2)) return this.adminSetAdmin(id, level === 2); // before supabase/051
     if (error) throw error;
   },
   async adminPlayTimes() { const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; const { data, error } = await sb.rpc('admin_play_times', { zone }); if (error) throw error; return data || []; },

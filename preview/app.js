@@ -1212,17 +1212,17 @@ async function renderPlayTimes() {
   const m = v => fmtTime(Math.round(+v * 60)), d = t => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
   $('#adm-pt-rows').replaceChildren(...(rows.length ? rows.map(r => h('tr', {}, h('td', { text: r.nickname }), h('td', { text: m(r.today_min) }), h('td', { text: m(r.week_min) }), h('td', { text: m(r.total_min) }), h('td', { text: d(r.last_played) }))) : [h('tr', {}, h('td', { colspan: '5', class: 'note', text: 'No plays yet.' }))]));
 }
-const LEVELS = ['Player', 'Level 1: play time', 'Level 2: helper'];
+const LEVELS = ['Player', 'Level 1: play time', 'Level 2: helper', 'Level 3: everything'];
 function levelMenu(p) {
   if (p.is_owner) return h('span', { class: 'note', text: 'Level 3' });
   const now = p.is_admin ? 2 : p.play_viewer ? 1 : 0;
   const s = h('select', { class: 'lv-menu', 'aria-label': 'Admin level for ' + p.username }, ...LEVELS.map((t, i) => h('option', { value: String(i), text: t })));
   s.value = String(now);
   s.addEventListener('change', async () => {
-    const to = +s.value, what = ['a normal player', 'admin level 1 (sees play time only)', 'admin level 2 (sees every player’s records, can pause players and hide ideas)'][to];
+    const to = +s.value, what = ['a normal player', 'admin level 1 (sees play time only)', 'admin level 2 (sees every player’s records, can pause players and hide ideas)', 'admin level 3 (can do everything, like hugo and luke; this can’t be undone here)'][to];
     if (!(await ask(`Make ${p.username} ${what}?`))) { s.value = String(now); return; }
     try { await ACC.adminSetLevel(p.id, to); toast('Done.'); openAdmin(); }
-    catch (x) { s.value = String(now); toast(/function|schema/i.test((x && x.message) || '') ? 'Run supabase/051 first, then try again.' : 'That didn’t work: ' + ((x && x.message) || 'try again')); }
+    catch (x) { s.value = String(now); toast(/bad level/i.test((x && x.message) || '') ? 'Run supabase/052 first, then try again.' : /function|schema/i.test((x && x.message) || '') ? 'Run supabase/051 first, then try again.' : 'That didn’t work: ' + ((x && x.message) || 'try again')); }
   });
   return s;
 }
