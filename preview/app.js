@@ -323,7 +323,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.search')) clos
 sug.addEventListener('click', () => { closeSuggest(); q.blur(); });
 
 /* ---------- views ---------- */
-const VIEWS = ['home', 'categories', 'list', 'my', 'about', 'game', 'admin', 'submit', 'avatar'];
+const VIEWS = ['home', 'categories', 'list', 'my', 'about', 'game', 'admin', 'submit', 'avatar', 'studio'];
 function show(v, nav) {
   VIEWS.forEach(x => ($('#v-' + x).hidden = x !== v));
   document.querySelectorAll('.nav a').forEach(a => { if (a.dataset.nav === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -338,6 +338,7 @@ function route() {
   const [p0, ...rest] = dec.split('/');
   const arg = rest.join('/');
   if (p0 !== 'game') stopGame();
+  if (p0 !== 'studio' && window.ZanyStudio) window.ZanyStudio.hide();
   if (p0 !== 'search') q.value = '';
   menu.hidden = true;
   document.title = 'Zanycade — Free Original Browser Games';
@@ -350,11 +351,40 @@ function route() {
   if (p0 === 'my') return openMy();
   if (p0 === 'about') { show('about', 'about'); return; }
   if (p0 === 'avatar') return openAvatar();
+  if (p0 === 'studio') return openStudio();
   if (p0 === 'submit') return openSubmit();
   if (p0 === 'admin') return openAdmin();
   renderHome(); show('home', 'home');
 }
 addEventListener('hashchange', route);
+
+// ---- Zany Studio (preview/studio.js, loaded the first time it opens) ----
+const APPV = ((document.currentScript && document.currentScript.src.match(/v=(\d+)/)) || [])[1] || '1';
+const loadJs = src => new Promise((ok, no) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const t = document.createElement('script'); t.src = src + '?v=' + APPV; t.dataset.src = src; t.onload = ok; t.onerror = no; document.head.append(t); });
+async function openStudio() {
+  show('studio', 'studio'); document.title = 'Zany Studio — Zanycade';
+  try { await loadJs(ROOT + 'preview/studio-play.js'); await loadJs(ROOT + 'preview/studio.js'); }
+  catch { toast('Couldn’t open the Studio. Check your internet and try again.'); return; }
+  try {
+    await window.ZanyStudio.show({ h, toast, ask, ACC, root: ROOT, signedIn, handOff: studioHandOff });
+  } catch { toast('This browser can’t show 3D right now.'); }
+}
+// The Studio sends a world in through the normal "Submit a game" form (same checks, an owner approves it)
+let studioGame = null;
+function studioHandOff(g) { studioGame = g; location.hash = '#/submit'; }
+function fillFromStudio() {
+  if (!studioGame || $('#game-form').hidden) return;
+  const g = studioGame; studioGame = null;
+  try {
+    const dt = new DataTransfer(); dt.items.add(new File([g.html], (g.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'world') + '.html', { type: 'text/html' }));
+    $('#g-file-in').files = dt.files;
+  } catch { toast('Couldn’t attach your world. Try again.'); return; }
+  $('#g-title-in').value = g.title;
+  if (!$('#g-desc-in').value) $('#g-desc-in').value = 'An obstacle world I built in Zany Studio. Reach the finish flag!';
+  const o = [...gCat.options].find(x => /action|adventure/i.test(x.value)); if (o) gCat.value = o.value;
+  toast('Your world is attached. Check the details, tick the box, then send it. 🛠️');
+}
+
 
 // ---- My avatar: the site robot, dressed up by the player (preview/avatar.js builds it) ----
 const AV = { look: null, saved: '', three: null, scene: null, cam: null, ren: null, model: null, raf: 0, tab: 'colors', yaw: 0.5, drag: null };
@@ -1007,7 +1037,7 @@ async function playGameInner() {
   let f;
   if (current.community) {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
-    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
+    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + avatarShim() + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
   $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
@@ -1029,6 +1059,8 @@ function fitFrame() {
 new ResizeObserver(fitFrame).observe(document.querySelector('#stage'));
 // Player-made games can't use the site's storage inside the sandbox, so give them a temporary one.
 const SANDBOX_SHIM = '<script>(function(){var m={};var s={getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}};try{window.localStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(_){}}})();<\/script>';
+// Player games can't read the site's storage, so hand them the player's avatar (only allowed choices, see avatar.js)
+function avatarShim() { try { return '<script>window.ZANY_AVATAR=' + JSON.stringify(window.ZanyAvatar.local()).replace(/</g, '\\u003c') + ';</' + 'script>'; } catch { return ''; } }
 function stopGame() { stopCoinTimer(); endSession(); guestStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
 // "Big screen": the game fills the browser window, with a slim bar ABOVE the game (never on top of it).
 // We don't use the browser's own full screen, because there Esc both frees the mouse and exits full screen.
@@ -1247,6 +1279,7 @@ function renderAccount() {
 let mergedOnce = false;
 if (ACC) ACC.onChange(async () => {
   renderAccount(); playLabel(); lockBand(); waitingPopup();
+  if (signedIn() && window.ZanyAvatar) ACC.loadSave(window.ZanyAvatar.SAVE_SLUG).then(sv => { if (sv && sv.data) window.ZanyAvatar.saveLocal(sv.data.look || sv.data); }).catch(() => {});
   if (!signedIn() && playing) stopGame();
   if (signedIn() && pendingPlay && current && current.slug === pendingPlay && !$('#v-game').hidden) { if (dlg.open) dlg.close(); playGame(); }
   if (signedIn() && !mergedOnce) { // bring games saved on this device into the account, once
@@ -1610,6 +1643,7 @@ function openSubmit() {
   $('#sub-signin').hidden = on; $('#game-form').hidden = !on || lim; $('#sub-limited').hidden = !lim;
   if (lim) { $('#sub-limited-h').textContent = isTeenWait() ? 'Confirm your email first ✉️' : 'Ask a parent first 👪'; $('#sub-limited-p').textContent = `Sending in a game shows your nickname to everyone, so it opens ${unlockWhen()}.`; }
   if (on && ACC.profile) $('#sub-me').textContent = ACC.profile.nickname;
+  fillFromStudio();
 }
 $('#sub-signin-btn').addEventListener('click', () => openSignIn(true));
 $('#game-form').addEventListener('input', () => ($('#g-err').hidden = true));

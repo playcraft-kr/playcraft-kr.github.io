@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="preview/app.css?v=20261205100645">
+<link rel="stylesheet" href="preview/app.css?v=20261205103331">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en","@id":"https://zanycade.com/#website","alternateName":"Zanycade games","publisher":{"@id":"https://zanycade.com/#org"}},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":{"@type":"ImageObject","url":"https://zanycade.com/img/app/icon-512.png","width":512,"height":512},"email":"hello@zanycade.com","@id":"https://zanycade.com/#org","description":"Zanycade (zanycade.com) is a free website of original browser games made by kids, with no ads and nothing to buy. Kids can send in games they make, and a learning mode lets practice in math and vocabulary games earn play time."}]}</script>
 </head>
 <body>
@@ -50,6 +50,7 @@
       <a href="#/" data-nav="home"><span aria-hidden="true">🏠</span>Home</a>
       <a href="#/categories" data-nav="categories"><span aria-hidden="true">🧩</span>Categories</a>
       <a href="#/my" data-nav="my"><span aria-hidden="true">❤️</span>My Games</a>
+      <a href="#/studio" data-nav="studio"><span aria-hidden="true">🛠️</span>Studio</a>
       <a href="#/avatar" data-nav="avatar"><span aria-hidden="true">🤖</span>Avatar</a>
       <a href="#/about" data-nav="about"><span aria-hidden="true">💡</span>About</a>
     </nav>
@@ -192,6 +193,34 @@
   </section>
 
   <!-- ABOUT -->
+  <section id="v-studio" class="view" hidden>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Zany Studio</h2><span class="note">Build a 3D world with blocks, play it as your avatar, then send it in as a game.</span></div>
+    <div id="st-edit">
+      <div class="st-bar">
+        <label class="sr" for="st-world">World</label><select id="st-world" class="st-sel"></select>
+        <label class="sr" for="st-name">World name</label><input id="st-name" class="st-name" maxlength="30" placeholder="World name">
+        <button class="btn ghost small" id="st-undo" title="Undo (Ctrl+Z)">↶</button><button class="btn ghost small" id="st-redo" title="Redo">↷</button>
+        <button class="btn ghost small" id="st-save">💾 Save</button>
+        <button class="btn primary small" id="st-test">▶ Test</button>
+        <button class="btn ghost small" id="st-publish">📤 Send in as a game</button>
+        <button class="btn ghost small" id="st-del">🗑</button>
+      </div>
+      <div class="st-main">
+        <aside class="st-side">
+          <div class="chips" id="st-tools"></div>
+          <h3 class="av-h">Blocks</h3><div class="st-types" id="st-types"></div>
+          <h3 class="av-h">Color</h3><div class="av-sw" id="st-colors"></div>
+          <h3 class="av-h">Sky</h3><div class="chips" id="st-sky"></div>
+          <p class="note"><span id="st-count"></span> · <span id="st-where"></span></p>
+        </aside>
+        <div class="st-view"><canvas id="st-canvas" aria-label="Your world. Click to place blocks."></canvas>
+          <div class="st-zoom"><button class="btn ghost small" id="st-zin" aria-label="Zoom in">＋</button><button class="btn ghost small" id="st-zout" aria-label="Zoom out">－</button></div>
+          <p class="note st-hint" id="st-hint"></p></div>
+      </div>
+    </div>
+    <div id="st-play" hidden><div class="st-bar"><button class="btn primary small" id="st-stop">■ Back to building</button><span class="note">Testing with your avatar.</span></div><div id="st-play-stage" class="st-play-stage"></div></div>
+  </section>
+
   <section id="v-avatar" class="view" hidden>
     <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">My avatar</h2></div>
     <div class="av-room">
@@ -470,8 +499,8 @@ Other players never see it.</p>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="preview/avatar.js?v=20261205100645"></script>
-<script src="preview/account.js?v=20261205100645"></script>
-<script src="preview/app.js?v=20261205100645"></script>
+<script src="preview/avatar.js?v=20261205103331"></script>
+<script src="preview/account.js?v=20261205103331"></script>
+<script src="preview/app.js?v=20261205103331"></script>
 </body>
 </html>

@@ -38,3 +38,9 @@ No key (for example a cloud window)? Ask the user to paste the open requests fro
 
 ## 5. Study Arcade starter decks
 - `games/study-arcade/decks.js` is made by `python3 ~/projects/seonjun-games/tools/study_decks/build.py` (Mac Studio): every Word League word, and Math Space War questions by grade. After Word League's words change, re-run it and push `decks.js` with the change (no key? tell the user it needs re-running).
+
+## 6. The player's avatar (the Zanycade robot)
+- Every player has a robot avatar, dressed up at `#/avatar`. New players get the default robot.
+- Third-person games show the player as this robot: load `<script src="../../preview/avatar.js"></script>`, then `ZanyAvatar.build(THREE, ZanyAvatar.local())` gives a `THREE.Group` (about 2.3 units tall, feet at y = 0, facing +z; scale it to your game). Call `ZanyAvatar.animate(group, seconds, speed0to1)` every frame for walking. The site copies the signed-in player's avatar into this browser, so `local()` is theirs.
+- Keep a game's own look where it matters (a costume, a ship); the avatar is for the player's own body. Don't let players type or upload avatar parts.
+- Player-made games get it as `window.ZANY_AVATAR` (Zany Studio games use it automatically).
