@@ -4,7 +4,7 @@ window.ZanyStudio = (function () {
   const LKEY = 'zany.studio', SLUG = 'zany-studio', MAXW = 8;
   const P = () => window.ZanyPlay, $ = s => document.querySelector(s);
   let THREE, ren, scene, cam, raf = 0, ghost, ground, meshes = new Map(), cache = {}, geo = {}, sunObj, hemi;
-  let st = { tool: 'build', type: 'block', color: 0 }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
+  let st = { tool: 'build', type: 'block', color: 0, rot: 0 }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
   let player = null, ctx = null, dirty = false;
   const key = (x, y, z) => x + ',' + y + ',' + z;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -13,6 +13,7 @@ window.ZanyStudio = (function () {
     const b = [];
     for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) b.push([x, 0, z, 'block', 0]);
     b.push([0, 1, 0, 'spawn', 0]);
+    b.push([-2, 1, -2, 'bot', 5, 1, 'Hi! Jump up the steps to the flag!'], [2, 1, -2, 'tree', 1, 0], [1, 1, -2, 'flower', 6, 0], [-2, 1, 2, 'bush', 1, 0]);
     // four wide steps up, a coin, then the finish
     for (let i = 0; i < 4; i++) for (let x = -1; x <= 1; x++) for (const z of [3 + i * 3, 4 + i * 3]) b.push([x, 1 + i, z, 'block', 3 + i]);
     b.push([0, 5, 13, 'coin', 0]);
@@ -88,6 +89,7 @@ window.ZanyStudio = (function () {
       else if (e.code === 'KeyS' || e.code === 'ArrowDown') { view.tx += s * m; view.tz += c * m; }
       else if (e.code === 'KeyA' || e.code === 'ArrowLeft') { view.tx -= c * m; view.tz += s * m; }
       else if (e.code === 'KeyD' || e.code === 'ArrowRight') { view.tx += c * m; view.tz -= s * m; }
+      else if (e.code === 'KeyR') { st.rot = (st.rot + 1) % 4; tools(); }
       else if (e.code === 'KeyQ') view.ty = Math.max(0, view.ty - 1); else if (e.code === 'KeyE') view.ty += 1;
       else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
       else return;
@@ -111,20 +113,25 @@ window.ZanyStudio = (function () {
     if (!ghost) return; if (!p) { ghost.visible = false; return; }
     const erase = st.tool !== 'build', c = erase ? p.on : p.place;
     if (!c) { ghost.visible = false; return; }
-    ghost.visible = true; ghost.position.set(c[0], c[1] + 0.5, c[2]);
+    ghost.visible = true; ghost.position.set(c[0], c[1] + 0.5, c[2]); ghost.rotation.y = st.rot * Math.PI / 2;
     ghost.material.color.set(st.tool === 'erase' ? '#ff4d4d' : st.tool === 'paint' ? P().COLORS[st.color] : '#ffffff');
   }
   const find = (x, y, z) => world.blocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z);
   function change(fn) { const before = JSON.stringify(world.blocks); if (fn() === false) return; undo.push(before); if (undo.length > 60) undo.shift(); redo = []; dirty = true; count(); }
-  function act(p, right) {
+  let botSay = 'Hi! Good luck!';
+  async function act(p, right) {
     if (!p) return;
     const tool = right ? 'erase' : st.tool;
+    if (tool === 'build' && st.type === 'bot' && !ctx.quiet) {
+      const v = await ctx.askText('What does this bot say? (up to 80 letters)', botSay, 'Place bot');
+      if (v == null) return; botSay = P().sayText(v) || 'Hi!';
+    }
     if (tool === 'build') {
       const [x, y, z] = p.place; if (find(x, y, z) >= 0) return;
       if (world.blocks.length >= P().MAX) { ctx.toast(`A world can have up to ${P().MAX} blocks.`); return; }
       change(() => {
         if (st.type === 'spawn') { const i = world.blocks.findIndex(b => b[3] === 'spawn'); if (i >= 0) { const o = world.blocks[i]; world.blocks.splice(i, 1); delMesh(o[0], o[1], o[2]); } }
-        const b = [x, y, z, st.type, st.color]; world.blocks.push(b); addMesh(b);
+        const b = [x, y, z, st.type, st.color, st.rot]; if (st.type === 'bot') b.push(botSay); world.blocks.push(b); addMesh(b);
       });
     } else if (p.on) {
       const [x, y, z] = p.on, i = find(x, y, z); if (i < 0) return;
@@ -159,7 +166,9 @@ window.ZanyStudio = (function () {
   function tools() {
     const T = P().TYPES;
     $('#st-tools').replaceChildren(...[['build', '🧱 Build'], ['paint', '🎨 Paint'], ['erase', '🧽 Erase']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(st.tool === k), onclick: () => { st.tool = k; tools(); } }, t)));
-    $('#st-types').replaceChildren(...Object.keys(T).map(k => h('button', { class: 'st-type', 'aria-pressed': String(st.type === k && st.tool === 'build'), title: T[k].name, onclick: () => { st.type = k; st.tool = 'build'; tools(); } }, h('span', { 'aria-hidden': 'true', text: T[k].icon }), h('small', { text: T[k].name }))));
+    const btn = k => h('button', { class: 'st-type', 'aria-pressed': String(st.type === k && st.tool === 'build'), title: T[k].name, onclick: () => { st.type = k; st.tool = 'build'; tools(); } }, h('span', { 'aria-hidden': 'true', text: T[k].icon }), h('small', { text: T[k].name }));
+    $('#st-types').replaceChildren(...P().GROUPS.flatMap(([g, gn]) => [h('h4', { class: 'st-group', text: gn }), ...Object.keys(T).filter(k => (T[k].group || 'blocks') === g).map(btn)]));
+    $('#st-rot').textContent = '↻ Turn ' + ['⬆', '➡', '⬇', '⬅'][st.rot];
     $('#st-colors').replaceChildren(...P().COLORS.map((c, i) => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': 'Color ' + c, 'aria-pressed': String(st.color === i), onclick: () => { st.color = i; if (st.tool === 'erase') st.tool = 'build'; tools(); } })));
     $('#st-sky').replaceChildren(...Object.keys(P().SKIES).map(k => h('button', { class: 'chip', 'aria-pressed': String(world.sky === k), onclick: () => { world.sky = k; dirty = true; resetScene(); tools(); } }, { day: '☀️ Day', sunset: '🌅 Sunset', night: '🌙 Night' }[k])));
   }
@@ -204,7 +213,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
 
   async function show(c) {
     ctx = c;
-    $('#st-hint').textContent = 'Click to place · Drag to turn · Scroll to zoom · Right-click or 🧽 to erase · WASD to move around · Q/E down/up';
+    $('#st-hint').textContent = 'Click to place · Drag to turn · Scroll to zoom · Right-click or 🧽 to erase · R to turn · WASD to move around · Q/E down/up';
     await load(); await stage(); open(worlds[0]); loop();
     $('#st-where').textContent = ctx.signedIn() ? 'Worlds save to your account.' : 'Worlds save on this computer. Sign in to keep them everywhere.';
   }
@@ -220,6 +229,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     $('#st-save').addEventListener('click', () => save());
     $('#st-test').addEventListener('click', test);
     $('#st-stop').addEventListener('click', stopTest);
+    $('#st-rot').addEventListener('click', () => { st.rot = (st.rot + 1) % 4; tools(); });
     $('#st-undo').addEventListener('click', doUndo); $('#st-redo').addEventListener('click', doRedo);
     $('#st-zin').addEventListener('click', () => { view.dist = Math.max(6, view.dist * 0.8); });
     $('#st-zout').addEventListener('click', () => { view.dist = Math.min(70, view.dist * 1.25); });

@@ -366,7 +366,7 @@ async function openStudio() {
   try { await loadJs(ROOT + 'preview/studio-play.js'); await loadJs(ROOT + 'preview/studio.js'); }
   catch { toast('Couldn’t open the Studio. Check your internet and try again.'); return; }
   try {
-    await window.ZanyStudio.show({ h, toast, ask, ACC, root: ROOT, signedIn, handOff: studioHandOff });
+    await window.ZanyStudio.show({ h, toast, ask, askText, ACC, root: ROOT, signedIn, handOff: studioHandOff });
   } catch { toast('This browser can’t show 3D right now.'); }
 }
 // The Studio sends a world in through the normal "Submit a game" form (same checks, an owner approves it)
