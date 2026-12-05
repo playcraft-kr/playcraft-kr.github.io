@@ -52,6 +52,7 @@ const Account = {
     if (error) ({ error } = await sb.rpc('log_visit')); // server without supabase/025 yet
     if (error) throw error;
   },
+  async studioAI(text) { if (!sb) throw new Error('offline'); const { data, error } = await sb.rpc('studio_ai', { p_text: text }); if (error) throw error; return data; },
   async logCount(kind, slug) { if (!sb) return; const { error } = await sb.rpc('log_count', { p_kind: kind, p_slug: slug }); if (error) throw error; },
   async playCounts() { if (!sb) return {}; const { data, error } = await sb.rpc('game_play_counts'); if (error) throw error; return Object.fromEntries((data || []).map(r => [r.game_slug, Number(r.plays)])); },
   async voteName(choice) { if (!sb) throw new Error('offline'); const { error } = await sb.rpc('vote_name', { p_choice: choice }); if (error) throw error; },

@@ -281,12 +281,23 @@ window.ZanyStudio = (function () {
     const make = async () => {
       const text = ta.value.trim(); if (text.length < 3) { ctx.toast('Write a few words about your game first.'); ta.focus(); return; }
       roll = text === lastDesc ? roll + 1 : 0; lastDesc = text;
-      const r = Z.make(text, roll), w = { ...r.world, id: uid(), updated: Date.now() };
+      // signed in: ask Gemini for a plan (supabase/053); anything wrong -> make it without AI
+      let ai = null, why = '';
+      if (ctx.signedIn() && ctx.ACC.studioAI) {
+        const b = dl.querySelector('#st-make'); b.disabled = true; b.textContent = '🤖 Thinking…';
+        try { ai = await ctx.ACC.studioAI(text); } catch (e) {
+          const m = String((e && e.message) || e);
+          why = /daily limit/.test(m) ? 'You used the AI 20 times today, so I made it the quick way.' : /parent ok/.test(m) ? 'The AI opens after a parent says OK, so I made it the quick way.' : 'The AI is resting, so I made it the quick way.';
+        }
+        b.disabled = false; b.textContent = '✨ Make my game';
+      }
+      const r = Z.make(text, roll, ai), w = { ...r.world, id: uid(), updated: Date.now() };
       dl.close(); worlds.unshift(w); await persist(true); open(w);
-      ctx.toast(`✨ Made: ${r.said}. Change anything you like!`);
+      ctx.toast(`✨ Made: ${r.said}. ${why || 'Change anything you like!'}`);
     };
     const dl = h('dialog', { class: 'confirm st-pick' }, h('h3', { text: '✨ Describe your game' }),
       h('label', { class: 'sr', for: 'st-desc', text: 'Describe your game' }), ta,
+      h('p', { class: 'note', text: ctx.signedIn() ? 'Google’s AI reads your words to plan the game. Don’t write names or anything about real people.' : 'Sign in to let the AI plan it. Without signing in, it’s made the quick way.' }),
       h('div', { class: 'chips st-ex' }, ...Z.EXAMPLES.slice(0, 4).map(e => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = e; ta.focus(); } }, e))),
       h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', id: 'st-make', onclick: make }, '✨ Make my game')),
       h('h3', { text: 'Or start from a template' }),

@@ -127,13 +127,35 @@ window.ZanyGen = (function () {
     fight: 'Knock out every fighter to win!', race: 'Pass every checkpoint, then cross the finish!', obby: 'Jump all the way to the flag!', hangout: 'Welcome! Look around and have fun.',
   };
 
-  function make(text, roll = 0) {
-    const plan = read(text), th = THEMES[plan.theme], r = rng(hash(String(text || '') + '#' + roll)), B = builder(r);
+  // Gemini's plan (supabase/053) on top of what the words say; anything odd is ignored
+  const CNAMES = { orange: '#f26b3a', peach: '#ffa15c', yellow: '#ffd84d', lime: '#8ee05a', green: '#2fbf71', cyan: '#3fc6d9', blue: '#3b82f6', purple: '#7a4fd0', lilac: '#b28bff', pink: '#ff6fae', red: '#e63946', brown: '#8b5a2b', cream: '#f5e6c8', white: '#ffffff', gray: '#9aa3b5', charcoal: '#3a3f4b', black: '#1d1b26', plum: '#3b1f4f' };
+  function fromAI(plan, a) {
+    if (!a || typeof a !== 'object') return plan;
+    const o = { ...plan, wd: { ...plan.wd } }, int = (v, lo, hi) => Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : null, bool = v => typeof v === 'boolean' ? v : null;
+    if (P().GAME_TYPES[a.type]) o.type = a.type;
+    if (THEMES[a.theme]) o.theme = a.theme;
+    if (['day', 'sunset', 'night'].includes(a.sky)) o.sky = a.sky;
+    if (P().WEAPONS[a.weapon]) o.weapon = a.weapon;
+    for (const [k, lo, hi] of [['diff', 0, 3], ['size', 0, 2], ['zombies', 0, 12], ['fighters', 0, 8]]) { const v = int(a[k], lo, hi); if (v != null) o[k] = v; }
+    for (const k of ['boss', 'fast', 'castle', 'houses', 'pond']) { const v = bool(a[k]); if (v != null) o[k] = v; }
+    const ws = int(a.weapon_shape, 0, 2), wz = int(a.weapon_size, 1, 3), wc = CNAMES[a.weapon_color], gl = bool(a.weapon_glow);
+    if (ws != null) o.wd.wshape = ws; if (wz != null) o.wd.wsize = wz; if (gl != null) o.wd.wglow = gl;
+    if (wc && P().COLORS.includes(wc)) o.wd.wcolor = P().COLORS.indexOf(wc);
+    const look = x => { if (!x || typeof x !== 'object') return null; const L = {}; for (const k in x) L[k] = /color$|^body$|^eyes$/i.test(k) ? CNAMES[x[k]] : x[k]; return L; };
+    o.zlook = look(a.zombie_look); o.flook = look(a.fighter_look);
+    if (['sword', 'hammer', 'staff', 'none'].includes(a.fighter_weapon)) o.fweapon = a.fighter_weapon;
+    if (typeof a.name === 'string' && a.name.trim()) o.name = P().clean({ name: a.name }).name;
+    if (typeof a.intro === 'string' && a.intro.trim()) o.intro = P().sayText(a.intro);
+    o.ai = true; return o;
+  }
+  function make(text, roll = 0, ai = null) {
+    const plan = fromAI(read(text), ai), th = THEMES[plan.theme], r = rng(hash(String(text || '') + '#' + roll)), B = builder(r);
     const D = plan.diff, S = [20, 28, 36][plan.size], game = { type: plan.type, weapon: plan.weapon, wcolor: [7, 10, 3, 5][Math.floor(r() * 4)], ...plan.wd };
+    if (plan.zlook) game.zlook = plan.zlook; if (plan.flook) game.flook = plan.flook; if (plan.fweapon) game.fweapon = plan.fweapon;
     const lw = { hp: [10, 6, 4, 3][D], ehp: [2, 3, 5, 8][D], edmg: [1, 1, 2, 3][D], espeed: [3, 4, 6, 8][D] };
     if (P().COMBAT(plan.type)) Object.assign(game, lw);
     if (plan.fast) game.speed = 8;
-    const sayBot = (x, z) => B.put(x, 1, z, 'bot', B.pick([5, 9, 3, 6]), 2, P().sayText(`Welcome to ${plan.name}! ${say[plan.type]}`));
+    const sayBot = (x, z) => B.put(x, 1, z, 'bot', B.pick([5, 9, 3, 6]), 2, (plan.intro || P().sayText(`Welcome to ${plan.name}! ${say[plan.type]}`)));
     const enemies = (n, x0, z0, w, d, kind = 'zombie') => B.scatter(n, [kind], x0, z0, w, d, () => kind === 'fighter' ? B.pick([7, 3, 4, 15]) : 0, 30);
     let sky = plan.sky;
 
@@ -221,7 +243,7 @@ window.ZanyGen = (function () {
       if (D > 0) for (const [x, z] of [[2, mid + 4], [mid + 4, L - 2], [L - 2, mid - 4], [mid - 4, 1]].slice(0, D + 1)) B.put(x, 1, z, B.pick(['crate', 'rock', 'barrel']), 12);
       if (plan.theme === 'snow') B.put(mid - 4, 0, L - W, 'ice', 0, 0, null, [4, 1, W], true);
       if (plan.pond) B.put(mid - 3, 1, mid - 3, 'water', 2, 0, null, [6, 1, 6]);
-      B.put(-3, 1, 3, 'bot', 5, 1, P().sayText(`Welcome to ${plan.name}! ${say.race}`));
+      B.put(-3, 1, 3, 'bot', 5, 1, plan.intro || P().sayText(`Welcome to ${plan.name}! ${say.race}`));
       for (let i = 0; i < 4; i++) B.put(-2, 1, 8 + i * 6, 'lamp', 0);
       decorate(B, th, W + 1, W + 1, L - 2 * W - 2, L - 2 * W - 2, true);
       game.speed = plan.fast ? 9 : 8;
@@ -233,6 +255,7 @@ window.ZanyGen = (function () {
     const foes = world.blocks.filter(b => b[3] === 'zombie').length, figs = world.blocks.filter(b => b[3] === 'fighter').length, ports = world.blocks.filter(b => b[3] === 'spawner').length;
     if (foes) bits.push(`🧟 ${foes}`); if (figs) bits.push(`🥷 ${figs}`); if (ports) bits.push(`🌀 ${ports} portals · ${game.waves} waves`);
     bits.push(['😊 Easy', '🙂 Normal', '😤 Hard', '🔥 Super hard'][D]);
+    if (plan.ai) bits.unshift('🤖 AI plan');
     return { world, plan, said: bits.join(' · ') };
   }
   const EXAMPLES = [
@@ -243,5 +266,5 @@ window.ZanyGen = (function () {
     'A fast car race on a snowy track',
     'A beach town to hang out with friends',
   ];
-  return { read, make, EXAMPLES };
+  return { read, make, fromAI, EXAMPLES };
 })();
