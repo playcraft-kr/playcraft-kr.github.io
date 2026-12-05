@@ -363,7 +363,7 @@ const APPV = ((document.currentScript && document.currentScript.src.match(/v=(\d
 const loadJs = src => new Promise((ok, no) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const t = document.createElement('script'); t.src = src + '?v=' + APPV; t.dataset.src = src; t.onload = ok; t.onerror = no; document.head.append(t); });
 async function openStudio() {
   show('studio', 'studio'); document.title = 'Zany Studio — Zanycade';
-  try { await loadJs(ROOT + 'preview/studio-play.js'); await loadJs(ROOT + 'preview/studio.js'); }
+  try { await loadJs(ROOT + 'preview/studio-play.js'); await loadJs(ROOT + 'preview/studio-gen.js'); await loadJs(ROOT + 'preview/studio.js'); }
   catch { toast('Couldn’t open the Studio. Check your internet and try again.'); return; }
   try {
     await window.ZanyStudio.show({ h, toast, ask, askText, ACC, root: ROOT, signedIn, handOff: studioHandOff });

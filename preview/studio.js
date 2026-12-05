@@ -1,26 +1,89 @@
-// Zany Studio: build a 3D obstacle world with blocks, test it with your avatar, send it in as a game.
+// Zany Studio: make many 3D games (projects), each from a game type's template; build with blocks and things,
+// tune weapons and balance, test as your avatar, play together with friends, send a game in for review.
 // Loaded by app.js when #/studio opens. Needs avatar.js and studio-play.js.
 window.ZanyStudio = (function () {
-  const LKEY = 'zany.studio', SLUG = 'zany-studio', MAXW = 8;
+  const LKEY = 'zany.studio', SLUG = 'zany-studio', MAXW = 24;
   const P = () => window.ZanyPlay, $ = s => document.querySelector(s);
-  let THREE, ren, scene, cam, raf = 0, ghost, ground, meshes = new Map(), cache = {}, geo = {}, sunObj, hemi;
-  let st = { tool: 'build', type: 'block', color: 0, rot: 0, size: [1, 1, 1] }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
-  let player = null, ctx = null, dirty = false;
+  let THREE, ren, scene, cam, raf = 0, ghost, ground, meshes = new Map(), cache = {}, geo = {};
+  let st = { tool: 'build', type: 'block', color: 0, rot: 0, size: [1, 1, 1], open: { blocks: true } }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
+  let player = null, ctx = null, dirty = false, net = null, lastDesc = '', roll = 0;
   const key = (x, y, z) => x + ',' + y + ',' + z;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  function starter(name) {
-    const b = [];
-    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) b.push([x, 0, z, 'block', 0]);
-    b.push([0, 1, 0, 'spawn', 0]);
-    b.push([-2, 1, -2, 'bot', 5, 1, 'Hi! Jump up the steps to the flag!'], [2, 1, -2, 'tree', 1, 0], [1, 1, -2, 'flower', 6, 0], [-2, 1, 2, 'bush', 1, 0]);
-    // four wide steps up, a coin, then the finish
-    for (let i = 0; i < 4; i++) for (let x = -1; x <= 1; x++) for (const z of [3 + i * 3, 4 + i * 3]) b.push([x, 1 + i, z, 'block', 3 + i]);
-    b.push([0, 5, 13, 'coin', 0]);
-    for (let x = -1; x <= 1; x++) for (let z = 15; z <= 17; z++) b.push([x, 5, z, 'block', 10]);
-    b.push([0, 6, 17, 'goal', 0]);
-    return { id: uid(), updated: Date.now(), v: 1, name: name || 'My world', sky: 'day', blocks: b };
+  // ---------- templates: every game type starts with a small world to change ----------
+  const F = (x, z, w, d, c, y = 0) => [x, y, z, 'block', c, 0, null, [w, 1, d]];
+  function floor(b, x0, z0, w, d, c) { for (let x = 0; x < w; x += 8) for (let z = 0; z < d; z += 8) b.push(F(x0 + x, z0 + z, Math.min(8, w - x), Math.min(8, d - z), c)); }
+  function house(b, x0, z0, wall, roof) { // 6 wide, 5 deep, 3 tall, door in front (+z), roof on top
+    for (let y = 1; y <= 3; y++) for (let x = 0; x < 6; x++) for (let z = 0; z < 5; z++) {
+      if (x > 0 && x < 5 && z > 0 && z < 4) continue;
+      if (z === 4 && (x === 2 || x === 3) && y < 3) { if (y === 1) b.push([x0 + x, 1, z0 + z, 'door', 12, 2, null, [1, 2, 1]]); continue; }
+      b.push([x0 + x, y, z0 + z, y === 2 && (x === 0 || x === 5) && z === 2 ? 'window' : 'wall', wall, (x === 0 || x === 5) ? 1 : 0]);
+    }
+    b.push([x0, 4, z0, 'wedge', roof, 1, null, [5, 2, 3]], [x0 + 3, 4, z0, 'wedge', roof, 3, null, [5, 2, 3]]);
   }
+  const TEMPLATES = {
+    obby: () => {
+      const b = [];
+      floor(b, -2, -2, 5, 5, 0); b.push([0, 1, 0, 'spawn', 0]);
+      b.push([-2, 1, -2, 'bot', 5, 1, 'Hi! Jump up the steps to the flag!'], [2, 1, -2, 'tree', 1, 0], [1, 1, -2, 'flower', 6, 0], [-2, 1, 2, 'bush', 1, 0]);
+      for (let i = 0; i < 4; i++) b.push([-1, 1 + i, 3 + i * 3, 'block', 3 + i, 0, null, [3, 1, 2]]);
+      b.push([0, 5, 13, 'coin', 0], [-1, 5, 15, 'block', 10, 0, null, [3, 1, 3]], [0, 6, 17, 'goal', 0]);
+      return { sky: 'day', game: { type: 'obby' }, blocks: b };
+    },
+    adventure: () => {
+      const b = []; floor(b, -12, -12, 24, 24, 0); b.push([0, 1, -9, 'spawn', 0]);
+      house(b, -10, -6, 11, 7);
+      b.push([-1, 1, -7, 'bot', 9, 0, 'Zombies took the treasure! Beat them and find the chest.'], [3, 1, -9, 'heart', 0]);
+      for (const [x, z, t] of [[6, -8, 'tree'], [9, -2, 'pine'], [-11, 6, 'pine'], [8, 8, 'tree'], [-4, 9, 'tree'], [10, 4, 'pine']]) b.push([x, 1, z, t, 1, 0]);
+      for (const [x, z] of [[4, -5], [-6, 4], [2, 6], [7, 0]]) b.push([x, 1, z, 'flower', 6 + (x & 1), 0]);
+      for (const [x, z] of [[5, 3], [-3, 4], [0, 8]]) b.push([x, 1, z, 'zombie', 0, 2]);
+      for (const [x, z] of [[-8, 2], [-7, 2], [6, 6], [2, -2]]) b.push([x, 1, z, 'coin', 0]);
+      b.push([6, 1, 9, 'chest', 10, 2]);
+      b.push([-11, 1, 9, 'stairs', 14, 1, null, [2, 2, 3]], [-8, 1, 8, 'block', 14, 0, null, [4, 2, 4]], [-7, 3, 10, 'goal', 0]);
+      b.push([-2, 1, 1, 'water', 2, 0, null, [3, 1, 3]], [4, 1, -1, 'rock', 0, 0]);
+      return { sky: 'day', game: { type: 'adventure', weapon: 'sword', wcolor: 7 }, blocks: b };
+    },
+    action: () => {
+      const b = []; floor(b, -10, -10, 20, 20, 14); b.push([0, 1, 0, 'spawn', 0]);
+      for (let i = -10; i < 10; i++) b.push([i, 1, -10, 'fence', 12, 0], [i, 1, 9, 'fence', 12, 0]);
+      for (let i = -9; i < 9; i++) b.push([-10, 1, i, 'fence', 12, 1], [9, 1, i, 'fence', 12, 1]);
+      b.push([-7, 1, 6, 'spawner', 0], [7, 1, 6, 'spawner', 0], [0, 1, 8, 'spawner', 0]);
+      for (const [x, z] of [[-4, -4], [4, -4]]) b.push([x, 1, z, 'heart', 0]);
+      for (const [x, z, t] of [[-3, 2, 'crate'], [3, 2, 'crate'], [-6, -2, 'barrel'], [6, -2, 'barrel'], [0, 4, 'crate']]) b.push([x, 1, z, t, 12, 0]);
+      for (const [x, z] of [[-8, -8], [8, -8], [-8, 7], [8, 7]]) b.push([x, 1, z, 'torch', 0]);
+      b.push([0, 1, -3, 'bot', 7, 0, 'Enemies come from the portals. Survive every wave!']);
+      return { sky: 'sunset', game: { type: 'action', weapon: 'blaster', wcolor: 3, waves: 3 }, blocks: b };
+    },
+    fight: () => {
+      const b = []; floor(b, -7, -7, 14, 14, 15); b.push([0, 1, -5, 'spawn', 0]);
+      for (const [x, z] of [[-7, -7], [6, -7], [-7, 6], [6, 6]]) b.push([x, 1, z, 'pillar', 11, 0, null, [1, 3, 1]], [x, 4, z, 'torch', 0]);
+      b.push([-3, 1, 2, 'fighter', 7, 2], [3, 1, 2, 'fighter', 3, 2], [0, 1, 5, 'fighter', 4, 2, null, [1, 2, 1]]);
+      b.push([-5, 1, -5, 'heart', 0], [5, 1, -5, 'heart', 0]);
+      return { sky: 'night', game: { type: 'fight', weapon: 'sword', wcolor: 10, hp: 6 }, blocks: b };
+    },
+    race: () => {
+      const b = [];
+      b.push(F(0, 0, 4, 2, 15)); for (const x of [4, 12, 20]) b.push(F(x, 0, 8, 4, 15), F(x, 28, 8, 4, 15)); for (const z of [4, 12, 20]) b.push(F(0, z, 4, 8, 15), F(28, z, 4, 8, 15));
+      b.push([0, 0, 28, 'check', 0, 0, null, [4, 1, 4]], [28, 0, 28, 'check', 0, 0, null, [4, 1, 4]], [28, 0, 0, 'check', 0, 0, null, [4, 1, 4]]);
+      b.push([0, 0, 2, 'goal', 0, 0, null, [4, 1, 2]], [1, 1, 8, 'spawn', 0]);
+      b.push([1, 0, 16, 'boost', 0, 0, null, [2, 1, 2]], [14, 0, 29, 'boost', 0, 1, null, [2, 1, 2]], [29, 0, 14, 'boost', 0, 2, null, [2, 1, 2]], [14, 0, 1, 'boost', 0, 3, null, [2, 1, 2]]);
+      floor(b, 4, 4, 24, 24, 1);
+      for (const [x, z] of [[10, 10], [20, 12], [14, 20], [8, 22], [22, 22]]) b.push([x, 1, z, 'tree', 1, 0, null, [2, 2, 2]]);
+      return { sky: 'day', game: { type: 'race', speed: 8 }, blocks: b };
+    },
+    hangout: () => {
+      const b = []; floor(b, -12, -12, 24, 24, 0); b.push([0, 1, 0, 'spawn', 0]);
+      house(b, -10, -10, 13, 7); house(b, 3, -10, 11, 3);
+      b.push([-2, 1, 4, 'table', 12, 0], [-3, 1, 4, 'chair', 7, 1], [-1, 1, 4, 'chair', 7, 3]);
+      b.push([4, 1, 3, 'water', 2, 0, null, [4, 1, 4]], [9, 1, 9, 'mushroom', 7, 0, null, [2, 2, 2]], [6, 5, 8, 'cloud', 13, 0, null, [3, 1, 3]], [2, 8, 9, 'cloud', 13, 0, null, [3, 1, 3]]);
+      for (const [x, z] of [[-6, 6], [-10, 10], [10, -2], [0, 10]]) b.push([x, 1, z, 'palm', 1, 0]);
+      for (const [x, z] of [[-4, -2], [4, -2], [-4, 8], [8, 0]]) b.push([x, 1, z, 'lamp', 0, 0]);
+      b.push([0, 1, -3, 'bot', 5, 0, 'Welcome! Bounce on the big mushroom to reach the clouds.'], [-8, 1, 3, 'crystal', 5, 0]);
+      return { sky: 'sunset', game: { type: 'hangout' }, blocks: b };
+    },
+  };
+  function fromTemplate(type, name) { const t = TEMPLATES[type](); return { ...P().clean({ ...t, name }), id: uid(), updated: Date.now() }; }
+
   function readLocal() { try { const d = JSON.parse(localStorage.getItem(LKEY) || 'null'); return Array.isArray(d && d.worlds) ? d.worlds : []; } catch { return []; } }
   function writeLocal() { try { localStorage.setItem(LKEY, JSON.stringify({ worlds })); return true; } catch { return false; } }
   const fix = w => ({ ...P().clean(w), id: typeof w.id === 'string' ? w.id.slice(0, 20) : uid(), updated: +w.updated || 0 });
@@ -36,15 +99,17 @@ window.ZanyStudio = (function () {
       } catch {}
     }
     list.sort((a, b) => b.updated - a.updated);
-    worlds = list.slice(0, MAXW); if (!worlds.length) worlds = [starter()];
+    worlds = list.slice(0, MAXW);
+  }
+  async function persist(quiet) {
+    writeLocal(); dirty = false;
+    if (ctx.signedIn()) { try { await ctx.ACC.writeSave(SLUG, { worlds }); } catch { if (!quiet) ctx.toast('Saved on this computer. Couldn’t reach your account, so try Save again later.'); return; } }
+    if (!quiet) ctx.toast(ctx.signedIn() ? 'Saved to your account! 💾' : 'Saved on this computer. Sign in to keep it everywhere. 💾');
   }
   async function save(quiet) {
     world.updated = Date.now();
     const i = worlds.findIndex(w => w.id === world.id); if (i >= 0) worlds[i] = world; else worlds.unshift(world);
-    writeLocal(); dirty = false;
-    if (ctx.signedIn()) { try { await ctx.ACC.writeSave(SLUG, { worlds }); } catch { if (!quiet) ctx.toast('Saved on this computer. Couldn’t reach your account, so try Save again later.'); return; } }
-    if (!quiet) ctx.toast(ctx.signedIn() ? 'Saved to your account! 💾' : 'Saved on this computer. Sign in to keep it everywhere. 💾');
-    worldMenu();
+    await persist(quiet);
   }
 
   // ---------- 3D editor ----------
@@ -67,7 +132,7 @@ window.ZanyStudio = (function () {
       if (o === ground) return { place: [Math.round(pt.x), 0, Math.round(pt.z)], on: null };
       const b = o.userData.block, n = hits[0].face ? hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld) : new THREE.Vector3(0, 1, 0);
       const ax = Math.abs(n.x) > 0.5 ? Math.sign(n.x) : 0, ay = Math.abs(n.y) > 0.5 ? Math.sign(n.y) : 0, az = Math.abs(n.z) > 0.5 ? Math.sign(n.z) : 0;
-      // the cell just outside the face you clicked (works for big things too)
+      // the space just outside the face you clicked (works for big things too)
       return { place: [Math.round(pt.x + ax * 0.5), Math.max(0, Math.floor(pt.y + ay * 0.5 + 1e-4)), Math.round(pt.z + az * 0.5)], on: b };
     };
     cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, id: e.pointerId, b: e.button }; moved = false; cv.setPointerCapture(e.pointerId); });
@@ -83,9 +148,9 @@ window.ZanyStudio = (function () {
     cv.addEventListener('pointerup', e => { if (down && !moved) act(pick(e), e.button === 2); down = null; });
     cv.addEventListener('pointerleave', () => { if (ghost) ghost.visible = false; });
     cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('wheel', e => { e.preventDefault(); view.dist = Math.max(6, Math.min(70, view.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); view.dist = Math.max(6, Math.min(90, view.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
     addEventListener('keydown', e => {
-      if ($('#v-studio').hidden || player || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
+      if ($('#v-studio').hidden || $('#st-edit').hidden || player || /INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '') || document.querySelector('dialog[open]')) return;
       const m = 1, s = Math.sin(view.yaw), c = Math.cos(view.yaw);
       if (e.code === 'KeyW' || e.code === 'ArrowUp') { view.tx -= s * m; view.tz -= c * m; }
       else if (e.code === 'KeyS' || e.code === 'ArrowDown') { view.tx += s * m; view.tz += c * m; }
@@ -100,7 +165,7 @@ window.ZanyStudio = (function () {
   }
   function resetScene() {
     scene = new THREE.Scene(); meshes = new Map();
-    sunObj = P().lights(THREE, scene, world.sky);
+    P().lights(THREE, scene, world.sky);
     const g = new THREE.PlaneGeometry(400, 400); g.rotateX(-Math.PI / 2);
     ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: world.sky === 'night' ? '#2b2950' : '#dfe9d6', roughness: 1 }));
     ground.position.y = -0.001; ground.receiveShadow = true; scene.add(ground);
@@ -131,7 +196,7 @@ window.ZanyStudio = (function () {
     }
     if (tool === 'build') {
       const [x, y, z] = p.place; if (find(x, y, z) >= 0) return;
-      if (world.blocks.length >= P().MAX) { ctx.toast(`A world can have up to ${P().MAX} blocks.`); return; }
+      if (world.blocks.length >= P().MAX) { ctx.toast(`A world can have up to ${P().MAX} things.`); return; }
       change(() => {
         if (st.type === 'spawn') { const i = world.blocks.findIndex(b => b[3] === 'spawn'); if (i >= 0) { const o = world.blocks[i]; world.blocks.splice(i, 1); delMesh(o[0], o[1], o[2]); } }
         const b = P().clean({ blocks: [[x, y, z, st.type, st.color, st.rot, st.type === 'bot' ? botSay : null, st.size]] }).blocks[0]; world.blocks.push(b); addMesh(b);
@@ -145,15 +210,15 @@ window.ZanyStudio = (function () {
       });
     }
   }
-  function reload(blocks) { world.blocks = blocks; for (const k of [...meshes.keys()]) { scene.remove(meshes.get(k)); } meshes.clear(); for (const b of world.blocks) addMesh(b); dirty = true; count(); }
+  function reload(blocks) { world.blocks = blocks; for (const k of [...meshes.keys()]) scene.remove(meshes.get(k)); meshes.clear(); for (const b of world.blocks) addMesh(b); dirty = true; count(); }
   function doUndo() { if (!undo.length) return; redo.push(JSON.stringify(world.blocks)); reload(JSON.parse(undo.pop())); }
   function doRedo() { if (!redo.length) return; undo.push(JSON.stringify(world.blocks)); reload(JSON.parse(redo.pop())); }
-  function count() { $('#st-count').textContent = `${world.blocks.length} blocks`; }
+  function count() { $('#st-count').textContent = `${world.blocks.length} things`; }
   function loop() {
     cancelAnimationFrame(raf);
     const step = () => {
       if ($('#v-studio').hidden) { raf = 0; return; }
-      if (!player) {
+      if (!player && !$('#st-edit').hidden) {
         const cv = ren.domElement, w = cv.clientWidth, h = cv.clientHeight;
         if (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
         const { yaw, pitch, dist, tx, ty, tz } = view;
@@ -171,7 +236,10 @@ window.ZanyStudio = (function () {
     const T = P().TYPES;
     $('#st-tools').replaceChildren(...[['build', '🧱 Build'], ['paint', '🎨 Paint'], ['size', '📏 Resize'], ['erase', '🧽 Erase']].map(([k, t]) => h('button', { class: 'chip', 'aria-pressed': String(st.tool === k), onclick: () => { st.tool = k; tools(); } }, t)));
     const btn = k => h('button', { class: 'st-type', 'aria-pressed': String(st.type === k && st.tool === 'build'), title: T[k].name, onclick: () => { st.type = k; st.tool = 'build'; tools(); } }, h('span', { 'aria-hidden': 'true', text: T[k].icon }), h('small', { text: T[k].name }));
-    $('#st-types').replaceChildren(...P().GROUPS.flatMap(([g, gn]) => [h('h4', { class: 'st-group', text: gn }), ...Object.keys(T).filter(k => (T[k].group || 'blocks') === g).map(btn)]));
+    $('#st-types').replaceChildren(...P().GROUPS.map(([g, gn]) => {
+      const d = h('details', { class: 'st-grp' }, h('summary', { text: gn }), h('div', { class: 'st-grid' }, ...Object.keys(T).filter(k => (T[k].group || 'blocks') === g).map(btn)));
+      d.open = !!st.open[g] || (T[st.type].group || 'blocks') === g; d.addEventListener('toggle', () => { st.open[g] = d.open; }); return d;
+    }));
     $('#st-rot').textContent = '↻ Turn ' + ['⬆', '➡', '⬇', '⬅'][st.rot];
     const stepper = (i, label) => h('div', { class: 'st-step' }, h('span', { text: label }),
       h('button', { class: 'btn ghost small', 'aria-label': label + ' smaller', onclick: () => { st.size[i] = Math.max(1, st.size[i] - 1); tools(); } }, '−'),
@@ -181,21 +249,159 @@ window.ZanyStudio = (function () {
       h('div', { class: 'st-step' }, h('button', { class: 'chip', onclick: () => { st.size = [1, 1, 1]; tools(); } }, '1×1×1'), h('button', { class: 'chip', onclick: () => { const m = Math.min(P().MAXS, Math.max(...st.size) + 1); st.size = [m, m, m]; tools(); } }, 'Bigger all'), h('button', { class: 'chip', 'aria-pressed': String(st.tool === 'size'), onclick: () => { st.tool = 'size'; tools(); } }, '📏 Use on a thing')));
     $('#st-colors').replaceChildren(...P().COLORS.map((c, i) => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': 'Color ' + c, 'aria-pressed': String(st.color === i), onclick: () => { st.color = i; if (st.tool === 'erase') st.tool = 'build'; tools(); } })));
     $('#st-sky').replaceChildren(...Object.keys(P().SKIES).map(k => h('button', { class: 'chip', 'aria-pressed': String(world.sky === k), onclick: () => { world.sky = k; dirty = true; resetScene(); tools(); } }, { day: '☀️ Day', sunset: '🌅 Sunset', night: '🌙 Night' }[k])));
+    const GT = P().GAME_TYPES[world.game.type]; $('#st-gtype').textContent = `${GT.icon} ${GT.name}`;
   }
-  function worldMenu() {
-    const s = $('#st-world');
-    s.replaceChildren(...worlds.map(w => h('option', { value: w.id, text: w.name })), ...(worlds.length < MAXW ? [h('option', { value: '__new', text: '+ New world' })] : []));
-    s.value = world.id; $('#st-name').value = world.name;
+  function open(w) {
+    world = w; undo = []; redo = []; dirty = false; view = { yaw: 0.8, pitch: 0.75, dist: 26, tx: 0, ty: 0, tz: 4 };
+    const sp = w.blocks.find(b => b[3] === 'spawn'); if (sp) { view.tx = sp[0]; view.tz = sp[2] + 4; }
+    $('#st-home').hidden = true; $('#st-edit').hidden = false; $('#st-name').value = world.name;
+    resetScene(); tools(); count();
   }
-  function open(w) { world = w; undo = []; redo = []; dirty = false; view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 6 }; resetScene(); tools(); worldMenu(); count(); }
 
-  // ---------- test and send in ----------
+  // ---------- my games (projects) ----------
+  function home() {
+    stopTest(); $('#st-edit').hidden = true; $('#st-home').hidden = false;
+    const G = P().GAME_TYPES, d = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    $('#st-cards').replaceChildren(
+      h('button', { class: 'st-card st-new', onclick: newGame }, h('span', { class: 'st-big', text: '＋' }), h('b', { text: 'New game' }), h('small', { text: worlds.length >= MAXW ? `Up to ${MAXW} games. Delete one first.` : 'Describe it, or pick a template' })),
+      ...worlds.map(w => { const g = G[w.game.type]; return h('div', { class: 'st-card' },
+        h('span', { class: 'st-big', text: g.icon }), h('b', { text: w.name }), h('small', { text: `${g.name} · ${w.blocks.length} things · ${d(w.updated || Date.now())}` }),
+        h('div', { class: 'st-card-acts' },
+          h('button', { class: 'btn primary small', onclick: () => open(w) }, '✏️ Build'),
+          h('button', { class: 'btn ghost small', onclick: () => { open(w); test(); } }, '▶ Play'),
+          h('button', { class: 'btn ghost small', title: 'Make a copy', onclick: () => copyGame(w) }, '⧉'),
+          h('button', { class: 'btn ghost small', title: 'Delete', onclick: () => delGame(w) }, '🗑'))); }));
+    $('#st-where').textContent = ctx.signedIn() ? 'Your games save to your account.' : 'Your games save on this computer. Sign in to keep them everywhere.';
+  }
+  function newGame() {
+    if (worlds.length >= MAXW) { ctx.toast(`You can keep up to ${MAXW} games. Delete one first.`); return; }
+    const G = P().GAME_TYPES, Z = window.ZanyGen;
+    const ta = h('textarea', { id: 'st-desc', class: 'st-desc', maxlength: '300', rows: '3', placeholder: 'Tell me your game! Like: ' + Z.EXAMPLES[0] });
+    ta.value = lastDesc;
+    const make = async () => {
+      const text = ta.value.trim(); if (text.length < 3) { ctx.toast('Write a few words about your game first.'); ta.focus(); return; }
+      roll = text === lastDesc ? roll + 1 : 0; lastDesc = text;
+      const r = Z.make(text, roll), w = { ...r.world, id: uid(), updated: Date.now() };
+      dl.close(); worlds.unshift(w); await persist(true); open(w);
+      ctx.toast(`✨ Made: ${r.said}. Change anything you like!`);
+    };
+    const dl = h('dialog', { class: 'confirm st-pick' }, h('h3', { text: '✨ Describe your game' }),
+      h('label', { class: 'sr', for: 'st-desc', text: 'Describe your game' }), ta,
+      h('div', { class: 'chips st-ex' }, ...Z.EXAMPLES.slice(0, 4).map(e => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = e; ta.focus(); } }, e))),
+      h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', id: 'st-make', onclick: make }, '✨ Make my game')),
+      h('h3', { text: 'Or start from a template' }),
+      h('div', { class: 'st-pick-grid' }, ...Object.keys(G).map(k => h('button', { class: 'st-card', onclick: async () => {
+        dl.close(); const w = fromTemplate(k, `My ${G[k].name.toLowerCase()} ${worlds.filter(x => x.game.type === k).length + 1}`);
+        worlds.unshift(w); await persist(true); open(w);
+      } }, h('span', { class: 'st-big', text: G[k].icon }), h('b', { text: G[k].name }), h('small', { text: G[k].blurb })))),
+      h('div', { class: 'si-actions' }, h('button', { class: 'btn ghost', onclick: () => dl.close() }, 'Cancel')));
+    dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
+  }
+  async function copyGame(w) {
+    if (worlds.length >= MAXW) { ctx.toast(`You can keep up to ${MAXW} games. Delete one first.`); return; }
+    const c = { ...JSON.parse(JSON.stringify(w)), id: uid(), updated: Date.now(), name: P().clean({ name: (w.name + ' copy').slice(0, 30) }).name };
+    worlds.unshift(c); await persist(true); home();
+  }
+  async function delGame(w) {
+    if (!(await ctx.ask(`Delete “${w.name}”? This can’t be undone.`))) return;
+    worlds = worlds.filter(x => x.id !== w.id); await persist(true); home();
+  }
+
+  // ---------- game settings: type, weapon, balance ----------
+  const KN = { hp: '❤️ Your hearts', speed: '🏃 Your speed', jump: '🦘 Jump height', dmg: '💪 Weapon damage', rate: '⚡ Attack speed', range: '📏 Weapon reach', ehp: '🧟 Enemy health', edmg: '💢 Enemy damage', espeed: '👣 Enemy speed', waves: '🌀 Waves to win' };
+  function settings() {
+    const g = world.game, G = P().GAME_TYPES, combat = () => P().COMBAT(g.type);
+    const body = h('div', { class: 'st-set' });
+    const draw = () => {
+      const rows = [h('h4', { text: 'Game type' }), h('div', { class: 'chips' }, ...Object.keys(G).map(k => h('button', { class: 'chip', 'aria-pressed': String(g.type === k), onclick: () => { g.type = k; draw(); } }, `${G[k].icon} ${G[k].name}`)))];
+      rows.push(h('p', { class: 'note', text: G[g.type].blurb }));
+      if (combat()) {
+        rows.push(h('h4', { text: 'Weapon' }), h('div', { class: 'chips' }, ...Object.keys(P().WEAPONS).map(k => h('button', { class: 'chip', 'aria-pressed': String(g.weapon === k), onclick: () => { g.weapon = k; draw(); } }, P().WEAPONS[k]))));
+        if (g.weapon !== 'none') rows.push(h('h4', { text: 'Weapon color' }), h('div', { class: 'av-sw' }, ...P().COLORS.map((c, i) => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': 'Weapon color ' + c, 'aria-pressed': String(g.wcolor === i), onclick: () => { g.wcolor = i; draw(); } }))));
+      }
+      rows.push(h('h4', { text: 'Balance' }));
+      const show = ['speed', 'jump'].concat(combat() ? ['hp', 'dmg', 'rate', 'range', 'ehp', 'edmg', 'espeed'] : []).concat(g.type === 'action' ? ['waves'] : []);
+      for (const k of show) {
+        const [, lo, hi] = P().KNOBS[k], v = h('b', { text: String(g[k]) });
+        const r = h('input', { type: 'range', min: String(lo), max: String(hi), step: '1', 'aria-label': KN[k] }); r.value = String(g[k]);
+        r.addEventListener('input', () => { g[k] = +r.value; v.textContent = r.value; });
+        rows.push(h('label', { class: 'st-knob' }, h('span', { text: KN[k] }), r, v));
+      }
+      rows.push(h('button', { class: 'chip', onclick: () => { const d = P().cleanGame({ type: g.type, weapon: g.weapon, wcolor: g.wcolor }); Object.assign(g, d, TEMPLATES[g.type]().game); draw(); } }, '↺ Normal balance'));
+      body.replaceChildren(...rows);
+    };
+    draw();
+    const dl = h('dialog', { class: 'confirm st-setd' }, h('h3', { text: '⚙️ Game settings' }), body, h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
+    dl.addEventListener('close', () => { world.game = P().cleanGame(g); dirty = true; tools(); setTimeout(() => dl.remove(), 0); });
+    document.body.append(dl); dl.showModal();
+  }
+
+  // ---------- test, play with friends, send in ----------
+  function canPlay() { if (!world.blocks.some(b => b[3] === 'spawn')) { ctx.toast('Add a ⭐ Start block first.'); return false; } return true; }
   function test() {
-    if (!world.blocks.some(b => b[3] === 'spawn')) { ctx.toast('Add a ⭐ Start block first.'); return; }
-    const box = $('#st-play'); box.hidden = false; $('#st-edit').hidden = true;
+    if (!canPlay()) return;
+    $('#st-play').hidden = false; $('#st-edit').hidden = true; $('#st-home').hidden = true; $('#st-room').textContent = 'Testing with your avatar.';
     player = P().start(THREE, $('#st-play-stage'), world, { look: window.ZanyAvatar.local(), onExit: stopTest });
   }
-  function stopTest() { if (player) { player.stop(); player = null; } $('#st-play').hidden = true; $('#st-edit').hidden = false; }
+  function stopTest() {
+    leaveRoom(); if (player) { player.stop(); player = null; }
+    if (!$('#st-play').hidden) { $('#st-play').hidden = true; if (world) $('#st-edit').hidden = false; }
+  }
+  // Friends: a room code; the host sends the world, everyone shares where they are. Nicknames only, no chat.
+  const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const newCode = () => Array.from({ length: 5 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+  function roomOk() {
+    if (!ctx.signedIn()) { ctx.toast('Sign in to play with friends.'); return null; }
+    const rt = ctx.ACC.realtime; if (!rt) { ctx.toast('Online play opens after a parent says OK.'); return null; }
+    return rt;
+  }
+  function joinChannel(rt, code, host) {
+    const me = { id: uid(), nick: (ctx.ACC.profile && ctx.ACC.profile.nickname) || 'Player', look: window.ZanyAvatar.local() };
+    const ch = rt.channel('zs-' + code, { config: { broadcast: { self: false } } });
+    net = { rt, ch, code, host, me, timer: 0, peers: new Set(), w: null };
+    ch.on('broadcast', { event: 'pos' }, ({ payload: p }) => {
+      if (!player || !p || typeof p.id !== 'string' || p.id === me.id) return;
+      if (!net.peers.has(p.id) && net.peers.size >= 7) return;
+      net.peers.add(p.id); player.peer(p.id, String(p.nick || 'Player').slice(0, 24), p.look, { x: +p.x || 0, y: +p.y || 0, z: +p.z || 0, face: +p.face || 0, spd: +p.spd || 0 });
+      $('#st-room').textContent = `Room ${code} · ${net.peers.size + 1} playing` + (host ? ' · friends type this code in Zany Studio → Join' : '');
+    });
+    ch.on('broadcast', { event: 'bye' }, ({ payload: p }) => { if (player && p && net && net.peers.delete(p.id)) player.peerGone(p.id); });
+    if (host) ch.on('broadcast', { event: 'hi' }, () => ch.send({ type: 'broadcast', event: 'world', payload: { w: P().clean(world) } }));
+    return ch;
+  }
+  function startNet() {
+    clearInterval(net.timer);
+    net.timer = setInterval(() => { if (player && net) net.ch.send({ type: 'broadcast', event: 'pos', payload: { id: net.me.id, nick: net.me.nick, look: net.me.look, ...player.net() } }); }, 100);
+  }
+  function hostRoom() {
+    if (!canPlay()) return; const rt = roomOk(); if (!rt) return;
+    const code = newCode(), ch = joinChannel(rt, code, true);
+    ch.subscribe(s => { if (s === 'SUBSCRIBED') startNet(); });
+    $('#st-play').hidden = false; $('#st-edit').hidden = true; $('#st-home').hidden = true;
+    $('#st-room').textContent = `Room ${code} · friends type this code in Zany Studio → Join`;
+    player = P().start(THREE, $('#st-play-stage'), world, { look: window.ZanyAvatar.local(), onExit: stopTest });
+  }
+  async function joinRoom(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    if (code.length !== 5) { ctx.toast('Type the 5-letter room code.'); return; }
+    const rt = roomOk(); if (!rt) return;
+    await stage();
+    const ch = joinChannel(rt, code, false);
+    const got = new Promise(res => { ch.on('broadcast', { event: 'world' }, ({ payload }) => res(payload && payload.w)); setTimeout(() => res(null), 12000); });
+    ch.subscribe(s => { if (s === 'SUBSCRIBED') { const ask = () => net && !net.w && ch.send({ type: 'broadcast', event: 'hi', payload: {} }); ask(); net.ask = setInterval(ask, 1500); } });
+    ctx.toast('Joining…');
+    const w = await got; if (net) clearInterval(net.ask);
+    if (!w || !net) { leaveRoom(); ctx.toast('Couldn’t find that room. Check the code, and ask your friend to keep the game open.'); return; }
+    net.w = P().clean(w);
+    $('#st-play').hidden = false; $('#st-edit').hidden = true; $('#st-home').hidden = true; $('#st-room').textContent = `Room ${code}`;
+    player = P().start(THREE, $('#st-play-stage'), net.w, { look: window.ZanyAvatar.local(), onExit: () => { stopTest(); home(); } });
+    startNet();
+  }
+  function leaveRoom() {
+    if (!net) return; const n = net; net = null; clearInterval(n.timer); clearInterval(n.ask);
+    try { n.ch.send({ type: 'broadcast', event: 'bye', payload: { id: n.me.id } }); } catch {}
+    try { n.rt.removeChannel(n.ch); } catch {}
+  }
   async function gameHtml() {
     const get = async f => (await fetch(ctx.root + 'preview/' + f, { cache: 'no-cache' })).text();
     const [a, p] = await Promise.all([get('avatar.js'), get('studio-play.js')]);
@@ -214,43 +420,44 @@ const WORLD = ${json};
 ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZANY_AVATAR || ZanyAvatar.local() });
 </script></body></html>`;
   }
+  function readyToSend() {
+    const t = world.game.type, has = k => world.blocks.some(b => b[3] === k);
+    if (!has('spawn')) return 'A game needs a ⭐ Start.';
+    if ((t === 'obby' || t === 'adventure' || t === 'race') && !has('goal')) return 'This game needs a 🏁 Finish.';
+    if (t === 'race' && !has('check')) return 'A race needs at least one 🚩 Checkpoint.';
+    if (t === 'fight' && !world.blocks.some(b => b[3] === 'zombie' || b[3] === 'fighter')) return 'A fighting game needs fighters or zombies.';
+    if (t === 'action' && !world.blocks.some(b => b[3] === 'spawner' || b[3] === 'zombie' || b[3] === 'fighter')) return 'An action game needs 🌀 enemy portals or enemies.';
+    return '';
+  }
   async function publish() {
-    if (!world.blocks.some(b => b[3] === 'spawn') || !world.blocks.some(b => b[3] === 'goal')) { ctx.toast('A game needs a ⭐ Start and a 🏁 Finish.'); return; }
+    const why = readyToSend(); if (why) { ctx.toast(why); return; }
     await save(true);
-    const html = await gameHtml();
-    ctx.handOff({ title: world.name, html });
+    ctx.handOff({ title: world.name, html: await gameHtml() });
   }
 
   async function show(c) {
     ctx = c;
     $('#st-hint').textContent = 'Click to place · Drag to turn · Scroll to zoom · Right-click or 🧽 to erase · R to turn · WASD to move around · Q/E down/up';
-    await load(); await stage(); open(worlds[0]); loop();
-    $('#st-where').textContent = ctx.signedIn() ? 'Worlds save to your account.' : 'Worlds save on this computer. Sign in to keep them everywhere.';
+    await load(); await stage(); loop(); home();
   }
   function hide() { stopTest(); }
   let wired = false;
   function wire() {
     if (wired) return; wired = true;
-    $('#st-world').addEventListener('change', e => {
-      if (e.target.value === '__new') { const w = starter('World ' + (worlds.length + 1)); worlds.unshift(w); open(w); save(true); return; }
-      const w = worlds.find(x => x.id === e.target.value); if (w) open(w);
-    });
-    $('#st-name').addEventListener('change', e => { world.name = P().clean({ name: e.target.value }).name; e.target.value = world.name; dirty = true; worldMenu(); });
+    $('#st-homebtn').addEventListener('click', async () => { if (dirty) await save(true); home(); });
+    $('#st-name').addEventListener('change', e => { world.name = P().clean({ name: e.target.value }).name; e.target.value = world.name; dirty = true; });
     $('#st-save').addEventListener('click', () => save());
     $('#st-test').addEventListener('click', test);
-    $('#st-stop').addEventListener('click', stopTest);
+    $('#st-gset').addEventListener('click', settings);
+    $('#st-friends').addEventListener('click', hostRoom);
+    $('#st-join').addEventListener('submit', e => { e.preventDefault(); joinRoom($('#st-code').value); });
+    $('#st-stop').addEventListener('click', () => { const joined = net && !net.host; stopTest(); if (joined || !world) home(); });
     $('#st-rot').addEventListener('click', () => { st.rot = (st.rot + 1) % 4; tools(); });
     $('#st-undo').addEventListener('click', doUndo); $('#st-redo').addEventListener('click', doRedo);
     $('#st-zin').addEventListener('click', () => { view.dist = Math.max(6, view.dist * 0.8); });
-    $('#st-zout').addEventListener('click', () => { view.dist = Math.min(70, view.dist * 1.25); });
+    $('#st-zout').addEventListener('click', () => { view.dist = Math.min(90, view.dist * 1.25); });
     $('#st-publish').addEventListener('click', publish);
-    $('#st-del').addEventListener('click', async () => {
-      if (!(await ctx.ask(`Delete “${world.name}”? This can’t be undone.`))) return;
-      worlds = worlds.filter(w => w.id !== world.id); if (!worlds.length) worlds = [starter()];
-      writeLocal(); if (ctx.signedIn()) ctx.ACC.writeSave(SLUG, { worlds }).catch(() => {});
-      open(worlds[0]);
-    });
     addEventListener('beforeunload', e => { if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _state: () => ({ world, worlds, st, player }), _act: (p, r) => act(p, r), _html: () => gameHtml() };
+  return { show: c => { wire(); return show(c); }, hide, _state: () => ({ world, worlds, st, player, net }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, TEMPLATES };
 })();
