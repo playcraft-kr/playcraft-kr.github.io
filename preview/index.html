@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="app.css?v=20261205095452">
+<link rel="stylesheet" href="app.css?v=20261205100645">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en","@id":"https://zanycade.com/#website","alternateName":"Zanycade games","publisher":{"@id":"https://zanycade.com/#org"}},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":{"@type":"ImageObject","url":"https://zanycade.com/img/app/icon-512.png","width":512,"height":512},"email":"hello@zanycade.com","@id":"https://zanycade.com/#org","description":"Zanycade (zanycade.com) is a free website of original browser games made by kids, with no ads and nothing to buy. Kids can send in games they make, and a learning mode lets practice in math and vocabulary games earn play time."}]}</script>
 </head>
 <body>
@@ -49,6 +49,7 @@
       <a href="#/" data-nav="home"><span aria-hidden="true">🏠</span>Home</a>
       <a href="#/categories" data-nav="categories"><span aria-hidden="true">🧩</span>Categories</a>
       <a href="#/my" data-nav="my"><span aria-hidden="true">❤️</span>My Games</a>
+      <a href="#/avatar" data-nav="avatar"><span aria-hidden="true">🤖</span>Avatar</a>
       <a href="#/about" data-nav="about"><span aria-hidden="true">💡</span>About</a>
     </nav>
     <div class="acct">
@@ -56,6 +57,7 @@
       <div class="acct-menu" id="acct-menu" hidden>
         <p class="acct-who"><strong id="acct-nick"></strong><span id="acct-id"></span></p>
         <a href="#/my">❤️ My Games &amp; records</a>
+        <a href="#/avatar">🤖 My avatar</a>
         <a href="#/submit">📤 Submit a game</a>
         <a href="#/admin" id="admin-link" hidden>🔑 Admin page</a>
         <button id="signout-btn">↩ Sign out</button>
@@ -189,6 +191,23 @@
   </section>
 
   <!-- ABOUT -->
+  <section id="v-avatar" class="view" hidden>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">My avatar</h2></div>
+    <div class="av-room">
+      <div class="av-stage"><canvas id="av-canvas" aria-label="Your robot. Drag to turn it around."></canvas><p class="av-hint note" id="av-hint">Drag to turn your robot around.</p></div>
+      <div class="av-panel">
+        <div class="av-tabs" role="tablist" id="av-tabs"></div>
+        <div class="av-opts" id="av-opts"></div>
+        <div class="av-acts">
+          <button class="btn primary" id="av-save">💾 Save</button>
+          <button class="btn ghost" id="av-random">🎲 Random</button>
+          <button class="btn ghost" id="av-reset">↺ Start over</button>
+        </div>
+        <p class="note" id="av-where"></p>
+      </div>
+    </div>
+  </section>
+
   <section id="v-about" class="view" hidden>
     <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">About Zanycade</h2></div>
     <div class="about">
@@ -450,7 +469,8 @@ Other players never see it.</p>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="account.js?v=20261205095452"></script>
-<script src="app.js?v=20261205095452"></script>
+<script src="avatar.js?v=20261205100645"></script>
+<script src="account.js?v=20261205100645"></script>
+<script src="app.js?v=20261205100645"></script>
 </body>
 </html>

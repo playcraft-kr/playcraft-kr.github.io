@@ -323,7 +323,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.search')) clos
 sug.addEventListener('click', () => { closeSuggest(); q.blur(); });
 
 /* ---------- views ---------- */
-const VIEWS = ['home', 'categories', 'list', 'my', 'about', 'game', 'admin', 'submit'];
+const VIEWS = ['home', 'categories', 'list', 'my', 'about', 'game', 'admin', 'submit', 'avatar'];
 function show(v, nav) {
   VIEWS.forEach(x => ($('#v-' + x).hidden = x !== v));
   document.querySelectorAll('.nav a').forEach(a => { if (a.dataset.nav === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -349,11 +349,87 @@ function route() {
   if (p0 === 'search') { q.value = arg; return openList(`Results for “${arg}”`, search(arg), null, arg); }
   if (p0 === 'my') return openMy();
   if (p0 === 'about') { show('about', 'about'); return; }
+  if (p0 === 'avatar') return openAvatar();
   if (p0 === 'submit') return openSubmit();
   if (p0 === 'admin') return openAdmin();
   renderHome(); show('home', 'home');
 }
 addEventListener('hashchange', route);
+
+// ---- My avatar: the site robot, dressed up by the player (preview/avatar.js builds it) ----
+const AV = { look: null, saved: '', three: null, scene: null, cam: null, ren: null, model: null, raf: 0, tab: 'colors', yaw: 0.5, drag: null };
+const AV_TABS = [['colors', '🎨 Colors'], ['face', '🙂 Face'], ['hair', '💇 Hair'], ['hat', '🎩 Hats'], ['shirt', '👕 Shirts'], ['pants', '👖 Pants'], ['shoes', '👟 Shoes']];
+const AV_TAB_COLOR = { hair: 'hairColor', hat: 'hatColor', shirt: 'shirtColor', pants: 'pantsColor', shoes: 'shoeColor', face: 'eyes' };
+async function loadAvatar() {
+  const Z = window.ZanyAvatar; let look = Z.local();
+  if (signedIn()) { try { const sv = await ACC.loadSave(Z.SAVE_SLUG); if (sv && sv.data) look = Z.normalize(sv.data.look || sv.data); } catch {} }
+  return look;
+}
+async function openAvatar() {
+  show('avatar', 'avatar'); document.title = 'My avatar — Zanycade';
+  const Z = window.ZanyAvatar; if (!Z) return;
+  AV.look = await loadAvatar(); AV.saved = JSON.stringify(AV.look); AV.yaw = 0.35;
+  $('#av-where').textContent = signedIn() ? 'Your robot is saved to your account, so it follows you to any computer.' : 'Sign in to keep your robot on every computer. Until then it stays on this one.';
+  avTabs(); avOpts();
+  try { await avStage(); avRebuild(); } catch { $('#av-hint').textContent = 'This browser can’t show 3D right now, but you can still choose and save.'; }
+}
+function avTabs() {
+  $('#av-tabs').replaceChildren(...AV_TABS.map(([k, t]) => h('button', { class: 'chip av-tab', role: 'tab', 'aria-selected': String(AV.tab === k), onclick: () => { AV.tab = k; avTabs(); avOpts(); } }, t)));
+}
+function avSet(k, v) { AV.look = window.ZanyAvatar.normalize({ ...AV.look, [k]: v }); avOpts(); avRebuild(); }
+function avSwatches(key) {
+  const Z = window.ZanyAvatar;
+  return h('div', { class: 'av-sw', role: 'group', 'aria-label': Z.COLORS[key] + ' color' }, ...Z.PALETTE.map(c => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': Z.COLORS[key] + ' ' + c, 'aria-pressed': String(AV.look[key] === c), onclick: () => avSet(key, c) })));
+}
+function avOpts() {
+  const Z = window.ZanyAvatar, t = AV.tab, box = $('#av-opts');
+  if (t === 'colors') { box.replaceChildren(...['body', 'accent', 'trim'].flatMap(k => [h('h3', { class: 'av-h', text: Z.COLORS[k] }), avSwatches(k)])); return; }
+  const kids = [h('div', { class: 'chips av-styles' }, ...Z.OPT[t].map(v => h('button', { class: 'chip', 'aria-pressed': String(AV.look[t] === v), onclick: () => avSet(t, v) }, Z.NAMES[t][v])))];
+  if (AV_TAB_COLOR[t]) kids.push(h('h3', { class: 'av-h', text: Z.COLORS[AV_TAB_COLOR[t]] + ' color' }), avSwatches(AV_TAB_COLOR[t]));
+  box.replaceChildren(...kids);
+}
+async function avStage() {
+  if (AV.ren) { avLoop(); return; }
+  const T = AV.three || (AV.three = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'));
+  const cv = $('#av-canvas'), ren = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true;
+  const sc = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, 0.1, 50);
+  cam.position.set(0, 1.5, 6.2); cam.lookAt(0, 1.15, 0);
+  sc.add(new T.HemisphereLight(0xffffff, 0x8877cc, 1.6));
+  const sun = new T.DirectionalLight(0xffffff, 1.8); sun.position.set(2.5, 5, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sc.add(sun);
+  const floor = new T.Mesh(new T.CircleGeometry(1.4, 48), new T.MeshStandardMaterial({ color: 0xe9e5ff, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  Object.assign(AV, { scene: sc, cam, ren });
+  cv.addEventListener('pointerdown', e => { AV.drag = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (AV.drag == null) return; AV.yaw += (e.clientX - AV.drag) * 0.012; AV.drag = e.clientX; });
+  cv.addEventListener('pointerup', () => { AV.drag = null; }); cv.addEventListener('pointercancel', () => { AV.drag = null; });
+  avLoop();
+}
+function avRebuild() {
+  if (!AV.scene) return;
+  if (AV.model) { AV.scene.remove(AV.model); AV.model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  AV.model = window.ZanyAvatar.build(AV.three, AV.look); AV.model.rotation.y = AV.yaw; AV.scene.add(AV.model);
+}
+function avLoop() {
+  cancelAnimationFrame(AV.raf);
+  const step = ms => {
+    if ($('#v-avatar').hidden) { AV.raf = 0; return; }
+    const cv = AV.ren.domElement, w = cv.clientWidth, hh = cv.clientHeight;
+    if (cv.width !== Math.round(w * AV.ren.getPixelRatio()) || cv.height !== Math.round(hh * AV.ren.getPixelRatio())) { AV.ren.setSize(w, hh, false); AV.cam.aspect = w / Math.max(1, hh); AV.cam.updateProjectionMatrix(); }
+    if (AV.model) { if (AV.drag == null) AV.yaw += 0.0025; AV.model.rotation.y = AV.yaw; window.ZanyAvatar.animate(AV.model, ms / 1000, 0); }
+    AV.ren.render(AV.scene, AV.cam); AV.raf = requestAnimationFrame(step);
+  };
+  AV.raf = requestAnimationFrame(step);
+}
+async function avSave() {
+  const Z = window.ZanyAvatar; Z.saveLocal(AV.look);
+  if (signedIn()) { try { await ACC.writeSave(Z.SAVE_SLUG, { look: AV.look }); } catch { toast('Saved on this computer. Couldn’t reach your account, so try Save again later.'); return; } }
+  AV.saved = JSON.stringify(AV.look); toast('Saved! 🤖');
+}
+$('#av-save').addEventListener('click', avSave);
+$('#av-random').addEventListener('click', () => { AV.look = window.ZanyAvatar.random(); avOpts(); avRebuild(); });
+$('#av-reset').addEventListener('click', () => { AV.look = window.ZanyAvatar.normalize(null); avOpts(); avRebuild(); });
+
 addEventListener('hashchange', () => { const d = document.querySelector('#signin'); if (d && d.open) d.close(); });
 
 // play counts (last 30 days, every account): kept from the last visit so the page draws at once, then refreshed

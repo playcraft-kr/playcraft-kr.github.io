@@ -711,3 +711,20 @@ textarea.ask-input{width:100%;box-sizing:border-box;font:inherit;border:2px soli
 .adm-table select.lv-menu{font:700 13px/1 inherit;border:1.5px solid var(--line);border-radius:8px;padding:6px;background:#fff;color:var(--ink)}
 .adm-table tr[draggable=true]{cursor:grab}
 .adm-table tr.dragging{opacity:.45}
+
+/* My avatar room */
+.av-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}
+.av-stage{background:linear-gradient(180deg,#f3f0ff,#ffffff);border:2px solid var(--line);border-radius:22px;padding:8px;position:sticky;top:84px}
+#av-canvas{display:block;width:100%;aspect-ratio:4/5;touch-action:none;cursor:grab}
+.av-hint{text-align:center;margin:4px 0 6px}
+.av-panel{display:grid;gap:14px}
+.av-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.av-tab[aria-selected="true"],.av-styles .chip[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:#fff}
+.av-tab,.av-styles .chip{cursor:pointer;min-height:40px;font-size:15px}
+.av-opts{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
+.av-h{margin:4px 0 0;font-size:16px}
+.av-sw{display:flex;flex-wrap:wrap;gap:8px}
+.av-dot{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer;padding:0}
+.av-dot[aria-pressed="true"]{box-shadow:0 0 0 3px var(--violet);transform:scale(1.08)}
+.av-acts{display:flex;flex-wrap:wrap;gap:10px}
+@media (max-width:760px){.av-room{grid-template-columns:1fr}.av-stage{position:static}#av-canvas{aspect-ratio:1/1;max-height:52vh}}
