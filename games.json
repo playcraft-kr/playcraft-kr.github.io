@@ -692,7 +692,6 @@
  },
  {
   "slug": "blue-sea-fishing",
-  "soon": true,
   "title": "Blue Sea Fishing",
   "emoji": "🎣",
   "cats": [
@@ -700,7 +699,7 @@
    "3D",
    "Simulation"
   ],
-  "desc": "Opening soon! Walk the seaside, cast your line and feel the tug. Take a boat far out for bigger fish, and win a 3-minute fishing duel.",
+  "desc": "Walk the seaside, cast your line and feel the tug. Take a boat far out for bigger fish, and win a 3-minute fishing duel.",
   "controls": [
    [
     "W A S D",
@@ -724,11 +723,11 @@
    ]
   ],
   "tip": "Cast near the sparkling schools of fish. The farther out your boat goes, the bigger the fish!",
-  "notes": "A calm seaside fishing game is coming soon!",
+  "notes": "Blue Sea Fishing is open! Cast your line, ride a boat and catch giant fish.",
   "lang": "English",
-  "version": 1,
+  "version": 2,
   "ver": "1.0",
-  "updated": "2026-11-30",
+  "updated": "2026-12-10",
   "added": "2026-11-30",
   "author": "hugo",
   "authorName": "Hugo",
