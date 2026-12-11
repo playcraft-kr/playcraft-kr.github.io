@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="app.css?v=20261211155550">
+<link rel="stylesheet" href="app.css?v=20261211161324">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en","@id":"https://zanycade.com/#website","alternateName":"Zanycade games","publisher":{"@id":"https://zanycade.com/#org"}},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":{"@type":"ImageObject","url":"https://zanycade.com/img/app/icon-512.png","width":512,"height":512},"email":"hello@zanycade.com","@id":"https://zanycade.com/#org","description":"Zanycade (zanycade.com) is a free website of original browser games made by kids, with no ads and nothing to buy. Kids can send in games they make, and a learning mode lets practice in math and vocabulary games earn play time."}]}</script>
 </head>
 <body>
@@ -196,7 +196,7 @@
 
   <!-- ABOUT -->
   <section id="v-studio" class="view" hidden>
-    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Zany Studio</h2><span class="note">Make lots of 3D games, play them as your avatar with friends, then send one in.</span></div>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Zany Studio</h2><span class="note">Build 3D games or code games with Echo, play them with friends, then send one in.</span></div>
     <div id="st-home">
       <div class="st-homebar"><h3 class="av-h">My games</h3>
         <form id="st-join" class="st-join"><label for="st-code">Join a friend</label><input id="st-code" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false"><button class="btn ghost small">👥 Join</button></form></div>
@@ -213,6 +213,7 @@
         <div class="st-tg" id="st-gizmo" aria-label="Handles"></div>
         <div class="st-tg" id="st-views" aria-label="View"></div>
         <div class="st-tg st-tg-r">
+          <button class="st-tb" type="button" id="st-echo" aria-pressed="false" title="Ask Echo to add things for you (like “add 5 trees”)">🤖 Echo</button>
           <button class="st-tb" type="button" id="st-gset" title="Game type, weapon and balance">⚙️ <span id="st-gtype"></span></button>
           <button class="st-tb" type="button" id="st-save" title="Save now (Ctrl+S). Changes also save by themselves.">💾 Save</button>
           <button class="st-tb st-go" type="button" id="st-test" title="Play your game as your avatar">▶ Play</button>
@@ -235,6 +236,7 @@
         <div id="st-console" class="st-console" hidden></div>
       </div>
     </div>
+    <div id="st-coder" class="st-ed st-cd" hidden></div>
     <div id="st-play" hidden><div class="st-bar"><button class="btn primary small" id="st-stop">■ Stop</button><span class="note" id="st-room">Testing with your avatar.</span></div><div id="st-play-stage" class="st-play-stage"></div></div>
   </section>
 
@@ -523,9 +525,9 @@ Other players never see it.</p>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="avatar.js?v=20261211155550"></script>
-<script src="account.js?v=20261211155550"></script>
-<script src="friends.js?v=20261211155550"></script>
-<script src="app.js?v=20261211155550"></script>
+<script src="avatar.js?v=20261211161324"></script>
+<script src="account.js?v=20261211161324"></script>
+<script src="friends.js?v=20261211161324"></script>
+<script src="app.js?v=20261211161324"></script>
 </body>
 </html>

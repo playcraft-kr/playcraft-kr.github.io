@@ -364,10 +364,10 @@ const APPV = ((document.currentScript && document.currentScript.src.match(/v=(\d
 const loadJs = src => new Promise((ok, no) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const t = document.createElement('script'); t.src = src + '?v=' + APPV; t.dataset.src = src; t.onload = ok; t.onerror = no; document.head.append(t); });
 async function openStudio() {
   show('studio', 'studio'); document.title = 'Zany Studio — Zanycade';
-  try { await loadJs(ROOT + 'preview/studio-play.js'); await loadJs(ROOT + 'preview/studio-gen.js'); await loadJs(ROOT + 'preview/studio.js'); }
+  try { await Promise.all(['studio-play', 'studio-gen', 'echo', 'studio-code'].map(f => loadJs(ROOT + 'preview/' + f + '.js'))); await loadJs(ROOT + 'preview/studio.js'); }
   catch { toast('Couldn’t open the Studio. Check your internet and try again.'); return; }
   try {
-    await window.ZanyStudio.show({ h, toast, ask, askText, ACC, root: ROOT, signedIn, handOff: studioHandOff });
+    await window.ZanyStudio.show({ h, toast, ask, askText, ACC, root: ROOT, signedIn, handOff: studioHandOff, sandboxShim: SANDBOX_SHIM });
   } catch { toast('This browser can’t show 3D right now.'); }
 }
 // The Studio sends a world in through the normal "Submit a game" form (same checks, an owner approves it)
@@ -381,7 +381,7 @@ function fillFromStudio() {
     $('#g-file-in').files = dt.files;
   } catch { toast('Couldn’t attach your world. Try again.'); return; }
   $('#g-title-in').value = g.title;
-  if (!$('#g-desc-in').value) $('#g-desc-in').value = 'An obstacle world I built in Zany Studio. Reach the finish flag!';
+  if (!$('#g-desc-in').value) $('#g-desc-in').value = g.desc || 'An obstacle world I built in Zany Studio. Reach the finish flag!';
   const o = [...gCat.options].find(x => /action|adventure/i.test(x.value)); if (o) gCat.value = o.value;
   toast('Your world is attached. Check the details, tick the box, then send it. 🛠️');
 }

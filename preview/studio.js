@@ -591,14 +591,14 @@ window.ZanyStudio = (function () {
     try { const u = JSON.parse(sessionStorage.getItem(UKEY) || 'null'); if (u && u.id === w.id) { undo = u.undo || []; redo = u.redo || []; } } catch {}
     try { localStorage.setItem(OKEY, w.id); } catch {}
     const sp = w.blocks.find(b => b[3] === 'spawn'); if (sp) { view.tx = sp[0]; view.tz = sp[2] + 4; }
-    $('#st-home').hidden = true; $('#st-edit').hidden = false; $('#st-name').value = world.name;
+    if (C()) C().close(); $('#st-home').hidden = true; $('#st-edit').hidden = false; $('#st-name').value = world.name;
     resetScene(); tools(); insp(); count(); hier(); status(ctx.signedIn() ? 'Saved to your account' : 'Saved on this computer', 'ok');
     log(`Opened “${w.name}” (${w.blocks.length} things)`);
   }
 
   // ---------- my games (projects) ----------
   function home() {
-    stopTest(); $('#st-edit').hidden = true; $('#st-home').hidden = false; sel = null;
+    stopTest(); if (C()) C().close(); closeEcho(); $('#st-edit').hidden = true; $('#st-home').hidden = false; sel = null;
     try { localStorage.removeItem(OKEY); } catch {}
     const G = P().GAME_TYPES, d = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     $('#st-cards').replaceChildren(
@@ -609,7 +609,18 @@ window.ZanyStudio = (function () {
           h('button', { class: 'btn primary small', onclick: () => open(w) }, '✏️ Build'),
           h('button', { class: 'btn ghost small', onclick: () => { open(w); test(); } }, '▶ Play'),
           h('button', { class: 'btn ghost small', title: 'Make a copy', onclick: () => copyGame(w) }, '⧉'),
-          h('button', { class: 'btn ghost small', title: 'Delete', onclick: () => delGame(w) }, '🗑'))); }));
+          h('button', { class: 'btn ghost small', title: 'Delete', onclick: () => delGame(w) }, '🗑'))); }),
+      ...(C() ? C().list() : []).map(p => h('div', { class: 'st-card st-card-code' },
+        h('span', { class: 'st-big', text: '💻' }), h('b', { text: p.name }), h('small', { text: `Code game · ${p.code ? Math.max(1, Math.round(new Blob([p.code]).size / 1024)) + ' KB' : 'empty'} · ${d(p.updated || Date.now())}` }),
+        h('div', { class: 'st-card-acts' },
+          h('button', { class: 'btn primary small', onclick: () => C().open(p) }, '✏️ Code'),
+          h('button', { class: 'btn ghost small', onclick: () => C().open(p, true), disabled: !p.code }, '▶ Play'),
+          h('button', { class: 'btn ghost small', title: 'Make a copy', onclick: () => { C().copy(p); home(); } }, '⧉'),
+          h('button', { class: 'btn ghost small', title: 'Delete', onclick: async () => { if (await ctx.ask(`Delete “${p.name}”? This can’t be undone.`)) { await C().del(p); home(); } } }, '🗑')))));
+    if (!worlds.length && !(C() && C().list().length)) $('#st-cards').append(h('div', { class: 'st-welcome' },
+      h('b', { text: '👋 Welcome to Zany Studio!' }),
+      h('small', { text: 'Build a 3D world with blocks and play it as your avatar, or make any game with code together with Echo, the AI helper.' }),
+      h('div', { class: 'st-card-acts' }, h('button', { class: 'btn primary small', onclick: newGame }, '🧱 Make a 3D game'), h('button', { class: 'btn ghost small', onclick: () => codeGame('') }, '💻 Code with Echo'))));
     $('#st-where').textContent = ctx.signedIn() ? 'Your games save to your account.' : 'Your games save on this computer. Sign in to keep them everywhere.';
   }
   function newGame() {
@@ -638,7 +649,9 @@ window.ZanyStudio = (function () {
       h('label', { class: 'sr', for: 'st-desc', text: 'Describe your game' }), ta,
       h('p', { class: 'note', text: ctx.signedIn() ? 'Google’s AI reads your words to plan the game. Don’t write names or anything about real people.' : 'Sign in to let the AI plan it. Without signing in, it’s made the quick way.' }),
       h('div', { class: 'chips st-ex' }, ...Z.EXAMPLES.slice(0, 4).map(e => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = e; ta.focus(); } }, e))),
-      h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', id: 'st-make', onclick: make }, '✨ Make my game')),
+      h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', id: 'st-make', onclick: make }, '✨ Make my 3D game'),
+        h('button', { class: 'btn ghost', id: 'st-make-code', title: 'Echo writes the game as code that you can change', onclick: () => { const t = ta.value.trim(); dl.close(); codeGame(t); } }, '💻 Code it with Echo')),
+      h('p', { class: 'note', text: '💻 Code games: Echo writes a whole game (snake, racing, brick breaker and more) as code. Change it by asking, or edit the code yourself.' }),
       h('h3', { text: 'Or start from a template' }),
       h('div', { class: 'st-pick-grid' }, ...Object.keys(G).map(k => h('button', { class: 'st-card', onclick: async () => {
         dl.close(); const w = fromTemplate(k, `My ${G[k].name.toLowerCase()} ${worlds.filter(x => x.game.type === k).length + 1}`);
@@ -646,6 +659,12 @@ window.ZanyStudio = (function () {
       } }, h('span', { class: 'st-big', text: G[k].icon }), h('b', { text: G[k].name }), h('small', { text: G[k].blurb })))),
       h('div', { class: 'si-actions' }, h('button', { class: 'btn ghost', onclick: () => dl.close() }, 'Cancel')));
     dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
+  }
+  const C = () => window.ZanyCode;
+  function codeGame(first) {
+    if (!C()) { ctx.toast('Couldn’t open the code editor. Refresh and try again.'); return; }
+    stopTest(); closeEcho(); $('#st-edit').hidden = true;
+    const p = C().create('', first && first.length > 2 ? first : ''); if (!p) home();
   }
   async function copyGame(w) {
     if (worlds.length >= MAXW) { ctx.toast(`You can keep up to ${MAXW} games. Delete one first.`); return; }
@@ -736,6 +755,69 @@ window.ZanyStudio = (function () {
       world.game = P().cleanGame(g); dirty = true; autosave(); resetScene(); tools(); insp(); log('Game settings changed.'); setTimeout(() => dl.remove(), 0);
     });
     document.body.append(dl); dl.showModal(); draw();
+  }
+
+  // ---------- Echo in the 3D builder: "add 5 trees", "remove all rocks", "make it night" ----------
+  let echoBox = null;
+  function closeEcho() { if (echoBox) { echoBox.remove(); echoBox = null; const b = $('#st-echo'); if (b) b.setAttribute('aria-pressed', 'false'); } }
+  function toggleEcho() {
+    if (echoBox) { closeEcho(); return; }
+    const msgs = h('div', { class: 'cd-msgs' }), inp = h('input', { maxlength: '200', autocomplete: 'off', placeholder: 'Like: add 5 trees', 'aria-label': 'Message to Echo' });
+    const add = (who, text) => { msgs.append(h('div', { class: 'cd-msg cd-' + (who === 'me' ? 'me' : 'bot') }, who === 'echo' ? h('span', { class: 'cd-av', text: '🤖' }) : null, h('p', { text }))); msgs.scrollTop = msgs.scrollHeight; };
+    const go = text => { text = String(text || '').trim().slice(0, 200); if (!text) return; inp.value = ''; add('me', text); add('echo', echoDo(text)); };
+    const K = false, eg = ['add 5 trees', 'add 3 zombies', 'add 10 coins', 'make it night'];
+    echoBox = h('div', { class: 'st-echo3d', role: 'dialog', 'aria-label': 'Echo helper' },
+      h('div', { class: 'cd-eh' }, h('b', { text: '🤖 Echo' }), h('small', { text: 'builds with you' }), h('button', { class: 'st-tb cd-sm', type: 'button', 'aria-label': 'Close Echo', onclick: closeEcho }, '✕')),
+      msgs, h('div', { class: 'cd-chips' }, ...eg.map(e => h('button', { type: 'button', class: 'st-cat', onclick: () => go(e) }, e))),
+      h('form', { class: 'cd-form', onsubmit: e => { e.preventDefault(); go(inp.value); } }, inp, h('button', { class: 'st-tb st-go', type: 'submit' }, 'Send')));
+    add('echo', K ? '' : 'Hi! Tell me what to add to your world, like “add 5 trees” or “나무 5그루 넣어줘”. Ctrl+Z undoes anything I do.');
+    $('.st-ed .st-view').append(echoBox); $('#st-echo').setAttribute('aria-pressed', 'true'); setTimeout(() => inp.focus(), 30);
+  }
+  function echoDo(text) {
+    const E = window.ZanyEcho; if (!E) return 'Echo isn’t loaded. Refresh and try again.';
+    const r = E.world(text, T()); if (!r) return '…';
+    if (r.say) return r.say;
+    const K = r.K, nm = T()[r.type] ? T()[r.type].name.toLowerCase() : '';
+    if (r.op === 'sky') { world.sky = r.sky; dirty = true; autosave(); resetScene(); insp(); log('Echo: sky ' + r.sky); return K ? { night: '밤으로 바꿨어요! 🌙', sunset: '노을로 바꿨어요! 🌅', day: '낮으로 바꿨어요! ☀️' }[r.sky] : { night: 'It’s night now! 🌙', sunset: 'Sunset it is! 🌅', day: 'It’s daytime! ☀️' }[r.sky]; }
+    if (r.op === 'count') { const n = world.blocks.filter(b => b[3] === r.type).length; return K ? `${nm} ${n}개 있어요.` : `There ${n === 1 ? 'is' : 'are'} ${n} ${nm}${n === 1 ? '' : 's'}.`; }
+    if (r.op === 'remove') {
+      const n = world.blocks.filter(b => b[3] === r.type).length; if (!n) return K ? '그건 지금 하나도 없어요.' : `There aren’t any ${nm}s right now.`;
+      if (r.type === 'spawn') return K ? '⭐ 시작은 지울 수 없어요.' : 'I can’t remove the ⭐ Start.';
+      change(() => { for (const b of world.blocks.filter(b => b[3] === r.type)) delMesh(b[0], b[1], b[2]); world.blocks = world.blocks.filter(b => b[3] !== r.type); });
+      refreshSel(); insp(); log(`Echo removed ${n} × ${T()[r.type].name}`);
+      return K ? `${n}개 지웠어요! (Ctrl+Z로 되돌릴 수 있어요)` : `Removed ${n}! (Ctrl+Z brings them back)`;
+    }
+    const n = echoAdd(r.type, r.n);
+    if (!n) return K ? '놓을 빈자리를 찾지 못했어요. 카메라를 빈 땅 쪽으로 옮기고 다시 말해 줘요.' : 'I couldn’t find empty space. Point the camera at open ground and ask again.';
+    return K ? `${n}개 놓았어요! 화면 가운데 근처에 있어요. (Ctrl+Z로 되돌릴 수 있어요)` : `Added ${n}! They’re near the middle of your view. (Ctrl+Z undoes it)`;
+  }
+  // put n things on free ground (or on flat floor) around the middle of the view
+  function echoAdd(type, n) {
+    const TT = T()[type], sz = TT.def ? TT.def.slice() : [1, 1, 1], col = defColor(type), sp = Math.max(sz[0], sz[2]) + 1;
+    const FLOOR = new Set(['block', 'grass', 'dirt', 'sand', 'snow', 'stone', 'brick', 'planks', 'glass', 'ice']);
+    const cx = Math.round(view.tx), cz = Math.round(view.tz), cand = [];
+    for (let r = 1; r <= 14; r++) for (let i = -r; i <= r; i++) for (const [dx, dz] of [[i, -r], [i, r], [-r, i], [r, i]]) cand.push([cx + dx * sp + Math.round((Math.random() - 0.5) * (sp - 1)), cz + dz * sp + Math.round((Math.random() - 0.5) * (sp - 1)), Math.hypot(dx, dz) + Math.random() * 1.5]);
+    cand.sort((a, b) => a[2] - b[2]);
+    const placed = [], seen = new Set();
+    for (const [x, z] of cand) {
+      if (placed.length >= n || world.blocks.length + placed.length >= P().MAX) break;
+      const k0 = x + ',' + z; if (seen.has(k0)) continue; seen.add(k0);
+      const all = world.blocks.concat(placed); let top = 0, bad = false;
+      for (const b of all) {
+        const E = P().ext(b);
+        if (x + sz[0] - 1 < b[0] || x > b[0] + E.ex - 1 || z + sz[2] - 1 < b[2] || z > b[2] + E.ez - 1) continue;
+        if (!FLOOR.has(b[3]) || E.ey > 1) { bad = true; break; }
+        top = Math.max(top, b[1] + E.ey);
+      }
+      if (bad || top > 3) continue;
+      const nb = P().clean({ blocks: [[x, top, z, type, col, 0, type === 'bot' ? 'Hi!' : null, sz]] }).blocks[0];
+      if (!nb || find(nb[0], nb[1], nb[2]) >= 0) continue;
+      placed.push(nb);
+    }
+    if (!placed.length) return 0;
+    change(() => { for (const b of placed) { world.blocks.push(b); addMesh(b); } });
+    log(`Echo added ${placed.length} × ${TT.name}`); hierSoon();
+    return placed.length;
   }
 
   // ---------- test, play with friends, send in ----------
@@ -840,13 +922,20 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   async function show(c) {
     ctx = c;
     $('#st-hint').textContent = 'Click to place or select · Drag to turn the camera · Right-drag or Shift-drag to slide · Scroll to zoom · Del deletes · Ctrl+Z undo · Ctrl+D copy · F focus';
-    await load(); await stage(); loop();
+    $('#v-studio').classList.add('st-loading');
+    const three = stage().then(() => true, () => false);
+    await Promise.all([load(), C() ? C().load({ ...ctx, home: () => home() }) : null]);
     let last = null; try { last = localStorage.getItem(OKEY); } catch {}
-    const w = last && worlds.find(x => x.id === last);
-    if (w) { open(w); log('Welcome back! Your game was opened where you left it.'); } else home();
+    const cp = last && C() && C().list().find(x => x.id === last);
+    if (cp) { $('#v-studio').classList.remove('st-loading'); C().open(cp); }
+    const ok3d = await three; $('#v-studio').classList.remove('st-loading');
+    if (!ok3d) { if (!cp) home(); log('This browser can’t show 3D right now. Code games still work.', 'warn'); return; }
+    loop();
+    const w = !cp && last && worlds.find(x => x.id === last);
+    if (w) { open(w); log('Welcome back! Your game was opened where you left it.'); } else if (!cp) home();
     if (!thumbs.size) setTimeout(makeThumbs, 250);
   }
-  function hide() { flush(); stopTest(); }
+  function hide() { flush(); stopTest(); if (C()) C().flush(); }
   let wired = false;
   function wire() {
     if (wired) return; wired = true;
@@ -862,6 +951,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     $('#st-zin').addEventListener('click', () => { view.dist = Math.max(4, view.dist * 0.8); });
     $('#st-zout').addEventListener('click', () => { view.dist = Math.min(120, view.dist * 1.25); });
     $('#st-publish').addEventListener('click', publish);
+    $('#st-echo').addEventListener('click', toggleEcho);
     $('#st-search').addEventListener('input', e => { st.q = e.target.value; lib(); });
     $('#st-hsearch').addEventListener('input', hier);
     $('#st-tab-h').addEventListener('click', () => bottomTab('h')); $('#st-tab-c').addEventListener('click', () => bottomTab('c'));
@@ -870,7 +960,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     addEventListener('beforeunload', e => { flush(); if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _state: () => ({ world, worlds, st, player, net, sel, undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
+  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
     _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
