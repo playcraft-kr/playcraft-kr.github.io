@@ -323,7 +323,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.search')) clos
 sug.addEventListener('click', () => { closeSuggest(); q.blur(); });
 
 /* ---------- views ---------- */
-const VIEWS = ['home', 'categories', 'list', 'my', 'about', 'game', 'admin', 'submit', 'avatar', 'studio'];
+const VIEWS = ['home', 'categories', 'list', 'my', 'about', 'game', 'admin', 'submit', 'avatar', 'studio', 'friends'];
 function show(v, nav) {
   VIEWS.forEach(x => ($('#v-' + x).hidden = x !== v));
   document.querySelectorAll('.nav a').forEach(a => { if (a.dataset.nav === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -354,6 +354,7 @@ function route() {
   if (p0 === 'studio') return openStudio();
   if (p0 === 'submit') return openSubmit();
   if (p0 === 'admin') return openAdmin();
+  if (p0 === 'friends' && window.Friends) { show('friends', 'friends'); return window.Friends.open(arg); }
   renderHome(); show('home', 'home');
 }
 addEventListener('hashchange', route);
@@ -541,7 +542,7 @@ function openMy(fromRefresh) {
   if (!$('#my-waiting').hidden) $('#my-waiting-t').textContent = isTeenWait() ? '✉️ You can play every game. Leaderboards, online play and sending in games turn on after you confirm your email.' : '👪 You can play every game. Leaderboards, online play and sending in games turn on after your parent approves.';
   if (!$('#my-waiting').hidden && isTeenWait()) { $('#my-parent-line').textContent = ''; $('#my-parent-btn').textContent = 'Confirm my email'; }
   else if (!$('#my-waiting').hidden) ACC.myParentConsent().then(c => { $('#my-parent-line').textContent = c ? (c.status === 'declined' ? `Your parent (${c.email_hint}) said not yet.` : c.expired ? `The message to ${c.email_hint} ran out.` : `We sent a message to ${c.email_hint}.`) : 'We haven’t emailed your parent yet.'; $('#my-parent-btn').textContent = c ? 'Send to my parent again' : 'Ask my parent'; }).catch(() => {});
-  if (signedIn()) { renderLearnAcct(); renderRecovery(); }
+  if (signedIn()) { renderLearnAcct(); renderRecovery(); if (window.Friends) window.Friends.renderAcct(); }
   const st = $('#my-stats'), on = signedIn() && cloudStats;
   $('#my-lead').hidden = signedIn();
   st.hidden = !on;
@@ -1308,7 +1309,7 @@ async function openAdmin() {
   if (!lv) return;
   $('#adm-level').textContent = lv === 1 ? 'Admin level 1: you can see play time.' : lv === 2 ? 'Admin level 2: you can look after players and ideas.' : 'Admin level 3: you can do everything.';
   if (lv === 1) { renderPlayDays(); renderPlayTimes(); return; }
-  renderReview(); renderPlayDays(); renderRequests(); renderPendingComments(); renderReactions();
+  renderReview(); renderPlayDays(); renderRequests(); renderPendingComments(); renderReactions(); if (window.Friends) window.Friends.renderAdmin();
   try { admData = await ACC.adminData(); } catch { toast('Couldn’t load admin data. Try Refresh.'); return; }
   try { admData.flags = Object.fromEntries((await ACC.adminAgeFlags()).map(f => [f.user_id, f])); } catch { admData.flags = null; } // supabase/044
   admFold = await ACC.adminFolders().catch(() => null); // supabase/046
@@ -1616,6 +1617,8 @@ function ask(text, okLabel = 'Yes, do it', noLabel = 'Cancel') {
     d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal();
   });
 }
+// friends.js (supabase/054) uses these
+window.ZC = { h, $, toast, ask, askText, show, signedIn, openSignIn, askParent, isOwner };
 $('#adm-q').addEventListener('input', renderAdmin);
 $('#ma-delete').addEventListener('click', async () => {
   if (!(await ask('Delete your Zanycade account? Your ID, nickname, saved games and play records will be gone for good. This can’t be undone.'))) return;

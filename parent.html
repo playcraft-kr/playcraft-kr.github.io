@@ -53,7 +53,8 @@ button{font:inherit;font-weight:800;border-radius:999px;padding:12px 22px;cursor
   const gradeOpts = (cur, fromAge) => `<option value="" ${cur == null ? 'selected' : ''}>From the age they typed${fromAge ? ' (grade ' + fromAge + ')' : ''}</option>`
     + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${cur === i + 1 ? 'selected' : ''}>Grade ${i + 1}</option>`).join('');
   if (!token) return say('<p class="msg err">This link is not complete. Please open the link from the e-mail again.</p>');
-  Promise.all([sb.rpc('parent_consent_info', { p_token: token }), sb.rpc('parent_limits_info', { p_token: token })]).then(([{ data, error }, lim]) => {
+  Promise.all([sb.rpc('parent_consent_info', { p_token: token }), sb.rpc('parent_limits_info', { p_token: token }), sb.rpc('parent_friends_info', { p_token: token }).then(x => x, () => ({}))]).then(([{ data, error }, lim, fr]) => {
+    const FR = fr && !fr.error && fr.data && typeof fr.data === 'object' ? fr.data : null; // null until supabase/054 is run
     const L = (lim && lim.data && lim.data[0]) || { play_cap: 60, math_grade: null, grade_from_age: null, earn_cap: 30 };
     const r = data && data[0];
     if (error || !r) return say('<p class="msg err">This link has already been used or is not valid. Ask your child to send a new one from Zanycade (My Games).</p>');
@@ -99,6 +100,10 @@ button{font:inherit;font-weight:800;border-radius:999px;padding:12px 22px;cursor
         <label>Most game time your child can earn per day from the learning games (Math Space War, Study Arcade and Word League together)<br><select id="earn">${[10, 20, 30, 45, 60, 90].map(v => `<option value="${v}" ${+L.earn_cap === v ? 'selected' : ''}>${v} minutes</option>`).join('')}${[10, 20, 30, 45, 60, 90].includes(+L.earn_cap) ? '' : `<option value="${L.earn_cap}" selected>${L.earn_cap} minutes</option>`}</select></label><br>
         <label>School grade for the math questions (only this grade or higher gives game time)<br><select id="grade">${gradeOpts(L.math_grade, L.grade_from_age)}</select></label>
       </div>
+      ${FR ? `<hr style="border:0;border-top:1px solid var(--line)">
+      <p><b>Friends and chat</b> (optional)<br>Your child can find other players by nickname and send friend requests. Friends can send each other short messages. Swear words are hidden, and phone numbers, emails, addresses, links and questions like “how old are you” are blocked. Your child can block and report anyone.</p>
+      <label class="opt"><input type="checkbox" id="frOn" ${FR.allowed ? 'checked' : ''}> <span>Allow friends and chat</span></label>
+      ${first ? '<p class="muted">This starts after you approve.</p>' : ''}` : ''}
       <p class="msg" id="m"></p>
       <div class="btns">
         <button class="yes" id="yes">${first ? '✅ Approve' : 'Save'}</button>
@@ -131,9 +136,15 @@ button{font:inherit;font-weight:800;border-radius:999px;padding:12px 22px;cursor
         const { data: lr, error: le } = await sb.rpc('parent_save_limits', { p_token: token, p_play_cap: cv === '' ? null : +cv, p_math_grade: gv === '' ? null : +gv, p_earn_cap: +document.getElementById('earn').value });
         if (le || lr !== 'ok') { m.className = 'msg err'; m.textContent = lr === 'expired' ? 'This link has run out.' : 'That didn’t work. Please try again.'; return; }
       }
+      const frBox = document.getElementById('frOn');
+      if (FR && frBox && frBox.checked !== !!FR.allowed) {
+        const { data: fres, error: fe } = await sb.rpc('parent_set_friends', { p_token: token, p_on: frBox.checked });
+        if (fe || fres !== 'ok') { m.className = 'msg err'; m.textContent = fres === 'expired' ? 'This link has run out.' : 'That didn’t work. Please try again.'; return; }
+      }
       const { data: res, error: e2 } = await sb.rpc('parent_decide', { p_token: token, p_approve: true, p_learn: learn, p_pin: pin || null });
       if (e2 || res !== 'ok') { m.className = 'msg err'; m.textContent = res === 'expired' ? 'This link has run out.' : 'That didn’t work. Please try again.'; return; }
-      say(`<p class="msg ok">Thank you! ${first ? esc(r.username) + '’s account is approved.' : 'Saved.'} ${on ? (r.learn_mode && !pin ? 'Learning mode stays on.' : 'Learning mode is on with your PIN.') : (r.learn_mode ? 'Learning mode is off.' : '')}</p><p class="muted">We sent you a confirmation e-mail. You can close this page.</p>`);
+      const frMsg = FR && frBox ? (frBox.checked ? ' Friends and chat are on.' : ' Friends and chat are off.') : '';
+      say(`<p class="msg ok">Thank you! ${first ? esc(r.username) + '’s account is approved.' : 'Saved.'} ${on ? (r.learn_mode && !pin ? 'Learning mode stays on.' : 'Learning mode is on with your PIN.') : (r.learn_mode ? 'Learning mode is off.' : '')}${frMsg}</p><p class="muted">We sent you a confirmation e-mail. You can close this page.</p>`);
     };
     const again = '<p class="muted">Changed your mind? Open this same link again while it still works, or ask your child to press <b>Ask my parent</b> in My Games for a new one.</p>';
     const lo = document.getElementById('learnOnly');

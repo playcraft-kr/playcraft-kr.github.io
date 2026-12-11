@@ -144,6 +144,28 @@ const Account = {
   async learnStatus() { const { data, error } = await sb.rpc('learn_status'); if (error) throw error; return (data && data[0]) || { learn_mode: false, has_pin: false }; },
   async setupLearnMode(on, pin) { const { error } = await sb.rpc('setup_learn_mode', { p_on: !!on, p_pin: pin }); if (error) throw error; await loadProfile(); emit(); },
   async setLearnMode(pin, on) { const { data, error } = await sb.rpc('set_learn_mode', { p_pin: pin, p_on: !!on }); if (error) throw error; if (data === 'ok') { await loadProfile(); emit(); } return data; },
+  // ---- friends and chat (supabase/054). friendsStatus() is null until 054 is run, and the site then hides Friends. ----
+  async friendsStatus() {
+    if (!sb || !user) return null;
+    const { data, error } = await sb.rpc('friends_status');
+    if (error) { if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) return null; throw error; }
+    return data || null;
+  },
+  async friendsSearch(q) { const { data, error } = await sb.rpc('friends_search', { p_q: q }); if (error) throw error; return data || []; },
+  async friendRequest(id) { const { data, error } = await sb.rpc('friend_request', { p_to: id }); if (error) throw error; return data; },
+  async friendAnswer(id, accept) { const { data, error } = await sb.rpc('friend_answer', { p_from: id, p_accept: !!accept }); if (error) throw error; return data; },
+  async friendRemove(id) { const { data, error } = await sb.rpc('friend_remove', { p_other: id }); if (error) throw error; return data; },
+  async friendsList() { const { data, error } = await sb.rpc('friends_list'); if (error) throw error; return data || []; },
+  async userBlock(id, on) { const { data, error } = await sb.rpc('user_block', { p_other: id, p_on: on !== false }); if (error) throw error; return data; },
+  async blocksList() { const { data, error } = await sb.rpc('blocks_list'); if (error) throw error; return data || []; },
+  async chatSend(to, body) { const { data, error } = await sb.rpc('chat_send', { p_to: to, p_body: body }); if (error) throw error; return data || { ok: false }; },
+  async chatHistory(other, before) { const { data, error } = await sb.rpc('chat_history', { p_other: other, p_before: before || null }); if (error) throw error; return data || []; },
+  async userReport(target, reason, messageId) { const { data, error } = await sb.rpc('user_report', { p_target: target, p_reason: reason, p_message_id: messageId || null }); if (error) throw error; return data; },
+  async setFriendsAllowed(pin, on) { const { data, error } = await sb.rpc('set_friends_allowed', { p_pin: pin, p_on: !!on }); if (error) throw error; return data; },
+  async adminReports(all) { const { data, error } = await sb.rpc('admin_reports', { p_all: !!all }); if (error) throw error; return data || []; },
+  async adminReportDone(id) { const { error } = await sb.rpc('admin_report_done', { p_id: id }); if (error) throw error; },
+  async adminRemoveFriendship(x, y) { const { error } = await sb.rpc('admin_remove_friendship', { p_x: x, p_y: y }); if (error) throw error; },
+  async adminSetChatPaused(id, paused) { const { error } = await sb.rpc('admin_set_chat_paused', { p_user: id, p_paused: !!paused }); if (error) throw error; },
   // ---- parent e-mail consent (under 13) ----
   async requestParentConsent(email) { const { data, error } = await sb.rpc('request_parent_consent', { p_email: email }); if (error) throw error; return data || {}; },
   // Levels, badges and the Today's challenge streak (supabase/035). Before 035 is run these fail and the page uses this device only.

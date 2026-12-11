@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="preview/app.css?v=20261210233323">
+<link rel="stylesheet" href="preview/app.css?v=20261211072614">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en","@id":"https://zanycade.com/#website","alternateName":"Zanycade games","publisher":{"@id":"https://zanycade.com/#org"}},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":{"@type":"ImageObject","url":"https://zanycade.com/img/app/icon-512.png","width":512,"height":512},"email":"hello@zanycade.com","@id":"https://zanycade.com/#org","description":"Zanycade (zanycade.com) is a free website of original browser games made by kids, with no ads and nothing to buy. Kids can send in games they make, and a learning mode lets practice in math and vocabulary games earn play time."}]}</script>
 </head>
 <body>
@@ -53,6 +53,7 @@
       <a href="#/studio" data-nav="studio"><span aria-hidden="true">🛠️</span>Studio</a>
       <a href="#/avatar" data-nav="avatar"><span aria-hidden="true">🤖</span>Avatar</a>
       <a href="#/about" data-nav="about"><span aria-hidden="true">💡</span>About</a>
+      <a href="#/friends" data-nav="friends" id="nav-friends" hidden><span aria-hidden="true">👥</span>Friends<b class="fr-badge" id="fr-badge" hidden></b></a>
     </nav>
     <div class="acct">
       <button class="acct-btn" id="acct-btn" aria-haspopup="dialog"><span aria-hidden="true">👤</span><span id="acct-label">Sign in</span></button>
@@ -61,6 +62,7 @@
         <a href="#/my">❤️ My Games &amp; records</a>
         <a href="#/avatar">🤖 My avatar</a>
         <a href="#/submit">📤 Submit a game</a>
+        <a href="#/friends" id="menu-friends" hidden>👥 Friends &amp; chat</a>
         <a href="#/admin" id="admin-link" hidden>🔑 Admin page</a>
         <button id="signout-btn">↩ Sign out</button>
       </div>
@@ -185,6 +187,7 @@
       <h2>Your account</h2>
       <dl class="acct-facts"><div><dt>ID</dt><dd id="ma-id"></dd></div><div><dt>Nickname</dt><dd id="ma-nick"></dd></div><div><dt>Age</dt><dd id="ma-age"></dd></div></dl>
       <div class="learn-acct" id="ma-learn"><b>Learning mode:</b> <span id="ma-learn-state">…</span> <span id="ma-coins"></span> <button class="btn ghost tiny" id="ma-learn-btn" hidden></button> <button class="btn ghost tiny" id="ma-limits-btn" hidden>Daily limit (parent PIN)</button> <button class="btn ghost tiny" id="ma-pin-forgot" hidden>Forgot the PIN?</button> <a href="learning.html" target="_blank" rel="noopener">How it works</a></div>
+      <div class="learn-acct" id="ma-friends" hidden><b>Friends &amp; chat:</b> <span id="ma-friends-state">…</span> <button class="btn ghost tiny" id="ma-friends-btn" hidden></button></div>
       <div class="learn-acct" id="ma-recovery" hidden><b>Recovery email:</b> <span id="ma-recovery-state">…</span> <button class="btn ghost tiny" id="ma-recovery-add" hidden>Add</button> <button class="btn ghost tiny" id="ma-recovery-code" hidden>Enter code</button> <button class="btn ghost tiny" id="ma-recovery-del" hidden>Remove</button></div>
       <details class="danger-zone"><summary>Delete my account</summary>
       <p class="note">Want to leave Zanycade? Deleting your account removes your ID, nickname, age, saved games and play records for good.</p>
@@ -297,6 +300,11 @@
   </section>
 
   <!-- ADMIN -->
+  <section id="v-friends" class="view" hidden>
+    <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph" id="fr-title">Friends</h2><span class="count" id="fr-count"></span></div>
+    <div id="fr-body"><p class="note">Loading…</p></div>
+  </section>
+
   <section id="v-admin" class="view" hidden>
     <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">Admin</h2><button class="btn ghost" id="adm-refresh">↻ Refresh</button></div>
     <div class="empty" id="adm-denied" hidden><img src="img/app/icon-512.png" alt=""><div><h2>Admins only</h2><p>Sign in with an admin account to see this page.</p></div></div>
@@ -304,6 +312,7 @@
       <p class="note" id="adm-level"></p>
       <div class="stats" id="adm-stats"></div>
       <section class="panel" id="adm-wait-wrap" hidden><h2>👪 Under-13 accounts waiting for a parent’s OK <span class="count" id="adm-wait-count"></span></h2><p class="note">They can already play. Leaderboards, online play and sending in games stay off until you approve them, after checking with their parent.</p><ul class="sub-list" id="adm-wait"></ul></section>
+      <section class="panel" id="adm-fr-wrap" hidden><h2>🚩 Chat reports <span class="count" id="adm-fr-count"></span></h2><p class="note">Players reported these. Pause chat for a player, end a friendship, or mark a report as handled.</p><ul class="sub-list" id="adm-fr"></ul></section>
       <section class="panel" id="adm-cmt-wrap" hidden><h2>💬 Ideas waiting for a check <span class="count" id="adm-cmt-count"></span></h2><p class="note">Ideas from players under 13 show only after you check them. Hide anything with personal details or unkind words.</p><ul class="sub-list" id="adm-cmt"></ul></section>
       <div class="adm-cols">
         <section class="panel"><h2>Most played games</h2><ul class="bars" id="adm-games"></ul></section>
@@ -514,8 +523,9 @@ Other players never see it.</p>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="preview/avatar.js?v=20261210233323"></script>
-<script src="preview/account.js?v=20261210233323"></script>
-<script src="preview/app.js?v=20261210233323"></script>
+<script src="preview/avatar.js?v=20261211072614"></script>
+<script src="preview/account.js?v=20261211072614"></script>
+<script src="preview/friends.js?v=20261211072614"></script>
+<script src="preview/app.js?v=20261211072614"></script>
 </body>
 </html>
