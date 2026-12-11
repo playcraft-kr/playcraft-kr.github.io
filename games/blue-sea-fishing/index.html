@@ -1379,7 +1379,7 @@ function movePlayer(dt){
   let ix=0,iz=0;const fighting=st==='fight'||st==='land';if(!fighting){if(keys.KeyW||keys.ArrowUp)iz+=1;if(keys.KeyS||keys.ArrowDown)iz-=1;if(keys.KeyA)ix-=1;if(keys.KeyD)ix+=1;
   if(keys.ArrowLeft)pl.yaw+=dt*1.8;if(keys.ArrowRight)pl.yaw-=dt*1.8}
   if(fighting&&fight){const f=fight.f;const ty=Math.atan2(-(f.x-pl.x),-(f.z-pl.z));pl.yaw+=angDiff(ty,pl.yaw)*Math.min(1,dt*2)}
-  if(noLock&&!softLock&&!isTouch&&!rDrag&&mx>=0&&!modalOpen()&&my>70){const ex=mx/W;if(ex<.06)pl.yaw+=dt*1.6*(1-ex/.06);if(ex>.94)pl.yaw-=dt*1.6*((ex-.94)/.06)}
+  if(noLock&&!isTouch&&!rDrag&&mx>=0&&!modalOpen()&&(softLock||my>70)){const ex=mx/W;if(ex<.06)pl.yaw+=dt*1.6*(1-ex/.06);if(ex>.94)pl.yaw-=dt*1.6*((ex-.94)/.06)}
   if(stick.on&&!fighting){ix+=stick.x;iz+=-stick.y}
   const mag=Math.hypot(ix,iz);if(mag>1){ix/=mag;iz/=mag}
   pl.mt=iz>.5?(pl.mt||0)+dt:0;const run=pl.mt>1.2||(stick.on&&Math.hypot(stick.x,stick.y)>.95);
@@ -1871,23 +1871,26 @@ function closeModal(m){m.classList.remove('on');if(m.id==='tut'){save.tut=1;pers
 const modalOpen=()=>!!document.querySelector('.modal.on');
 
 /* ---------- 포인터 잠금, 마우스, 터치 ---------- */
-let locked=false,noLock=isTouch,rDrag=false;
-let lockClick=false;function lockNow(click){if(noLock||isTouch)return;lockClick=!!click;try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{if(click)fallback()})}catch(e){if(click)fallback()}if(click)setTimeout(()=>{if(!locked&&!document.pointerLockElement&&!modalOpen())fallback()},900)}
+let locked=false,noLock=isTouch||!(HTMLCanvasElement.prototype.requestPointerLock),rDrag=false;
+let lockClick=false;function lockNow(click){if(noLock||isTouch)return;lockClick=!!click;wantLock=true;userOff=false;try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{if(click)lockFailed()})}catch(e){if(click)lockFailed()}}
+/* A refused lock (e.g. clicked again right after Esc) is not the end: the next click tries again. */
+let lfT=0;function lockFailed(){if(locked||modalOpen())return;const n=performance.now();if(n-lfT<1500)return;lfT=n;toast('Click the game to lock the mouse','Then move the mouse to look around')}
 let lockTries=0;
-function fallback(){if(noLock)return;noLock=true;softLock=true;wantLock=true;updSL();toast('Shift lock on','Move the mouse to look around · Shift toggles it')}
+function fallback(){if(noLock&&softLock)return;noLock=true;softLock=true;wantLock=true;updSL();toast('Shift lock on','Move the mouse to look around · Shift toggles it')}
 let softLock=false,wantLock=false,userOff=false;
 function updSL(){const on=locked||softLock;const e=$('#slock');e.classList.toggle('on',on);e.textContent=on?'Shift lock on · Shift':'Shift lock off · Shift';cv.style.cursor=softLock?'none':'';$('#cross').style.display=on||isTouch?'':'none'}
 function toggleShiftLock(){if(isTouch)return;initAudio();if(locked||softLock){wantLock=false;softLock=false;userOff=true;unlock();updSL();toast('Shift lock off','Mouse is free · you can also drag with the right button to look');return}
-  wantLock=true;userOff=false;if(!noLock){try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}setTimeout(()=>{if(!locked){softLock=true;updSL()}},350)}else softLock=true;updSL();toast('Shift lock on','Move the mouse to look around')}
+  wantLock=true;userOff=false;if(!noLock){lockNow(true);updSL();return}softLock=true;updSL();toast('Shift lock on','Move the mouse to look around')}
 function unlock(){if(document.pointerLockElement)try{document.exitPointerLock()}catch(e){}if(softLock){softLock=false;cv.style.cursor=''}}
 function relock(){if(modalOpen()||isTouch)return;if(!noLock)lockNow(false);else if(wantLock){softLock=true;updSL()}}
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===cv;if(!locked)release();else{lockTries=0;wantLock=true;softLock=false}updSL()});
-document.addEventListener('pointerlockerror',()=>{if(lockClick)fallback()});
+document.addEventListener('pointerlockerror',()=>{if(lockClick)lockFailed()});
 const SENS=[[.55,'Slow'],[1,'Normal'],[1.6,'Fast']];const look=(dx,dy,k)=>{if(st!=='fight')k*=SENS[save.sensI??1][0];if(st==='fight'){mouseSteer=clamp(mouseSteer+dx*k*1.6,-1.2,1.2);return}if(st==='land')return;pl.yaw-=dx*k;pl.pitch=clamp(pl.pitch-dy*k,-1.35,1.25)};
 cv.addEventListener('mousedown',e=>{if(modalOpen()||isTouch)return;e.preventDefault();cv.focus();
   if(e.button===2){rDrag=true;return}
   if(e.button!==0)return;
   if(!locked&&!noLock&&!userOff){initAudio();lockNow(true);return}
+  if(!locked&&noLock&&wantLock&&!softLock){softLock=true;updSL()}
   press()});
 addEventListener('mouseup',e=>{if(e.button===2)rDrag=false;if(e.button===0&&!isTouch)release()});
 let mx=-1,my=-1;addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;if(locked)look(e.movementX,e.movementY,.0022);else if(softLock&&!modalOpen())look(e.movementX,e.movementY,.003);else if(noLock&&rDrag)look(e.movementX,e.movementY,.004)});
