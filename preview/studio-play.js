@@ -123,9 +123,15 @@
   // hiding only for things that don't come and go; collision only for plain solid things
   const canHide = t => !!TYPES[t] && !TYPES[t].char && !['coin', 'heart', 'chest', 'vanish', 'spawner', 'spawn', 'goal', 'check'].includes(t);
   const canPass = t => !!TYPES[t] && (TYPES[t].solid || !!TYPES[t].ramp) && !['move', 'vanish', 'jump', 'boost', 'lava', 'check', 'goal', 'spawn'].includes(t);
+  // tilting (leaning over sideways/forwards) only for things that don't walk, slide, get picked up or act as ramps/water
+  const canTilt = t => !!TYPES[t] && !TYPES[t].char && !TYPES[t].ramp && !['coin', 'heart', 'chest', 'spawn', 'check', 'goal', 'move', 'water', 'spawner'].includes(t);
+  // turn (b[5]) is in quarter turns: 0-3 are the old 90° steps; any angle is allowed, kept to whole degrees
+  const cleanTurn = r => { if (typeof r !== 'number' || !isFinite(r)) return 0; const d = ((Math.round(r * 90) % 360) + 360) % 360; return d / 90; };
+  const cleanTilt = v => { if (!Number.isInteger(v)) return 0; const d = ((v % 360) + 540) % 360 - 180; return d === -180 ? 180 : d; };
   function cleanProps(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
     const o = {};
+    const tx = cleanTilt(p.tx), tz = cleanTilt(p.tz); if (tx) o.tx = tx; if (tz) o.tz = tz;
     if (Number.isInteger(p.op) && p.op >= 10 && p.op < 100) o.op = p.op;
     if (['shiny', 'metal', 'glow'].includes(p.mat)) o.mat = p.mat;
     if (p.nc === true) o.nc = true;
@@ -173,7 +179,7 @@
     let [sx, sy, sz] = Array.isArray(b[7]) ? b[7] : [1, 1, 1]; const t = b[3];
     if (TYPES[t] && TYPES[t].char) sx = sz = sy;
     if (t === 'coin' || t === 'heart') sx = sy = sz = Math.max(sx, sy, sz);
-    const r = (b[5] || 0) % 2, ex = r ? sz : sx, ez = r ? sx : sz;
+    const r = Math.round(b[5] || 0) % 2, ex = r ? sz : sx, ez = r ? sx : sz;
     return { sx, sy, sz, ex, ey: sy, ez, cx: b[0] + (ex - 1) / 2, cz: b[2] + (ez - 1) / 2, big: sx > 1 || sy > 1 || sz > 1 };
   }
   function clean(w) {
@@ -186,13 +192,13 @@
       if (!Array.isArray(b) || o.blocks.length >= MAX) continue;
       const [x, y, z, t, c] = b; if (![x, y, z].every(n => Number.isInteger(n) && Math.abs(n) <= 200) || !TYPES[t]) continue;
       const k = x + ',' + y + ',' + z; if (seen.has(k)) continue; seen.add(k);
-      const nb = [x, y, z, t, Number.isInteger(c) && c >= 0 && c < COLORS.length ? c : 0, [0, 1, 2, 3].includes(b[5]) ? b[5] : 0];
+      const nb = [x, y, z, t, Number.isInteger(c) && c >= 0 && c < COLORS.length ? c : 0, cleanTurn(b[5])];
       nb.push(t === 'bot' ? sayText(b[6]) || 'Hi! Good luck!' : null);
       const sz = Array.isArray(b[7]) && b[7].length === 3 && b[7].every(n => Number.isInteger(n) && n >= 1 && n <= MAXS) ? b[7] : null;
       if (sz && sz.some(n => n > 1)) nb.push(sz.slice()); else if (t !== 'bot') nb.pop();
       // [8]: extra settings from the Studio inspector (see-through, material, no collision, hidden, no shadow)
       const pr = cleanProps(b[8]);
-      if (pr) { if (pr.hide && !canHide(t)) delete pr.hide; if (pr.nc && !canPass(t)) delete pr.nc; }
+      if (pr) { if (pr.hide && !canHide(t)) delete pr.hide; if (pr.nc && !canPass(t)) delete pr.nc; if (!canTilt(t)) { delete pr.tx; delete pr.tz; } }
       if (pr && Object.keys(pr).length) { while (nb.length < 8) nb.push(null); nb.push(pr); }
       o.blocks.push(nb);
     }
@@ -275,7 +281,7 @@
     return ch;
   }
   function place(me, b) {
-    const E = ext(b); me.rotation.y = (b[5] || 0) * Math.PI / 2;
+    const E = ext(b), pr = b[8] || {}; me.rotation.set((pr.tx || 0) * Math.PI / 180, (b[5] || 0) * Math.PI / 2, (pr.tz || 0) * Math.PI / 180);
     me.scale.set(E.sx, E.sy, E.sz); me.position.set(E.cx, b[1] + E.ey / 2, E.cz);
     me.userData.block = b; me.userData.base = [E.sx, E.sy, E.sz]; return me;
   }
@@ -970,8 +976,24 @@
       if (T.char) chars.push(newChar(t, me, b, E));
       if (!T.solid || pr.nc) continue;
       if (t === 'vanish') vanishers.push(s);
-      let [wx, hy, wz] = T.box || [1, 1, 1]; if ((b[5] || 0) % 2) [wx, wz] = [wz, wx];
-      const bx = { s, x0: E.cx - E.ex * wx / 2, x1: E.cx + E.ex * wx / 2, y0: y, y1: y + E.ey * hy, z0: E.cz - E.ez * wz / 2, z1: E.cz + E.ez * wz / 2 };
+      let [wx, hy, wz] = T.box || [1, 1, 1]; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
+      if (pr.tx || pr.tz) {
+        // tilted: bump into the box that holds the whole tilted thing (simple and safe, never fall through)
+        const eu = new THREE.Euler((pr.tx || 0) * Math.PI / 180, ang, (pr.tz || 0) * Math.PI / 180), v = new THREE.Vector3(), cy = y + E.sy / 2;
+        bx = { s, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 };
+        for (const ix of [-1, 1]) for (const iy of [0, 1]) for (const iz of [-1, 1]) {
+          v.set(ix * E.sx * wx / 2, -E.sy / 2 + iy * E.sy * hy, iz * E.sz * wz / 2).applyEuler(eu);
+          bx.x0 = Math.min(bx.x0, E.cx + v.x); bx.x1 = Math.max(bx.x1, E.cx + v.x); bx.y0 = Math.min(bx.y0, cy + v.y); bx.y1 = Math.max(bx.y1, cy + v.y); bx.z0 = Math.min(bx.z0, E.cz + v.z); bx.z1 = Math.max(bx.z1, E.cz + v.z);
+        }
+      } else if (Number.isInteger(r)) {
+        if (r % 2) [wx, wz] = [wz, wx];
+        bx = { s, x0: E.cx - E.ex * wx / 2, x1: E.cx + E.ex * wx / 2, y0: y, y1: y + E.ey * hy, z0: E.cz - E.ez * wz / 2, z1: E.cz + E.ez * wz / 2 };
+      } else {
+        // turned to any angle: a turned box (o), plus the square around it for the quick lookup
+        const o = { cx: E.cx, cz: E.cz, c: Math.cos(ang), s: Math.sin(ang), hx: E.sx * wx / 2, hz: E.sz * wz / 2 };
+        const rx = Math.abs(o.c) * o.hx + Math.abs(o.s) * o.hz, rz = Math.abs(o.s) * o.hx + Math.abs(o.c) * o.hz;
+        bx = { s, o, x0: E.cx - rx, x1: E.cx + rx, y0: y, y1: y + E.ey * hy, z0: E.cz - rz, z1: E.cz + rz };
+      }
       if (t === 'move') { s.ox = E.cx; s.bx = bx; movers.push(s); } else addBox(bx);
     }
     function newChar(t, me, b, E) {
@@ -1060,8 +1082,11 @@
       for (const s of movers) { const b = s.bx; if (b.x1 > x0 && b.x0 < x1 && b.y1 > y0 && b.y0 < y1 && b.z1 > z0 && b.z0 < z1) out.push(b); }
       return out;
     }
-    const floorAt = (x, z, y) => near(x - 0.05, y - 0.2, z - 0.05, x + 0.05, y + 0.05, z + 0.05).some(b => Math.abs(b.y1 - y) < 0.15);
-    const hit = (b, x, y, z) => x + HW > b.x0 && x - HW < b.x1 && y + HH > b.y0 && y < b.y1 && z + HW > b.z0 && z - HW < b.z1;
+    // a turned box: where (x, z) is in the box's own frame
+    const loc = (o, x, z) => { const dx = x - o.cx, dz = z - o.cz; return [dx * o.c - dz * o.s, dx * o.s + dz * o.c]; };
+    const inO = (o, x, z, pad) => { const [lx, lz] = loc(o, x, z); return Math.abs(lx) < o.hx + pad && Math.abs(lz) < o.hz + pad; };
+    const floorAt = (x, z, y) => near(x - 0.05, y - 0.2, z - 0.05, x + 0.05, y + 0.05, z + 0.05).some(b => Math.abs(b.y1 - y) < 0.15 && (!b.o || inO(b.o, x, z, 0.05)));
+    const hit = (b, x, y, z) => x + HW > b.x0 && x - HW < b.x1 && y + HH > b.y0 && y < b.y1 && z + HW > b.z0 && z - HW < b.z1 && (!b.o || inO(b.o, x, z, HW));
     // sideways: a block whose top is at (or just under) your feet is floor, not a wall
     const side = (b, x, y, z) => y + 0.05 < b.y1 && hit(b, x, y, z);
     // tiny ledges (the top of a ramp, a bridge) are stepped onto, not walls
@@ -1069,7 +1094,7 @@
     function rampFloor(x, z, py) {
       let best = null;
       for (const s of ramps) {
-        const E = s.E, r = s.b[5] || 0, dx = [0, 1, 0, -1][r], dz = [1, 0, -1, 0][r];
+        const E = s.E, a = (s.b[5] || 0) * Math.PI / 2, dx = Math.round(Math.sin(a) * 1e9) / 1e9, dz = Math.round(Math.cos(a) * 1e9) / 1e9;
         const ax = x - E.cx, az = z - E.cz, along = ax * dx + az * dz, across = ax * dz - az * dx;
         if (Math.abs(along) > E.sz / 2 || Math.abs(across) > E.sx / 2 + 0.2) continue;
         let u = Math.max(0, Math.min(1, along / E.sz + 0.5)); if (s.t === 'stairs') u = Math.min(1, Math.ceil(u * 4 - 1e-6) / 4);
@@ -1143,7 +1168,7 @@
       if (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
       for (const sp of spinners) sp.rotation.y += dt * 2.5;
       for (const tw of turners) tw.rotation.z += dt * 1.2;
-      for (const s of movers) { const nx = s.ox + Math.sin(t * 1.2) * 2; s.dx = nx - s.me.position.x; s.me.position.x = nx; const hw = (s.bx.x1 - s.bx.x0) / 2; s.bx.x0 = nx - hw; s.bx.x1 = nx + hw; }
+      for (const s of movers) { const nx = s.ox + Math.sin(t * 1.2) * 2; s.dx = nx - s.me.position.x; s.me.position.x = nx; const hw = (s.bx.x1 - s.bx.x0) / 2; s.bx.x0 = nx - hw; s.bx.x1 = nx + hw; if (s.bx.o) s.bx.o.cx = nx; }
       for (const s of vanishers) {
         const B = s.me.userData.base;
         if (s.timer > 0) { s.timer -= dt; const f = 0.85 + 0.15 * Math.max(0, s.timer / 0.8); s.me.scale.set(B[0] * f, B[1] * f, B[2] * f); if (s.timer <= 0) { s.on = false; s.me.visible = false; s.timer = -3; } }
@@ -1168,8 +1193,16 @@
         if (P.ground && P.ground.t === 'move' && P.ground.dx) P.x += P.ground.dx;
         // move one axis at a time and stop at things
         const list = near(P.x - 2, P.y - 2, P.z - 2, P.x + 2, P.y + 3, P.z + 2);
-        P.x += P.vx * dt; for (const b of list) if (P.vx && side(b, P.x, P.y, P.z) && !stepUp(b, list)) { P.x = P.vx > 0 ? b.x0 - HW - 1e-4 : b.x1 + HW + 1e-4; P.vx = 0; touch(b.s, false); }
-        P.z += P.vz * dt; for (const b of list) if (P.vz && side(b, P.x, P.y, P.z) && !stepUp(b, list)) { P.z = P.vz > 0 ? b.z0 - HW - 1e-4 : b.z1 + HW + 1e-4; P.vz = 0; touch(b.s, false); }
+        P.x += P.vx * dt; for (const b of list) if (P.vx && !b.o && side(b, P.x, P.y, P.z) && !stepUp(b, list)) { P.x = P.vx > 0 ? b.x0 - HW - 1e-4 : b.x1 + HW + 1e-4; P.vx = 0; touch(b.s, false); }
+        P.z += P.vz * dt; for (const b of list) if (P.vz && !b.o && side(b, P.x, P.y, P.z) && !stepUp(b, list)) { P.z = P.vz > 0 ? b.z0 - HW - 1e-4 : b.z1 + HW + 1e-4; P.vz = 0; touch(b.s, false); }
+        // things turned to any angle: push out the short way, along that thing's own sides
+        for (const b of list) if (b.o && side(b, P.x, P.y, P.z) && !stepUp(b, list)) {
+          const o = b.o; let [lx, lz] = loc(o, P.x, P.z); const px = o.hx + HW - Math.abs(lx), pz = o.hz + HW - Math.abs(lz);
+          let nx, nz; if (px < pz) { const g = Math.sign(lx) || 1; lx = g * (o.hx + HW + 1e-4); nx = g * o.c; nz = -g * o.s; } else { const g = Math.sign(lz) || 1; lz = g * (o.hz + HW + 1e-4); nx = g * o.s; nz = g * o.c; }
+          P.x = o.cx + o.c * lx + o.s * lz; P.z = o.cz - o.s * lx + o.c * lz;
+          const vn = P.vx * nx + P.vz * nz; if (vn < 0) { P.vx -= vn * nx; P.vz -= vn * nz; }
+          touch(b.s, false);
+        }
         P.y += P.vy * dt; P.ground = null;
         for (const b of list) if (hit(b, P.x, P.y, P.z)) {
           if (P.vy <= 0) { P.y = b.y1; P.vy = 0; P.ground = b.s; touch(b.s, true); } else { P.y = b.y0 - HH - 1e-4; P.vy = 0; touch(b.s, false); }
@@ -1274,9 +1307,10 @@
       chars: () => chars.map(c => ({ t: c.t, on: c.on, x: +c.x.toFixed(2), z: +c.z.toFixed(2), hp: c.hp })),
       press: (code, on) => { keys[code] = on; if (code === 'Space' && on) jumpQ = true; if (code === 'KeyF' && on) atkQ = true; },
       face: a => { P.face = a; },
+      angles: () => scene.children.filter(o => o.userData.block).map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
       net: () => ({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), face: +av.rotation.y.toFixed(2), spd: +Math.min(1, Math.hypot(P.vx, P.vz) / SPD).toFixed(2) }),
       peer, peerGone,
     };
   }
-  window.ZanyPlay = { ext, MAXS, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();

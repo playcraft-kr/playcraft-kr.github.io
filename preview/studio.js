@@ -162,6 +162,8 @@ window.ZanyStudio = (function () {
       aim(e); const d = ray.ray.direction, w0 = o.clone().sub(ray.ray.origin), b = a.dot(d), dd = a.dot(w0), ee = d.dot(w0), den = 1 - b * b;
       return Math.abs(den) < 1e-4 ? null : (b * ee - dd) / den;
     };
+    // which way the pointer is from the center, on the flat plane through it (degrees, counter-clockwise from above)
+    const angleAt = (e, o) => { aim(e); const d = ray.ray.direction, q = ray.ray.origin; if (Math.abs(d.y) < 1e-3) return null; const t = (o.y - q.y) / d.y; if (t <= 0) return null; return Math.atan2(-(q.z + d.z * t - o.z), q.x + d.x * t - o.x) * 180 / Math.PI; };
     const pts = new Map(); let down = null, moved = false, drag = null, pinch = null;
     cv.addEventListener('pointerdown', e => {
       cv.focus({ preventScroll: true });
@@ -170,7 +172,9 @@ window.ZanyStudio = (function () {
       const h = e.button === 0 && st.tool === 'select' && selBlock() && pickHandle(e);
       if (h) {
         const b = selBlock(), E = P().ext(b), o = new THREE.Vector3(E.cx, b[1] + E.ey / 2, E.cz), a = new THREE.Vector3(...h.axis || [0, 1, 0]);
-        drag = { h, b: b.slice(), o, a, t0: h.kind === 'rot' ? 0 : along(e, o, a), x0: e.clientX, step: 0 }; down = null; return;
+        drag = { h, b: b.slice(), o, a, t0: h.kind === 'rot' ? 0 : along(e, o, a), x0: e.clientX, step: 0 };
+        if (h.kind === 'rot') { drag.a0 = angleAt(e, o); drag.last = drag.a0; drag.turn = 0; }
+        down = null; return;
       }
       down = { x: e.clientX, y: e.clientY, id: e.pointerId, b: e.button, pan: e.button === 1 || e.button === 2 || e.shiftKey }; moved = false;
     });
@@ -182,7 +186,14 @@ window.ZanyStudio = (function () {
       }
       if (drag) {
         let step;
-        if (drag.h.kind === 'rot') step = Math.round((e.clientX - drag.x0) / 70);
+        if (drag.h.kind === 'rot') {
+          // turn smoothly to any whole degree; hold Shift to snap to 15° steps
+          const a = drag.a0 == null ? null : angleAt(e, drag.o);
+          if (a == null || drag.last == null) drag.turn = (e.clientX - drag.x0) * 0.6;
+          else { let d = a - drag.last; if (d > 180) d -= 360; if (d < -180) d += 360; drag.turn += d; drag.last = a; }
+          const base = Math.round((drag.b[5] || 0) * 90); let to = base + drag.turn; to = e.shiftKey ? Math.round(to / 15) * 15 : Math.round(to);
+          step = to - base;
+        }
         else { const t = along(e, drag.o, drag.a); if (t == null || drag.t0 == null) return; step = Math.round(t - drag.t0); }
         if (step !== drag.step) { drag.step = step; drag.nb = handleResult(drag.b, drag.h, step); previewBlock(drag.nb); }
         return;
@@ -224,7 +235,7 @@ window.ZanyStudio = (function () {
     else if (e.code === 'Digit1') setGizmo('move'); else if (e.code === 'Digit2') setGizmo('rot'); else if (e.code === 'Digit3') setGizmo('size');
     else if (e.code === 'KeyF') focusSel();
     else if (e.code === 'KeyG') toggleGrid();
-    else if (e.code === 'KeyR') { const b = selBlock(); if (b && st.tool === 'select') { const nb = b.slice(); nb[5] = ((b[5] || 0) + 1) % 4; replaceAt(sel, nb, 'Turned'); } else { st.rot = (st.rot + 1) % 4; ghostKey = ''; tools(); } }
+    else if (e.code === 'KeyR') { const by = e.shiftKey ? 15 : 90, b = selBlock(); if (b && st.tool === 'select') { const nb = b.slice(); nb[5] = P().cleanTurn((b[5] || 0) + by / 90); replaceAt(sel, nb, 'Turned'); } else { st.rot = P().cleanTurn(st.rot + by / 90); ghostKey = ''; tools(); } }
     else if (e.code === 'KeyW' || e.code === 'ArrowUp') { view.tx -= s * m; view.tz -= c * m; }
     else if (e.code === 'KeyS' || e.code === 'ArrowDown') { view.tx += s * m; view.tz += c * m; }
     else if (e.code === 'KeyA' || e.code === 'ArrowLeft') { view.tx -= c * m; view.tz += s * m; }
@@ -310,9 +321,9 @@ window.ZanyStudio = (function () {
   function handleResult(b, h, n) {
     const nb = b.slice();
     if (h.kind === 'move') { const i = { x: 0, y: 1, z: 2 }[h.name]; nb[i] = b[i] + n; if (nb[1] < 0) nb[1] = 0; }
-    else if (h.kind === 'rot') nb[5] = (((b[5] || 0) + n) % 4 + 4) % 4;
+    else if (h.kind === 'rot') nb[5] = P().cleanTurn((b[5] || 0) + n / 90);
     else {
-      const sz = Array.isArray(b[7]) ? b[7].slice() : [1, 1, 1], odd = (b[5] || 0) % 2, TT = T()[b[3]];
+      const sz = Array.isArray(b[7]) ? b[7].slice() : [1, 1, 1], odd = Math.round(b[5] || 0) % 2, TT = T()[b[3]];
       let i = h.name === 'y' ? 1 : (h.name === 'x') === !odd ? 0 : 2; if (TT.char) i = 1;
       sz[i] = Math.max(1, Math.min(P().MAXS, sz[i] + n)); while (nb.length < 8) nb.push(null); nb[7] = sz;
     }
@@ -329,7 +340,7 @@ window.ZanyStudio = (function () {
     const show = !!b && st.tool === 'select';
     gizmo.visible = show; selBox.visible = !!b;
     if (!b) return;
-    const E = P().ext(b); gizmo.position.set(E.cx, b[1] + E.ey / 2, E.cz);
+    const E = P().ext(b); gizmo.position.set(E.cx, b[1] + E.ey / 2, E.cz); gz.rot.rotation.y = (b[5] || 0) * Math.PI / 2;
     for (const k in gz) gz[k].visible = st.gizmo === k;
     // resize handles sit on the far faces so they grow the thing that way
     if (st.gizmo === 'size') gz.size.position.set(E.ex / 2, E.ey / 2, E.ez / 2).divideScalar(gizmo.scale.x || 1); else gz.size.position.set(0, 0, 0);
@@ -500,7 +511,13 @@ window.ZanyStudio = (function () {
     const sec = (title, ...kids) => h('section', { class: 'st-sec' }, h('h4', { text: title }), ...kids);
     const num = (label, v, lo, hi, set, id) => { const i = h('input', { type: 'number', min: String(lo), max: String(hi), step: '1', 'aria-label': label, ...(id ? { id } : {}) }); i.value = String(v); i.addEventListener('change', () => { const n = Math.round(+i.value); if (!Number.isFinite(n) || n < lo || n > hi) { i.value = String(v); ctx.toast(`${label}: ${lo} to ${hi}.`); return; } set(n); }); return h('label', { class: 'st-num' }, h('span', { text: label }), i); };
     const swatches = (cur, set, id) => h('div', { class: 'st-sw', ...(id ? { id } : {}) }, ...P().COLORS.map((c, i) => h('button', { class: 'av-dot', type: 'button', style: 'background:' + c, 'aria-label': 'Color ' + c, 'aria-pressed': String(cur === i), onclick: () => set(i) })));
-    const turns = (cur, set, id) => h('div', { class: 'st-seg', ...(id ? { id } : {}) }, ...[0, 1, 2, 3].map(r => h('button', { type: 'button', 'aria-pressed': String(cur === r), title: `Turn ${r * 90}°`, onclick: () => set(r) }, r * 90 + '°')));
+    // turn: quick 90° buttons plus any angle typed in degrees (stored as quarter turns)
+    const turns = (cur, set, id, nid) => {
+      const d = Math.round((cur || 0) * 90) % 360, i = h('input', { type: 'number', step: '1', 'aria-label': 'Turn (degrees)', id: nid }); i.value = String(d);
+      i.addEventListener('change', () => { const n = Math.round(+i.value); if (!Number.isFinite(n)) { i.value = String(d); return; } set(P().cleanTurn(n / 90)); });
+      return h('div', { class: 'st-turn', style: 'display:grid;gap:6px' }, h('div', { class: 'st-seg', ...(id ? { id } : {}) }, ...[0, 1, 2, 3].map(r => h('button', { type: 'button', 'aria-pressed': String(d === r * 90), title: `Turn ${r * 90}°`, onclick: () => set(r) }, r * 90 + '°'))),
+        h('label', { class: 'st-num st-deg' }, h('span', { text: 'Angle °' }), i));
+    };
     const tog = (label, on, set, id) => { const i = h('input', { type: 'checkbox', ...(id ? { id } : {}) }); i.checked = on; i.addEventListener('change', () => set(i.checked)); return h('label', { class: 'st-tog' }, i, h('span', { text: label })); };
     if (b) {
       const k0 = key(b[0], b[1], b[2]), t = TT[b[3]], pr = { ...(b[8] || {}) }, sz = Array.isArray(b[7]) ? b[7] : [1, 1, 1];
@@ -509,7 +526,8 @@ window.ZanyStudio = (function () {
       const rows = [
         h('div', { class: 'st-ihead' }, thumbs.get(b[3]) ? h('img', { src: thumbs.get(b[3]), alt: '', width: '40', height: '40' }) : h('span', { class: 'st-ico', text: t.icon }), h('div', {}, h('b', { text: t.name }), h('small', { text: `at ${b[0]}, ${b[1]}, ${b[2]}` }))),
         sec('Position', h('div', { class: 'st-xyz' }, num('X', b[0], -200, 200, n => edit(nb => { nb[0] = n; }, 'Moved'), 'st-px'), num('Y', b[1], 0, 200, n => edit(nb => { nb[1] = n; }, 'Moved'), 'st-py'), num('Z', b[2], -200, 200, n => edit(nb => { nb[2] = n; }, 'Moved'), 'st-pz'))),
-        sec('Turn', turns(b[5] || 0, r => edit(nb => { nb[5] = r; }, 'Turned'), 'st-irot')),
+        sec('Turn', turns(b[5] || 0, r => edit(nb => { nb[5] = r; }, 'Turned'), 'st-irot', 'st-irotn'),
+          ...(P().canTilt(b[3]) ? [h('div', { class: 'st-xyz st-tilt', style: 'grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px' }, num('Tilt X', pr.tx || 0, -180, 180, n => setPr('tx', P().cleanTilt(n) || undefined, 'Tilted:'), 'st-itx'), num('Tilt Z', pr.tz || 0, -180, 180, n => setPr('tz', P().cleanTilt(n) || undefined, 'Tilted:'), 'st-itz'))] : [])),
         sec(t.char ? 'Size' : 'Size (blocks)', h('div', { class: 'st-xyz' }, ...(t.char ? [num('Size', sz[1], 1, P().MAXS, n => edit(nb => { nb[7] = [n, n, n]; }, 'Resized'), 'st-sh')] : [num('W', sz[0], 1, P().MAXS, n => edit(nb => { nb[7] = [n, sz[1], sz[2]]; }, 'Resized'), 'st-sw-w'), num('H', sz[1], 1, P().MAXS, n => edit(nb => { nb[7] = [sz[0], n, sz[2]]; }, 'Resized'), 'st-sh'), num('D', sz[2], 1, P().MAXS, n => edit(nb => { nb[7] = [sz[0], sz[1], n]; }, 'Resized'), 'st-sd')]))),
         sec('Color', swatches(b[4], i => edit(nb => { nb[4] = i; }, 'Painted'), 'st-icol')),
         sec('Material', h('div', { class: 'st-seg', id: 'st-imat' }, ...MATS.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((pr.mat || '') === k), onclick: () => setPr('mat', k || undefined, 'Material:') }, n)))),
@@ -534,7 +552,7 @@ window.ZanyStudio = (function () {
     const rows = [h('h3', { class: 'st-ph', text: st.tool === 'build' ? 'Placing' : 'Nothing selected' })];
     if (st.tool === 'build' || st.tool === 'paint') {
       if (st.tool === 'build') rows.push(h('div', { class: 'st-ihead' }, thumbs.get(st.type) ? h('img', { src: thumbs.get(st.type), alt: '', width: '40', height: '40' }) : h('span', { class: 'st-ico', text: t.icon }), h('div', {}, h('b', { text: t.name }), h('small', { text: 'Click the world to place it' }))),
-        sec('Turn', turns(st.rot, r => { st.rot = r; ghostKey = ''; insp(); }, 'st-rot')),
+        sec('Turn', turns(st.rot, r => { st.rot = r; ghostKey = ''; insp(); }, 'st-rot', 'st-rotn')),
         sec('Size', h('div', { class: 'st-size', id: 'st-size' }, stepper(0, '↔ Wide'), stepper(1, '↕ Tall'), stepper(2, '⤢ Deep'), h('button', { class: 'st-tb', type: 'button', onclick: () => { st.size = (t.def || [1, 1, 1]).slice(); ghostKey = ''; insp(); } }, '↺ Normal size'))));
       rows.push(sec(st.tool === 'paint' ? 'Paint color' : 'Color', swatches(st.color, i => { st.color = i; ghostKey = ''; insp(); }, 'st-colors')));
     } else rows.push(h('p', { class: 'st-tip', text: st.tool === 'erase' ? 'Click things to erase them. Undo brings them back.' : 'Click a thing in the world or in the list below to change it. Pick something in the library to build.' }));
@@ -854,7 +872,8 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   }
   return { show: c => { wire(); return show(c); }, hide, _state: () => ({ world, worlds, st, player, net, sel, undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
+    _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
-    _handle: (kind, name) => { gizmo.updateMatrixWorld(true); let best = null; gz[kind].traverse(o => { const hh = o.userData.h; if (o.isMesh && hh && hh.name === name && o.material.visible !== false && (!best || (kind === 'rot' ? o.position.length() > best.position.length() : o.position.y > best.position.y)) && (kind !== 'move' || o.getWorldPosition(new THREE.Vector3()).sub(gizmo.position).dot(new THREE.Vector3(...hh.axis)) > 0)) best = o; }); if (!best) return null; const v = best.getWorldPosition(new THREE.Vector3()).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+    _handle: (kind, name) => { gizmo.updateMatrixWorld(true); let best = null; gz[kind].traverse(o => { const hh = o.userData.h; if (o.isMesh && hh && hh.name === name && o.material.visible !== false && (!best || (kind === 'rot' ? o.position.length() > best.position.length() : o.position.y > best.position.y)) && (kind !== 'move' || o.getWorldPosition(new THREE.Vector3()).sub(gizmo.position).dot(new THREE.Vector3(...hh.axis)) > 0)) best = o; }); if (!best) return null; const w = best.getWorldPosition(new THREE.Vector3()), v = w.clone().project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, w: { x: w.x, y: w.y, z: w.z }, c: { x: gizmo.position.x, y: gizmo.position.y, z: gizmo.position.z } }; },
     TEMPLATES };
 })();
