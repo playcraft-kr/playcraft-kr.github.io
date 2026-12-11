@@ -5,7 +5,7 @@
 'use strict';
 const ACC = window.Account;
 const Z = () => window.ZC;
-let ST = null, tab = 'all', LIST = [], chatWith = null, chatTimer = null, pollTimer = null, lastKey = '', searchT = null;
+let ST = null, lastUnread = null, tab = 'all', LIST = [], chatWith = null, chatTimer = null, pollTimer = null, lastKey = '', searchT = null;
 
 /* ---------- the same filter the server uses (a preview: the server's copy is what counts) ---------- */
 const HIDE = '[hidden for safety]';
@@ -54,6 +54,9 @@ async function refresh() {
   if (!signed()) ST = null;
   else { try { ST = await ACC.friendsStatus(); } catch { /* keep the last one */ } }
   const on = !!ST, n = on ? (+ST.requests || 0) + (+ST.unread || 0) : 0;
+  const un = on ? +ST.unread || 0 : null;
+  if (un && lastUnread !== null && un > lastUnread && !location.hash.startsWith('#/friends')) Z().toast('💬 New message! Open 👥 Friends → Chats to read it.');
+  lastUnread = un;
   const nav = document.getElementById('nav-friends'), menu = document.getElementById('menu-friends'), b = document.getElementById('fr-badge');
   if (nav) nav.hidden = !on; if (menu) menu.hidden = !on;
   if (b) { b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); }
@@ -67,7 +70,11 @@ const WHY = {
   parent_off: ['👪 Friends and chat are off', 'A parent can turn them on. On a grown-up’s phone or computer: My Games → Your account → Friends & chat, or the link in the parent email.', true],
   waiting: ['👪 Ask a parent first', 'Friends and chat open after your parent approves your account.', true],
   paused: ['⏸️ Your account is paused', 'Friends and chat are off while your account is paused.', false],
+  site_off: ['🌙 Friends and chat are resting', 'They are turned off for everyone for now. Your friends are still saved. Check back later!', false],
+  admin_off: ['🌙 Friends and chat are off for now', 'They are turned off on your account for now. You can still play every game.', false],
 };
+const chatOff = () => ST && (ST.chat_on === false || ST.chat_paused);
+const chatOffText = () => ST && ST.chat_on === false ? '🌙 Chat is resting for everyone right now. You can still read old messages.' : '⏸️ Chat is paused on your account for now. You can still see your friends.';
 const when = t => {
   if (!t) return ''; const d = new Date(t), now = new Date();
   return d.toDateString() === now.toDateString() ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -82,7 +89,7 @@ async function open(arg) {
   await refresh();
   const m = /^chat\/(.+)$/.exec(arg || '');
   if (m && ST && ST.why === 'ok') return openChat(m[1]);
-  if (['all', 'requests', 'find', 'blocked'].includes(arg)) tab = arg;
+  if (['all', 'chats', 'requests', 'find', 'blocked'].includes(arg)) tab = arg;
   $('#fr-title').textContent = 'Friends';
   draw();
 }
@@ -99,10 +106,22 @@ async function draw() {
   const friends = LIST.filter(f => f.status === 'friends'), inc = LIST.filter(f => f.status === 'pending' && f.incoming), out = LIST.filter(f => f.status === 'pending' && !f.incoming);
   $('#fr-count').textContent = `${friends.length} friend${friends.length === 1 ? '' : 's'}`;
   const tabBtn = (k, label, n) => h('button', { class: 'fr-tab' + (tab === k ? ' on' : ''), role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; draw(); } }, label, n ? h('b', { class: 'fr-badge', text: String(n) }) : null);
-  const tabs = h('div', { class: 'fr-tabs', role: 'tablist' }, tabBtn('all', 'Friends'), tabBtn('requests', 'Requests', inc.length), tabBtn('find', '🔍 Find'), tabBtn('blocked', 'Blocked'));
-  const note = ST.chat_paused ? h('p', { class: 'fr-warn', text: '⏸️ Chat is paused on your account for now. You can still see your friends.' }) : null;
+  const unread = friends.reduce((a, f) => a + (+f.unread || 0), 0);
+  const tabs = h('div', { class: 'fr-tabs', role: 'tablist' }, tabBtn('all', 'Friends'), tabBtn('chats', '💬 Chats', unread), tabBtn('requests', 'Requests', inc.length), tabBtn('find', '🔍 Find'), tabBtn('blocked', 'Blocked'));
+  const note = chatOff() ? h('p', { class: 'fr-warn', text: chatOffText() }) : null;
   let panel;
-  if (tab === 'all') panel = friends.length ? h('ul', { class: 'fr-list' }, ...friends.map(friendRow)) : empty('No friends yet', 'Find a player by their nickname and send a friend request.', h('button', { class: 'btn primary', onclick: () => { tab = 'find'; draw(); } }, '🔍 Find friends'));
+  if (tab === 'chats') {
+    const talked = friends.filter(f => f.last_at || +f.unread);
+    panel = friends.length ? h('div', {},
+      h('p', { class: 'note', text: 'Tap a friend to open your chat.' }),
+      h('ul', { class: 'fr-list fr-chats' }, ...[...talked, ...friends.filter(f => !talked.includes(f))].map(f => h('li', {},
+        h('a', { class: 'fr-chat-row', href: '#/friends/chat/' + f.id },
+          h('span', { class: 'fr-nick', text: '💬 ' + f.nickname }),
+          h('small', { class: 'note', text: f.last_at ? 'last message ' + when(f.last_at) : 'no messages yet · say hi!' }),
+          +f.unread ? h('b', { class: 'fr-badge', text: String(f.unread), title: 'new messages' }) : null)))))
+      : empty('No chats yet', 'You can chat with friends. Find a player by nickname, send a friend request, and chat once they accept.', h('button', { class: 'btn primary', onclick: () => { tab = 'find'; draw(); } }, '🔍 Find friends'));
+  }
+  else if (tab === 'all') panel = friends.length ? h('ul', { class: 'fr-list' }, ...friends.map(friendRow)) : empty('No friends yet', 'Find a player by their nickname and send a friend request.', h('button', { class: 'btn primary', onclick: () => { tab = 'find'; draw(); } }, '🔍 Find friends'));
   else if (tab === 'requests') panel = h('div', {},
     h('h3', { class: 'fr-h', text: 'Asked to be your friend' }),
     inc.length ? h('ul', { class: 'fr-list' }, ...inc.map(f => h('li', {}, h('span', { class: 'fr-nick', text: f.nickname }),
@@ -165,6 +184,7 @@ const SAY = {
   them_off: 'This player can’t add friends right now.', too_many: 'That’s a lot of requests. Try again tomorrow.', self: 'That’s you!',
   parent_off: 'Ask a parent to turn on friends first.', waiting: 'Ask a parent to approve your account first.', paused: 'Your account is paused.',
   declined: 'Request declined.', gone: 'That request isn’t there any more.',
+  site_off: 'Friends are resting for everyone right now.', admin_off: 'Friends are off on your account for now.',
 };
 async function addFriend(r, btn) {
   if (btn) btn.disabled = true;
@@ -203,19 +223,20 @@ const CHAT_WHY = {
   chat_paused: 'Chat is paused on your account for now.', not_friends: 'You can only chat with friends.', them_off: 'Your friend can’t chat right now.',
   empty: 'Type a message first.', too_long: 'That’s too long. Keep it under 200 letters.', slow_down: 'Slow down a little! Wait a minute, then send again.',
   parent_off: 'Ask a parent to turn on friends and chat first.', waiting: 'Ask a parent to approve your account first.', paused: 'Your account is paused.',
+  chat_site_off: 'Chat is resting for everyone right now.', site_off: 'Friends and chat are resting for everyone right now.', admin_off: 'Chat is off on your account for now.',
 };
 function stopChat() { clearInterval(chatTimer); chatTimer = null; chatWith = null; lastKey = ''; }
 async function openChat(id) {
   const { h, $ } = Z();
   if (!LIST.length) { try { LIST = await ACC.friendsList(); } catch {} }
   const f = LIST.find(x => x.id === id && x.status === 'friends');
-  if (!f) { tab = 'all'; location.hash = '#/friends'; return; }
+  if (!f) { tab = 'chats'; location.hash = '#/friends'; return; }
   chatWith = f;
   $('#fr-title').textContent = '💬 ' + f.nickname; $('#fr-count').textContent = '';
   const log = h('div', { class: 'fr-log', id: 'fr-log', 'aria-live': 'polite' }, h('p', { class: 'note', text: 'Loading…' }));
-  const inp = h('input', { id: 'fr-msg', class: 'ask-input', maxlength: '200', placeholder: ST.chat_paused ? 'Chat is paused' : 'Say something nice…', 'aria-label': 'Message to ' + f.nickname, autocomplete: 'off', disabled: !!ST.chat_paused });
+  const inp = h('input', { id: 'fr-msg', class: 'ask-input', maxlength: '200', placeholder: chatOff() ? (ST.chat_on === false ? 'Chat is resting for now' : 'Chat is paused') : 'Say something nice…', 'aria-label': 'Message to ' + f.nickname, autocomplete: 'off', disabled: !!chatOff() });
   const cnt = h('small', { class: 'note', id: 'fr-cnt', text: '0 / 200' }), prev = h('p', { class: 'fr-prev', id: 'fr-prev', hidden: true });
-  const send = h('button', { class: 'btn primary', id: 'fr-send', disabled: !!ST.chat_paused }, 'Send');
+  const send = h('button', { class: 'btn primary', id: 'fr-send', disabled: !!chatOff() }, 'Send');
   inp.addEventListener('input', () => {
     cnt.textContent = `${inp.value.length} / 200`;
     const c = filter(inp.value); prev.hidden = c === inp.value; prev.textContent = 'Others will see: ' + c;
@@ -234,9 +255,10 @@ async function openChat(id) {
   send.addEventListener('click', doSend);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); doSend(); } });
   $('#fr-body').replaceChildren(
-    h('div', { class: 'fr-chat-head' }, h('a', { class: 'btn ghost tiny', href: '#/friends' }, '← All friends'),
+    h('div', { class: 'fr-chat-head' }, h('a', { class: 'btn ghost tiny', href: '#/friends/chats' }, '← All chats'),
       h('span', { class: 'note', text: 'Be kind. Never share your real name, school, address, phone or other apps.' }),
       h('button', { class: 'btn ghost tiny', onclick: () => block(f) }, 'Block'), h('button', { class: 'btn ghost tiny', onclick: () => report(f) }, 'Report')),
+    chatOff() ? h('p', { class: 'fr-warn', text: chatOffText() }) : '',
     log, h('div', { class: 'fr-compose' }, inp, send), h('div', { class: 'fr-under' }, prev, cnt));
   await loadChat(true);
   chatTimer = setInterval(() => { if (!document.hidden && chatWith === f) loadChat(false); }, 4000);
@@ -265,9 +287,10 @@ async function renderAcct() {
   row.hidden = !st; if (!st) return;
   const { askText, askParent, toast } = Z(), stEl = document.getElementById('ma-friends-state'), btn = document.getElementById('ma-friends-btn');
   const on = st.why === 'ok', kid = !!(ACC.profile && ACC.profile.age && ACC.profile.age < 13);
-  stEl.textContent = on ? (st.chat_paused ? 'On (chat paused by an admin)' : `On · ${st.friends} friend${+st.friends === 1 ? '' : 's'}`) : st.why === 'parent_off' ? 'Off' : st.why === 'waiting' ? 'After your parent approves' : 'Paused';
+  stEl.textContent = on ? (st.chat_paused ? 'On (chat paused by an admin)' : st.chat_on === false ? `On · chat resting for everyone` : `On · ${st.friends} friend${+st.friends === 1 ? '' : 's'}`)
+    : st.why === 'parent_off' ? 'Off' : st.why === 'waiting' ? 'After your parent approves' : st.why === 'site_off' ? 'Resting for everyone for now' : st.why === 'admin_off' ? 'Off for now' : 'Paused';
   btn.hidden = true;
-  if (st.why === 'paused') return;
+  if (st.why === 'paused' || st.why === 'site_off' || st.why === 'admin_off') return;
   let ls = null; try { ls = await ACC.learnStatus(); } catch {}
   if (kid || !(ls && ls.has_pin)) {
     if (on && !kid) return; // 13+ without a parent PIN: on by default
@@ -284,9 +307,58 @@ async function renderAcct() {
   };
 }
 
+/* ---------- Admin level 3: switches for friends and chat (supabase/055) ---------- */
+const WHY_ADMIN = { ok: 'can use friends', parent_off: 'parent switch off', waiting: 'waiting for parent OK', paused: 'account paused', site_off: 'site switch off', admin_off: 'turned off by admin', noaccount: 'no account' };
+let admQ = '', admQT = null;
+async function renderSwitches(site) {
+  const wrap = document.getElementById('adm-frc-wrap'); if (!wrap) return;
+  if (!site || !site.can_change) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const { h, ask, toast } = Z();
+  const sw = (label, help, on, set) => h('div', { class: 'frc-row' },
+    h('span', { class: 't' }, h('b', { text: label }), h('small', { class: 'note', text: help })),
+    h('span', { class: 'pill ' + (on ? 'ok' : 'bad'), text: on ? 'ON' : 'OFF' }),
+    h('button', { class: 'btn ' + (on ? 'ghost' : 'primary') + ' tiny', onclick: async () => {
+      if (!(await ask(on ? `Turn ${label} OFF for everyone?` : `Turn ${label} back ON for everyone?`, on ? 'Turn off' : 'Turn on'))) return;
+      try { await set(!on); toast(`${label} is ${on ? 'off' : 'on'} for everyone.`); } catch { toast('Couldn’t change it.'); }
+      renderAdmin();
+    } }, on ? 'Turn off' : 'Turn on'));
+  const d = site.updated_at ? new Date(site.updated_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const inp = h('input', { type: 'search', id: 'adm-frc-q', class: 'ask-input', maxlength: '40', value: admQ, placeholder: 'Find a player by nickname or ID', 'aria-label': 'Find a player for friends and chat', autocomplete: 'off' });
+  const list = h('ul', { class: 'sub-list', id: 'adm-frc-list' }, h('li', { class: 'note', text: 'Loading…' }));
+  inp.addEventListener('input', () => { clearTimeout(admQT); admQT = setTimeout(() => { admQ = inp.value.trim(); drawPlayers(list); }, 350); });
+  document.getElementById('adm-frc').replaceChildren(
+    sw('Friends', 'Find players, friend requests and chat. Off = nobody can use any of it.', site.friends_on, v => ACC.adminSetFriendsSite(v, null)),
+    sw('Chat', 'Sending messages. Off = friends stay friends and can read old messages, but nobody can send.', site.chat_on, v => ACC.adminSetFriendsSite(null, v)),
+    d ? h('p', { class: 'note', text: `Last changed ${d}${site.updated_by ? ' by ' + site.updated_by : ''}.` }) : '',
+    h('h3', { class: 'hist-h', text: 'One player' }),
+    h('p', { class: 'note', text: 'Allow or deny friends for one player, or pause their chat. Deny always wins. Allow lets a 13+ player in even if a parent turned it off; for under 13 the parent’s switch must still be on.' }),
+    inp, list);
+  drawPlayers(list);
+}
+async function drawPlayers(list) {
+  const { h, ask, toast } = Z();
+  let rows; try { rows = await ACC.adminFriendsPlayers(admQ); } catch { list.replaceChildren(h('li', { class: 'note', text: 'Couldn’t load players.' })); return; }
+  if (!rows.length) { list.replaceChildren(h('li', { class: 'note', text: admQ ? 'No player found.' : 'No player has a special setting. Search to change one.' })); return; }
+  const seg = (r, label, cur, opts, act) => h('span', { class: 'seg', role: 'group', 'aria-label': `${label} for ${r.nickname}` }, h('small', { class: 'note', text: label + ' ' }),
+    ...opts.map(([v, t]) => h('button', { class: 'btn ghost tiny' + (cur === v ? ' on' : ''), 'aria-pressed': String(cur === v), onclick: async () => {
+      if (cur === v) return;
+      if (!(await ask(`${label} for ${r.nickname}: ${t}?`))) return;
+      try { await act(v); toast('Done.'); } catch { toast('Couldn’t change it.'); }
+      drawPlayers(list);
+    } }, t)));
+  list.replaceChildren(...rows.map(r => h('li', { class: 'frc-player' },
+    h('span', { class: 't' }, `${r.nickname} `, h('small', { text: `${r.username} · ${r.age == null ? 'age ?' : r.age < 13 ? 'under 13' : '13+'} · parent: ${r.parent_allowed ? 'on' : 'off'}${r.parent_set ? '' : ' (default)'} · now: ${WHY_ADMIN[r.why] || r.why}` })),
+    seg(r, 'Friends', r.admin_mode || 'default', [['default', 'Default'], ['allow', 'Allow'], ['deny', 'Deny']], v => ACC.adminSetFriendsPlayer(r.id, v)),
+    seg(r, 'Chat', r.chat_paused ? 'paused' : 'on', [['on', 'On'], ['paused', 'Paused']], v => ACC.adminSetChatPaused(r.id, v === 'paused')))));
+}
+
 /* ---------- Admin: chat reports ---------- */
 async function renderAdmin() {
+  let site = null; if (ACC.adminFriendsSite) { try { site = await ACC.adminFriendsSite(); } catch { site = null; } } // null until 055 is run
+  renderSwitches(site);
   const wrap = document.getElementById('adm-fr-wrap'); if (!wrap || !ACC.adminReports) return;
+  const canPause = !site || site.can_change; // after 055 only level 3 pauses chat
   const { h, ask, toast } = Z();
   let rows; try { rows = await ACC.adminReports(false); } catch { wrap.hidden = true; return; } // 054 not run yet
   if (!Array.isArray(rows)) { wrap.hidden = true; return; }
@@ -297,7 +369,7 @@ async function renderAdmin() {
     h('span', { class: 't' }, `${r.reporter} reported ${r.target}`,
       h('small', { text: `${d(r.created_at)} · reason: ${r.reason}` }),
       r.message_text ? h('small', { class: 'fr-quote', text: `message: “${r.message_text}”` }) : null),
-    h('button', { class: 'btn ghost tiny', onclick: async () => {
+    !canPause ? null : h('button', { class: 'btn ghost tiny', onclick: async () => {
       const to = !r.target_chat_paused;
       if (!(await ask(`${to ? 'Pause' : 'Turn back on'} chat for ${r.target}?`))) return;
       try { await ACC.adminSetChatPaused(r.target_id, to); toast('Done.'); } catch { toast('Couldn’t change it.'); } renderAdmin();

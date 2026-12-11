@@ -843,3 +843,11 @@ button.st-card{cursor:pointer}button.st-card:hover{border-color:var(--violet)}
 .fr-quote{display:block;font-style:italic;overflow-wrap:anywhere}
 .fr-compose .ask-input,#fr-q{font:inherit;font-size:17px;font-weight:600}
 @media (max-width:520px){.nav:has(#nav-friends:not([hidden])) a[data-nav="about"]{display:none}.nav a .fr-badge{position:absolute;margin:-30px 0 0 26px}.nav a{position:relative}}
+.frc-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(127,127,127,.2)}.frc-row .t{flex:1;display:flex;flex-direction:column;gap:2px}
+.frc-player{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.frc-player .t{flex:1 1 220px}.frc-player .seg .btn.on{background:var(--accent,#5b6cff);color:#fff}
+.fr-chats .fr-chat-row{display:flex;align-items:center;gap:10px;width:100%;text-decoration:none;color:inherit}.fr-chats .fr-chat-row .note{flex:1}
+#adm-frc-q{margin:6px 0 8px;width:100%;max-width:420px}
+/* laptop widths: 7 nav links + account fit without a sideways scroll (icons hide, labels stay) */
+@media (min-width:861px) and (max-width:1279px){.nav{gap:2px}.nav a{padding:0 9px;font-size:15px;white-space:nowrap}.nav a>span[aria-hidden]{display:none}}
+@media (min-width:861px) and (max-width:1020px){.nav a{padding:0 7px;font-size:14px}.acct-btn #acct-label{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media (min-width:861px) and (max-width:940px){.nav a{padding:0 5px;font-size:13.5px}.nav{gap:0}}

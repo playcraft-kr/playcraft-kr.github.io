@@ -166,6 +166,11 @@ const Account = {
   async adminReportDone(id) { const { error } = await sb.rpc('admin_report_done', { p_id: id }); if (error) throw error; },
   async adminRemoveFriendship(x, y) { const { error } = await sb.rpc('admin_remove_friendship', { p_x: x, p_y: y }); if (error) throw error; },
   async adminSetChatPaused(id, paused) { const { error } = await sb.rpc('admin_set_chat_paused', { p_user: id, p_paused: !!paused }); if (error) throw error; },
+  // ---- level 3 switches for friends and chat (supabase/055). These throw until 055 is run, and the Admin page then hides them. ----
+  async adminFriendsSite() { const { data, error } = await sb.rpc('admin_friends_site'); if (error) throw error; return data || null; },
+  async adminSetFriendsSite(friends, chat) { const { error } = await sb.rpc('admin_set_friends_site', { p_friends: friends == null ? null : !!friends, p_chat: chat == null ? null : !!chat }); if (error) throw error; },
+  async adminFriendsPlayers(q) { const { data, error } = await sb.rpc('admin_friends_players', { p_q: q || '' }); if (error) throw error; return data || []; },
+  async adminSetFriendsPlayer(id, mode) { const { error } = await sb.rpc('admin_set_friends_player', { p_user: id, p_mode: mode }); if (error) throw error; },
   // ---- parent e-mail consent (under 13) ----
   async requestParentConsent(email) { const { data, error } = await sb.rpc('request_parent_consent', { p_email: email }); if (error) throw error; return data || {}; },
   // Levels, badges and the Today's challenge streak (supabase/035). Before 035 is run these fail and the page uses this device only.
