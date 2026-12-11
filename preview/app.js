@@ -1662,7 +1662,18 @@ $('#game-form').addEventListener('submit', async e => {
   try {
     await ACC.submitGame({ title, description: desc, category: gCat.value, multiplayer: $('#g-mp-in').checked, file, cover });
     $('#game-form').reset(); toast('Sent! An admin will check your game soon. 🎉'); location.hash = '#/my';
-  } catch (x) { say((x && x.message && !/fetch|network/i.test(x.message)) ? x.message : 'We couldn’t send your game. Check your internet and try again.'); }
+  } catch (x) {
+    // Kid-friendly sentence first, then the real reason in small text so a grown-up can tell us what happened.
+    const net = ACC.isNetErr(x), msg = String((x && x.message) || '').trim();
+    const why = [x && x.name, x && (x.statusCode || x.status || x.code), msg].filter(Boolean).join(' · ');
+    const main = net ? 'We couldn’t reach the Zanycade game server. Check your internet and try again. Some school or home filters block it, so another Wi‑Fi or browser may work.'
+      : /jwt|token|expired|unauthori/i.test(msg) ? 'Your sign-in ran out. Sign out, sign in again, then send your game.'
+      : /row-level security|policy/i.test(msg) ? (ACC.limited ? 'A parent needs to OK your account before you can send games.' : 'Your account can’t send games right now. Ask a parent or the admin.')
+      : /exceeded|too large|payload|413/i.test(why) ? 'The file is too big. Game files and covers must be under 2 MB.'
+      : /mime|content type|invalid.*type/i.test(why) ? 'That file type isn’t allowed. Send an .html game and a PNG, JPG or WebP cover.'
+      : msg && !/violates|constraint|duplicate key/i.test(msg) ? msg : 'We couldn’t send your game. Try again in a minute.';
+    err.textContent = main; if (why) err.append(h('small', { style: 'display:block;opacity:.7;margin-top:4px;font-size:12px', text: 'Reason: ' + why.slice(0, 160) })); err.hidden = false;
+  }
   go.disabled = false; go.textContent = '📤 Send for review';
 });
 // My Games: send a new version of my published game. It waits for an owner; everyone keeps playing the current one until then.

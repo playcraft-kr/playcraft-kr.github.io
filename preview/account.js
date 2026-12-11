@@ -19,6 +19,8 @@ const Account = {
   // 게임끼리 실시간으로 만나는 채널용 (방송 채널만 사용)
   // under-13 accounts waiting for a parent's OK: no online play, nothing on leaderboards
   get limited() { return !!(profile && profile.approved === false); },
+  // True when an error means the request never reached the server (Chrome: Failed to fetch, Safari: Load failed, Firefox: NetworkError).
+  isNetErr(e) { const m = `${(e && e.name) || ''} ${(e && e.message) || ''}`; return !e || !String((e && e.message) || '').trim() || /fetch|network|load failed|timed? ?out|aborted|StorageUnknownError/i.test(m); },
   get realtime() { return sb && !(profile && profile.approved === false) ? { channel: (...a) => sb.channel(...a), removeChannel: c => sb.removeChannel(c) } : null; },
   onChange(fn) { listeners.add(fn); },
 
@@ -205,13 +207,25 @@ const Account = {
     const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'game';
     const slug = (/^[a-z0-9]/.test(base) ? base : 'g-' + base) + '-' + Math.random().toString(36).slice(2, 6);
     const dir = `${user.id}/${slug}`;
-    const up = await sb.storage.from('submissions').upload(`${dir}/game.html`, file, { contentType: 'text/html', upsert: false });
-    if (up.error) throw up.error;
+    // One retry after a network hiccup (Chrome "Failed to fetch", Safari "Load failed") or an expired sign-in.
+    // If the first try actually got through, the retry says "already exists": that counts as sent.
+    const send = async (path, body, type) => {
+      const go = () => sb.storage.from('submissions').upload(path, body, { contentType: type, upsert: false });
+      let r = await go();
+      const net = r.error && Account.isNetErr(r.error);
+      if (r.error && (net || /jwt|token|expired|unauthori/i.test(r.error.message || ''))) {
+        if (!net) { try { await sb.auth.refreshSession(); } catch {} }
+        await new Promise(ok => setTimeout(ok, 1200));
+        r = await go();
+        if (r.error && /exist|duplicate/i.test(r.error.message || '')) r = { error: null };
+      }
+      if (r.error) throw r.error;
+    };
+    await send(`${dir}/game.html`, file, 'text/html');
     let coverPath = null;
     if (cover) {
       const ext = (cover.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-      const c = await sb.storage.from('submissions').upload(`${dir}/cover.${ext}`, cover, { contentType: cover.type, upsert: false });
-      if (c.error) throw c.error; coverPath = `${dir}/cover.${ext}`;
+      await send(`${dir}/cover.${ext}`, cover, cover.type); coverPath = `${dir}/cover.${ext}`;
     }
     const { error } = await sb.from('community_games').insert({ slug, title, description, category, multiplayer, file_path: `${dir}/game.html`, cover_path: coverPath });
     if (error) { await sb.storage.from('submissions').remove([`${dir}/game.html`].concat(coverPath ? [coverPath] : [])); throw error; }
