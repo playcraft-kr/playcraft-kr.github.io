@@ -49,8 +49,90 @@
     fighter: { name: 'Fighter', icon: '🤺', solid: false, char: true, group: 'chars' },
     spawner: { name: 'Enemy portal', icon: '🌀', solid: false, group: 'chars' },
     bot: { name: 'Talking bot', icon: '🤖', solid: false, char: true, group: 'chars' },
+    // ---- asset library (v3): designed models. def: the size they are placed at; c: their starting color; tags: search words ----
+    grass: { name: 'Grass', icon: '🟩', solid: true, c: 0, tags: 'ground lawn field' },
+    dirt: { name: 'Dirt', icon: '🟫', solid: true, c: 12, tags: 'ground soil mud' },
+    sand: { name: 'Sand', icon: '🏖️', solid: true, c: 11, tags: 'ground beach desert' },
+    snow: { name: 'Snow', icon: '❄️', solid: true, c: 13, tags: 'ground winter ice' },
+    stone: { name: 'Stone', icon: '🪨', solid: true, c: 14, tags: 'ground cobble rock floor' },
+    brick: { name: 'Brick', icon: '🧱', solid: true, c: 8, tags: 'wall bricks' },
+    planks: { name: 'Wood planks', icon: '🪵', solid: true, c: 12, tags: 'wood floor boards' },
+    cottage: { name: 'Cottage', icon: '🏡', solid: true, group: 'build', def: [4, 4, 4], c: 11, tags: 'house home building' },
+    shop: { name: 'Shop', icon: '🏪', solid: true, group: 'build', def: [4, 4, 3], c: 3, tags: 'store market building' },
+    apartment: { name: 'Apartments', icon: '🏢', solid: true, group: 'build', def: [4, 8, 4], c: 8, tags: 'flats city building tall' },
+    tower: { name: 'Glass tower', icon: '🏙️', solid: true, group: 'build', def: [3, 8, 3], c: 2, tags: 'skyscraper city office tall' },
+    school: { name: 'School', icon: '🏫', solid: true, group: 'build', def: [6, 4, 4], c: 7, tags: 'building clock' },
+    keep: { name: 'Castle tower', icon: '🏰', solid: true, group: 'build', def: [3, 6, 3], c: 14, box: [0.9, 1, 0.9], tags: 'castle turret medieval' },
+    rampart: { name: 'Castle wall', icon: '🧱', solid: true, group: 'build', def: [4, 3, 1], c: 14, tags: 'castle wall medieval fort' },
+    barn: { name: 'Barn', icon: '🛖', solid: true, group: 'build', def: [4, 4, 5], c: 7, tags: 'farm building' },
+    tent: { name: 'Tent', icon: '⛺', solid: true, group: 'build', def: [3, 2, 3], c: 8, box: [0.8, 0.6, 1], tags: 'camp camping' },
+    lighthouse: { name: 'Lighthouse', icon: '🗼', solid: true, group: 'build', def: [2, 7, 2], c: 7, box: [0.8, 1, 0.8], tags: 'sea beach tower' },
+    windmill: { name: 'Windmill', icon: '🌬️', solid: true, group: 'build', def: [3, 6, 3], c: 11, box: [0.75, 0.75, 0.75], tags: 'farm mill' },
+    well: { name: 'Well', icon: '🪣', solid: true, group: 'build', def: [2, 2, 2], c: 14, box: [0.85, 0.4, 0.85], tags: 'water village' },
+    birch: { name: 'Birch', icon: '🌳', solid: true, group: 'garden', def: [1, 3, 1], c: 0, box: [0.25, 1, 0.25], tags: 'tree forest' },
+    autumn: { name: 'Autumn tree', icon: '🍂', solid: true, group: 'garden', def: [2, 3, 2], c: 8, box: [0.2, 1, 0.2], tags: 'tree fall orange forest' },
+    snowpine: { name: 'Snowy pine', icon: '🎄', solid: true, group: 'garden', def: [2, 4, 2], c: 1, box: [0.2, 1, 0.2], tags: 'tree winter christmas forest' },
+    cactus: { name: 'Cactus', icon: '🌵', solid: true, group: 'garden', def: [1, 2, 1], c: 1, box: [0.5, 1, 0.5], tags: 'desert plant' },
+    tallgrass: { name: 'Tall grass', icon: '🌾', solid: false, group: 'garden', c: 0, tags: 'plant field weeds' },
+    sunflower: { name: 'Sunflower', icon: '🌻', solid: false, group: 'garden', def: [1, 2, 1], c: 10, tags: 'flower plant garden' },
+    pumpkin: { name: 'Pumpkin', icon: '🎃', solid: true, group: 'garden', c: 8, box: [0.8, 0.6, 0.8], tags: 'farm halloween vegetable' },
+    hedge: { name: 'Hedge', icon: '🟢', solid: true, group: 'garden', def: [2, 1, 1], c: 1, box: [1, 1, 0.8], tags: 'bush wall garden' },
+    log: { name: 'Log', icon: '🪵', solid: true, group: 'garden', def: [2, 1, 1], c: 12, box: [1, 0.7, 0.8], tags: 'wood tree forest' },
+    stump: { name: 'Tree stump', icon: '🪵', solid: true, group: 'garden', c: 12, box: [0.8, 0.5, 0.8], tags: 'wood tree forest' },
+    lilypad: { name: 'Lily pad', icon: '🪷', solid: false, group: 'garden', c: 1, tags: 'pond water flower' },
+    hill: { name: 'Hill', icon: '⛰️', solid: true, group: 'garden', def: [6, 2, 6], c: 0, box: [0.7, 0.75, 0.7], tags: 'ground grass land' },
+    mountain: { name: 'Mountain', icon: '🏔️', solid: true, group: 'garden', def: [6, 5, 6], c: 14, box: [0.5, 0.6, 0.5], tags: 'snow peak rock land' },
+    bench: { name: 'Bench', icon: '🪑', solid: true, group: 'props', def: [2, 1, 1], c: 12, box: [1, 0.5, 0.6], tags: 'park seat' },
+    streetlight: { name: 'Street light', icon: '🚦', solid: true, group: 'props', def: [1, 4, 1], c: 15, box: [0.2, 1, 0.2], tags: 'lamp road city' },
+    signpost: { name: 'Signpost', icon: '🪧', solid: true, group: 'props', def: [1, 2, 1], c: 10, box: [0.15, 1, 0.15], tags: 'sign arrow way' },
+    mailbox: { name: 'Mailbox', icon: '📫', solid: true, group: 'props', c: 3, box: [0.35, 1, 0.5], tags: 'post letter' },
+    trashcan: { name: 'Trash can', icon: '🗑️', solid: true, group: 'props', c: 14, box: [0.6, 0.9, 0.6], tags: 'bin garbage' },
+    cone: { name: 'Traffic cone', icon: '🔶', solid: true, group: 'props', c: 8, box: [0.5, 0.75, 0.5], tags: 'road' },
+    hydrant: { name: 'Fire hydrant', icon: '🧯', solid: true, group: 'props', c: 7, box: [0.4, 0.8, 0.4], tags: 'street city' },
+    fountain: { name: 'Fountain', icon: '⛲', solid: true, group: 'props', def: [3, 2, 3], c: 2, box: [0.95, 0.25, 0.95], tags: 'water park' },
+    campfire: { name: 'Campfire', icon: '🔥', solid: false, group: 'props', c: 8, tags: 'fire camp' },
+    flag: { name: 'Flag', icon: '🚩', solid: true, group: 'props', def: [1, 3, 1], c: 7, box: [0.15, 1, 0.15], tags: 'pole banner' },
+    umbrella: { name: 'Beach umbrella', icon: '⛱️', solid: true, group: 'props', def: [2, 2, 2], c: 6, box: [0.1, 1, 0.1], tags: 'beach parasol' },
+    picnic: { name: 'Picnic table', icon: '🧺', solid: true, group: 'props', def: [2, 1, 2], c: 12, box: [1, 0.5, 1], tags: 'park table' },
+    swings: { name: 'Swing set', icon: '🛝', solid: false, group: 'props', def: [3, 3, 2], c: 3, tags: 'playground park' },
+    bookshelf: { name: 'Bookshelf', icon: '📚', solid: true, group: 'house', def: [2, 2, 1], c: 12, box: [1, 1, 0.8], tags: 'books furniture' },
+    sofa: { name: 'Sofa', icon: '🛋️', solid: true, group: 'house', def: [2, 1, 1], c: 4, box: [1, 0.55, 1], tags: 'couch furniture' },
+    plant: { name: 'Potted plant', icon: '🪴', solid: true, group: 'house', c: 1, box: [0.5, 0.9, 0.5], tags: 'pot furniture' },
+    rug: { name: 'Rug', icon: '🟥', solid: false, group: 'house', def: [2, 1, 3], c: 6, tags: 'carpet floor furniture' },
+    car: { name: 'Car', icon: '🚗', solid: true, group: 'vehicles', def: [2, 2, 4], c: 7, box: [0.95, 0.6, 0.95], tags: 'vehicle road drive' },
+    truck: { name: 'Truck', icon: '🚚', solid: true, group: 'vehicles', def: [2, 3, 5], c: 3, box: [1, 0.85, 1], tags: 'vehicle lorry road' },
+    bus: { name: 'Bus', icon: '🚌', solid: true, group: 'vehicles', def: [3, 3, 7], c: 10, box: [0.85, 0.95, 1], tags: 'vehicle school road' },
+    motorbike: { name: 'Motorbike', icon: '🏍️', solid: true, group: 'vehicles', def: [1, 1, 2], c: 7, box: [0.5, 0.9, 0.95], tags: 'vehicle bike road' },
+    tractor: { name: 'Tractor', icon: '🚜', solid: true, group: 'vehicles', def: [2, 2, 3], c: 1, box: [1, 0.8, 1], tags: 'vehicle farm' },
+    boat: { name: 'Boat', icon: '🚤', solid: true, group: 'vehicles', def: [2, 1, 4], c: 13, box: [0.85, 0.7, 0.95], tags: 'vehicle water sea' },
+    plane: { name: 'Airplane', icon: '✈️', solid: true, group: 'vehicles', def: [6, 2, 6], c: 3, box: [0.95, 0.45, 0.95], tags: 'vehicle aircraft fly sky' },
+    rocket: { name: 'Rocket', icon: '🚀', solid: true, group: 'vehicles', def: [2, 6, 2], c: 7, box: [0.6, 1, 0.6], tags: 'space vehicle' },
+    dog: { name: 'Dog', icon: '🐕', solid: false, group: 'animals', c: 12, tags: 'pet puppy animal' },
+    cat: { name: 'Cat', icon: '🐈', solid: false, group: 'animals', c: 9, tags: 'pet kitten animal' },
+    cow: { name: 'Cow', icon: '🐄', solid: true, group: 'animals', def: [1, 1, 2], c: 13, box: [0.8, 0.9, 0.8], tags: 'farm animal' },
+    pig: { name: 'Pig', icon: '🐖', solid: false, group: 'animals', c: 6, tags: 'farm animal' },
+    sheep: { name: 'Sheep', icon: '🐑', solid: false, group: 'animals', c: 13, tags: 'farm animal wool' },
+    horse: { name: 'Horse', icon: '🐎', solid: true, group: 'animals', def: [1, 2, 2], c: 12, box: [0.6, 0.75, 0.8], tags: 'farm animal pony' },
+    chicken: { name: 'Chicken', icon: '🐔', solid: false, group: 'animals', c: 13, tags: 'farm bird animal' },
+    duck: { name: 'Duck', icon: '🦆', solid: false, group: 'animals', c: 10, tags: 'pond bird animal' },
+    bunny: { name: 'Bunny', icon: '🐇', solid: false, group: 'animals', c: 13, tags: 'rabbit pet animal' },
+    penguin: { name: 'Penguin', icon: '🐧', solid: false, group: 'animals', c: 15, tags: 'snow bird animal' },
   };
-  const GROUPS = [['blocks', 'Blocks'], ['house', 'House'], ['garden', 'Garden'], ['items', 'Things to pick up'], ['chars', 'Characters']];
+  const GROUPS = [['blocks', '🧱 Blocks'], ['build', '🏠 Buildings'], ['house', '🛋️ House'], ['garden', '🌳 Nature'], ['props', '🏙️ Town'], ['vehicles', '🚗 Vehicles'], ['animals', '🐶 Animals'], ['items', '🪙 Pick-ups'], ['chars', '🧟 Characters']];
+  // what each thing's extra settings can change (Studio inspector): see-through/material/shadow for all;
+  // hiding only for things that don't come and go; collision only for plain solid things
+  const canHide = t => !!TYPES[t] && !TYPES[t].char && !['coin', 'heart', 'chest', 'vanish', 'spawner', 'spawn', 'goal', 'check'].includes(t);
+  const canPass = t => !!TYPES[t] && (TYPES[t].solid || !!TYPES[t].ramp) && !['move', 'vanish', 'jump', 'boost', 'lava', 'check', 'goal', 'spawn'].includes(t);
+  function cleanProps(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    const o = {};
+    if (Number.isInteger(p.op) && p.op >= 10 && p.op < 100) o.op = p.op;
+    if (['shiny', 'metal', 'glow'].includes(p.mat)) o.mat = p.mat;
+    if (p.nc === true) o.nc = true;
+    if (p.hide === true) o.hide = true;
+    if (p.ns === true) o.ns = true;
+    return Object.keys(o).length ? o : null;
+  }
   const GAME_TYPES = {
     obby: { name: 'Obstacle course', icon: '🏃', blurb: 'Jump to the finish flag.' },
     adventure: { name: 'Adventure', icon: '🗺️', blurb: 'Explore, find treasure, beat enemies, reach the flag.' },
@@ -108,6 +190,10 @@
       nb.push(t === 'bot' ? sayText(b[6]) || 'Hi! Good luck!' : null);
       const sz = Array.isArray(b[7]) && b[7].length === 3 && b[7].every(n => Number.isInteger(n) && n >= 1 && n <= MAXS) ? b[7] : null;
       if (sz && sz.some(n => n > 1)) nb.push(sz.slice()); else if (t !== 'bot') nb.pop();
+      // [8]: extra settings from the Studio inspector (see-through, material, no collision, hidden, no shadow)
+      const pr = cleanProps(b[8]);
+      if (pr) { if (pr.hide && !canHide(t)) delete pr.hide; if (pr.nc && !canPass(t)) delete pr.nc; }
+      if (pr && Object.keys(pr).length) { while (nb.length < 8) nb.push(null); nb.push(pr); }
       o.blocks.push(nb);
     }
     return o;
@@ -193,8 +279,555 @@
     me.scale.set(E.sx, E.sy, E.sz); me.position.set(E.cx, b[1] + E.ey / 2, E.cz);
     me.userData.block = b; me.userData.base = [E.sx, E.sy, E.sz]; return me;
   }
-  // One thing, centered on its space. Shared by the Studio editor.
-  function makeBlock(THREE, b, cache, geo) {
+  // ---------- asset library models (v3) ----------
+  // Each model is drawn at its placed size (TYPES[t].def) in block units: y = 0 is the floor, x/z centered, front is +z.
+  function kit(THREE, cache, geo) {
+    const G = (k, f) => geo[k] || (geo[k] = f());
+    const M = (cl, o) => { const k = 'p' + cl + JSON.stringify(o || {}); return cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ color: cl, roughness: 0.75, ...(o || {}) })); };
+    const add = (p, g, m, x, y, z) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = true; q.receiveShadow = true; p.add(q); return q; };
+    const ub = G('U:box', () => new THREE.BoxGeometry(1, 1, 1));
+    return {
+      THREE, M,
+      b: (p, w, h, d, m, x, y, z) => { const q = add(p, ub, m, x, y, z); q.scale.set(w, h, d); return q; },
+      c: (p, rt, rb, h, m, x, y, z, n = 14) => add(p, G('U:c' + [rt, rb, h, n], () => new THREE.CylinderGeometry(rt, rb, h, n)), m, x, y, z),
+      s: (p, r, m, x, y, z) => add(p, G('U:s' + r, () => new THREE.SphereGeometry(r, 18, 12)), m, x, y, z),
+      i: (p, r, m, x, y, z, d = 0) => add(p, G('U:i' + [r, d], () => new THREE.IcosahedronGeometry(r, d)), m, x, y, z),
+      k: (p, r, h, m, x, y, z, n = 14) => add(p, G('U:k' + [r, h, n], () => new THREE.ConeGeometry(r, h, n)), m, x, y, z),
+      t: (p, R, r, m, x, y, z) => add(p, G('U:t' + [R, r], () => new THREE.TorusGeometry(R, r, 8, 22)), m, x, y, z),
+      half: (p, r, m, x, y, z) => add(p, G('U:h' + r, () => new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2)), m, x, y, z),
+      disc: (p, r, cut, m, x, y, z) => { const q = add(p, G('U:d' + [r, cut], () => new THREE.CircleGeometry(r, 20, cut / 2, Math.PI * 2 - cut)), m, x, y, z); q.rotation.x = -Math.PI / 2; return q; },
+      // a gable roof / tent: triangle across x, ridge along z, bottom at y
+      roof: (p, w, h, d, m, x, y, z) => { const q = add(p, G('U:roof', () => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0, 1); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); return g; }), m, x, y, z); q.scale.set(w, h, d); return q; },
+      // a flat shape seen from above ([x, z] points), raised h
+      slab: (p, pts, h, m, x, y, z) => add(p, G('U:sl' + pts.join() + ',' + h, () => { const s = new THREE.Shape(); pts.forEach(([a, c], i) => s[i ? 'lineTo' : 'moveTo'](a, -c)); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; }), m, x, y, z),
+      sh: (hex, f) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString(),
+      group: (p, x, y, z) => { const q = new THREE.Group(); q.position.set(x, y, z); p.add(q); return q; },
+    };
+  }
+  const PI = Math.PI, BOOKS = ['#e63946', '#3b82f6', '#ffd84d', '#2fbf71', '#7a4fd0', '#f26b3a', '#3fc6d9'];
+  function assetModel(t, k, g, col) {
+    const { b, c, s, i, M } = k, W = M('#ffffff'), DK = M('#2b2f3a'), WOOD = M('#8b5a2b'), GL = M('#9fd8ff', { roughness: 0.1, metalness: 0.2 }), TIRE = M('#22252c', { roughness: 0.9 }), HUB = M('#c9ced8', { metalness: 0.6, roughness: 0.3 });
+    const LIGHT = M('#fff3b0', { emissive: '#ffe08a', emissiveIntensity: 1 }), TAIL = M('#ff3b3b', { emissive: '#ff2020', emissiveIntensity: 0.8 }), BUMP = M('#3a3f4b');
+    const wheel = (x, y, z, r, w) => { c(g, r, r, w, TIRE, x, y, z, 18).rotation.z = PI / 2; c(g, r * 0.55, r * 0.55, w + 0.01, HUB, x, y, z, 12).rotation.z = PI / 2; };
+    const leaf = col === '#ffffff' ? '#2fbf71' : col;
+    switch (t) {
+      // ---- buildings ----
+      case 'cottage': {
+        const wall = M(col, { roughness: 0.9 }), rf = M('#c0452f', { roughness: 0.8 }), st = M('#9aa3b5');
+        b(g, 3.4, 2.3, 3.4, wall, 0, 1.15, 0); b(g, 3.6, 0.14, 3.6, W, 0, 2.33, 0); k.roof(g, 4, 1.5, 4, rf, 0, 2.4, 0);
+        b(g, 0.5, 1.1, 0.5, st, 1, 3.3, -0.7); b(g, 0.85, 1.45, 0.08, WOOD, 0, 0.73, 1.72); s(g, 0.05, M('#ffd84d', { metalness: 0.6 }), 0.28, 0.75, 1.78);
+        for (const x of [-1.05, 1.05]) { b(g, 0.9, 0.9, 0.06, W, x, 1.35, 1.71); b(g, 0.72, 0.72, 0.08, GL, x, 1.35, 1.72); b(g, 0.06, 0.72, 0.09, W, x, 1.35, 1.73); }
+        for (const sx of [-1, 1]) { b(g, 0.06, 0.9, 0.9, W, sx * 1.71, 1.35, 0); b(g, 0.08, 0.72, 0.72, GL, sx * 1.72, 1.35, 0); }
+        b(g, 0.9, 0.9, 0.06, W, 0, 1.35, -1.71); b(g, 0.72, 0.72, 0.08, GL, 0, 1.35, -1.72); b(g, 1.3, 0.14, 0.5, st, 0, 0.07, 1.95);
+        break;
+      }
+      case 'shop': {
+        const cc = M(col);
+        b(g, 3.6, 2.8, 2.6, M('#f5e6c8', { roughness: 0.9 }), 0, 1.4, 0); b(g, 3.8, 0.3, 2.8, cc, 0, 2.95, 0);
+        b(g, 2.36, 1.46, 0.06, W, -0.5, 1.15, 1.3); b(g, 2.2, 1.3, 0.08, GL, -0.5, 1.15, 1.31); b(g, 0.8, 1.7, 0.08, M(k.sh(col, 0.6)), 1.15, 0.85, 1.31);
+        for (let n = 0; n < 6; n++) b(g, 0.6, 0.06, 0.9, n % 2 ? W : cc, -1.5 + n * 0.6, 2.1, 1.7).rotation.x = 0.38;
+        b(g, 2.2, 0.45, 0.08, W, 0, 2.58, 1.33); b(g, 1.8, 0.14, 0.09, cc, 0, 2.58, 1.34);
+        break;
+      }
+      case 'apartment': {
+        const wall = M(col, { roughness: 0.9 }), trim = M('#f5e6c8'), gl = M('#bfe3ff', { roughness: 0.15, metalness: 0.2 });
+        b(g, 3.6, 7.5, 3.6, wall, 0, 3.75, 0); b(g, 3.8, 0.3, 3.8, trim, 0, 7.6, 0); b(g, 1, 0.35, 1, M('#9aa3b5'), 0.8, 7.9, -0.6);
+        for (const y of [2.3, 3.9, 5.5, 7.0]) {
+          b(g, 3.66, 0.1, 3.66, trim, 0, y - 0.75, 0);
+          for (const o of [-0.85, 0.85]) for (const sd of [-1, 1]) {
+            b(g, 0.7, 0.8, 0.08, gl, o, y, sd * 1.81); b(g, 0.85, 0.08, 0.14, trim, o, y - 0.45, sd * 1.84);
+            b(g, 0.08, 0.8, 0.7, gl, sd * 1.81, y, o); b(g, 0.14, 0.08, 0.85, trim, sd * 1.84, y - 0.45, o);
+          }
+        }
+        b(g, 1, 1.4, 0.08, GL, 0, 0.7, 1.81); b(g, 1.4, 0.08, 0.6, trim, 0, 1.5, 2.05);
+        break;
+      }
+      case 'tower': {
+        const gl = M(col, { roughness: 0.15, metalness: 0.45 }), fr = M('#e9eef7', { metalness: 0.4, roughness: 0.35 });
+        b(g, 2.6, 7.2, 2.6, gl, 0, 3.6, 0);
+        for (let n = 0; n < 9; n++) b(g, 2.68, 0.1, 2.68, fr, 0, 0.2 + n * 0.85, 0);
+        for (const x of [-1.3, 1.3]) for (const z of [-1.3, 1.3]) b(g, 0.16, 7.2, 0.16, fr, x, 3.6, z);
+        b(g, 0.08, 7.2, 2.66, fr, 0, 3.6, 0); b(g, 2.66, 7.2, 0.08, fr, 0, 3.6, 0);
+        b(g, 2, 0.5, 2, fr, 0, 7.45, 0); c(g, 0.04, 0.05, 0.9, DK, 0.4, 8.1, 0.4, 6); s(g, 0.07, M('#e63946', { emissive: '#e63946', emissiveIntensity: 1 }), 0.4, 8.55, 0.4);
+        b(g, 1, 1, 0.1, DK, 0, 0.5, 1.31);
+        break;
+      }
+      case 'school': {
+        const wall = M(col, { roughness: 0.9 }), trim = M('#f5e6c8');
+        b(g, 5.6, 2.6, 3.4, wall, 0, 1.3, 0); b(g, 5.8, 0.22, 3.6, trim, 0, 2.7, 0);
+        for (const x of [-2.1, -1.2, 1.2, 2.1]) { b(g, 0.65, 0.8, 0.08, GL, x, 1.55, 1.71); b(g, 0.8, 0.1, 0.12, trim, x, 1.1, 1.73); }
+        b(g, 1.2, 1.4, 0.08, WOOD, 0, 0.7, 1.71); b(g, 0.06, 1.4, 0.09, trim, 0, 0.7, 1.72); b(g, 1.6, 0.1, 0.7, trim, 0, 1.5, 1.95);
+        b(g, 1.3, 1.1, 1.3, wall, 0, 3.35, 0.4); c(g, 0.38, 0.38, 0.06, W, 0, 3.35, 1.08, 24).rotation.x = PI / 2;
+        b(g, 0.04, 0.28, 0.02, DK, 0, 3.45, 1.12); b(g, 0.2, 0.04, 0.02, DK, 0.08, 3.35, 1.12);
+        k.k(g, 1.05, 0.7, M('#3a3f4b'), 0, 4.25, 0.4, 4).rotation.y = PI / 4;
+        c(g, 0.03, 0.03, 1.4, W, 2.3, 3.4, -1, 6); b(g, 0.5, 0.32, 0.03, M('#3b82f6'), 2.56, 3.9, -1);
+        break;
+      }
+      case 'keep': {
+        const st = M(col, { roughness: 0.95, flatShading: true }), r = y => 1.3 - 0.15 * (y / 4.6);
+        c(g, 1.15, 1.3, 4.6, st, 0, 2.3, 0, 12); c(g, 1.4, 1.4, 0.35, st, 0, 4.75, 0, 12);
+        for (let n = 0; n < 8; n++) { const a = n / 8 * PI * 2; b(g, 0.42, 0.45, 0.42, st, Math.sin(a) * 1.22, 5.15, Math.cos(a) * 1.22).rotation.y = a; }
+        k.k(g, 1.05, 1.5, M('#7a4fd0'), 0, 5.67, 0, 12); c(g, 0.025, 0.025, 0.6, W, 0, 6.65, 0, 6); b(g, 0.35, 0.22, 0.02, M('#ffd84d'), 0.18, 6.85, 0);
+        b(g, 0.75, 1.2, 0.1, WOOD, 0, 0.6, 1.26); c(g, 0.375, 0.375, 0.1, WOOD, 0, 1.2, 1.26, 12).rotation.x = PI / 2;
+        for (const y of [2.2, 3.5]) { b(g, 0.16, 0.55, 0.1, DK, 0, y, r(y) + 0.02); for (const sd of [-1, 1]) b(g, 0.1, 0.55, 0.16, DK, sd * (r(y + 0.4) + 0.02), y + 0.4, 0); }
+        break;
+      }
+      case 'rampart': {
+        const st = M(col, { roughness: 0.95 }), d2 = M(k.sh(col, 0.8), { roughness: 0.95 });
+        b(g, 4, 2.3, 0.9, st, 0, 1.15, 0); b(g, 4.1, 0.2, 1, d2, 0, 2.35, 0);
+        for (const x of [-1.5, -0.5, 0.5, 1.5]) b(g, 0.6, 0.55, 0.9, st, x, 2.72, 0);
+        for (const [x, y] of [[-1.2, 0.5], [0.3, 0.9], [1.4, 0.4], [-0.4, 1.5], [1, 1.7], [-1.6, 1.9], [0.6, 0.2]]) b(g, 0.5, 0.24, 0.94, d2, x, y, 0);
+        break;
+      }
+      case 'barn': {
+        const red = M(col, { roughness: 0.9 });
+        b(g, 3.6, 2.4, 4.6, red, 0, 1.2, 0); k.roof(g, 4, 1.5, 5, M('#3a3f4b', { roughness: 0.8 }), 0, 2.4, 0);
+        b(g, 1.8, 1.9, 0.06, W, 0, 0.95, 2.31); b(g, 1.6, 1.75, 0.08, red, 0, 0.92, 2.32);
+        for (const r of [0.74, -0.74]) b(g, 0.12, 2.3, 0.09, W, 0, 0.92, 2.33).rotation.z = r;
+        b(g, 0.8, 0.6, 0.04, W, 0, 2.95, 2.52); b(g, 0.6, 0.45, 0.05, M('#3a3f4b'), 0, 2.95, 2.53);
+        for (const x of [-1.8, 1.8]) for (const z of [-2.3, 2.3]) b(g, 0.1, 2.4, 0.1, W, x, 1.2, z);
+        break;
+      }
+      case 'tent': {
+        k.roof(g, 2.8, 1.9, 2.8, M(col, { roughness: 0.95 }), 0, 0, 0); k.roof(g, 1, 1.1, 0.06, M(k.sh(col, 0.45)), 0, 0, 1.41);
+        for (const z of [-1.4, 1.4]) c(g, 0.03, 0.03, 0.4, WOOD, 0, 1.95, z, 6);
+        for (const x of [-1.6, 1.6]) for (const z of [-1.3, 1.3]) b(g, 0.06, 0.15, 0.06, WOOD, x, 0.07, z);
+        break;
+      }
+      case 'lighthouse': {
+        const cc = M(col);
+        for (let n = 0; n < 5; n++) c(g, 0.9 - (n + 1) * 0.056, 0.9 - n * 0.056, 1, n % 2 ? W : cc, 0, n + 0.5, 0, 16);
+        c(g, 0.85, 0.85, 0.12, DK, 0, 5.06, 0, 16); k.t(g, 0.8, 0.025, DK, 0, 5.4, 0).rotation.x = PI / 2;
+        c(g, 0.42, 0.42, 0.8, M('#fff3b0', { emissive: '#ffd84d', emissiveIntensity: 1.1, roughness: 0.2 }), 0, 5.52, 0, 12);
+        k.k(g, 0.6, 0.6, cc, 0, 6.22, 0, 16); s(g, 0.08, DK, 0, 6.58, 0);
+        b(g, 0.4, 0.75, 0.1, WOOD, 0, 0.38, 0.88); b(g, 0.18, 0.3, 0.08, DK, 0, 2.3, 0.78); b(g, 0.18, 0.3, 0.08, DK, 0, 3.6, 0.72);
+        break;
+      }
+      case 'windmill': {
+        c(g, 0.85, 1.3, 4.2, M(col, { roughness: 0.9 }), 0, 2.1, 0, 8); k.k(g, 1.05, 1.2, M('#7a4a22'), 0, 4.8, 0, 8);
+        c(g, 0.14, 0.14, 0.5, DK, 0, 4.1, 1.05, 10).rotation.x = PI / 2;
+        const bl = k.group(g, 0, 4.1, 1.3); g.userData.turn = bl;
+        for (let n = 0; n < 4; n++) { const arm = k.group(bl, 0, 0, 0); arm.rotation.z = n * PI / 2 + PI / 4; b(arm, 0.08, 2.4, 0.05, WOOD, 0, 1.25, 0); b(arm, 0.5, 1.9, 0.03, M('#f5e6c8'), 0.3, 1.45, 0.02); }
+        b(g, 0.6, 1, 0.1, WOOD, 0, 0.5, 1.27); b(g, 0.35, 0.35, 0.08, DK, 0, 2.6, 1.03);
+        break;
+      }
+      case 'well': {
+        const st = M(col, { roughness: 0.95, flatShading: true });
+        c(g, 0.8, 0.85, 0.75, st, 0, 0.375, 0, 10); c(g, 0.62, 0.62, 0.02, M('#1e3a6b'), 0, 0.76, 0, 16); c(g, 0.55, 0.55, 0.02, M('#3b82f6', { roughness: 0.1 }), 0, 0.775, 0, 16);
+        k.t(g, 0.72, 0.08, st, 0, 0.76, 0).rotation.x = PI / 2;
+        for (const x of [-0.72, 0.72]) b(g, 0.12, 1, 0.12, WOOD, x, 1.25, 0);
+        k.roof(g, 1.9, 0.5, 1.3, M('#c0452f'), 0, 1.7, 0); c(g, 0.04, 0.04, 1.5, WOOD, 0, 1.5, 0, 6).rotation.z = PI / 2;
+        c(g, 0.01, 0.01, 0.3, W, 0, 1.35, 0, 4); c(g, 0.12, 0.1, 0.18, HUB, 0, 1.12, 0, 10);
+        break;
+      }
+      // ---- nature ----
+      case 'birch': {
+        const lv = M(leaf, { flatShading: true });
+        c(g, 0.08, 0.11, 2.2, M('#f2f0ea'), 0, 1.1, 0, 8);
+        for (const [y, sd] of [[0.5, 1], [1, -1], [1.5, 1], [1.9, -1]]) b(g, 0.1, 0.05, 0.04, DK, sd * 0.04, y, 0.09);
+        i(g, 0.55, lv, 0, 2.3, 0, 1); i(g, 0.4, lv, 0.25, 2, 0.15, 1); i(g, 0.38, lv, -0.22, 2.05, -0.15, 1); i(g, 0.32, lv, 0, 2.75, 0, 1);
+        break;
+      }
+      case 'autumn': {
+        c(g, 0.14, 0.2, 1.5, WOOD, 0, 0.75, 0, 8); c(g, 0.05, 0.07, 0.6, WOOD, 0.2, 1.4, 0, 6).rotation.z = -0.6;
+        const a = M(col, { flatShading: true }), a2 = M(k.sh(col, 0.8), { flatShading: true }), y = M('#ffd84d', { flatShading: true });
+        for (const [x, yy, z, r, m] of [[0, 2, 0, 0.75, a], [0.5, 1.8, 0.2, 0.5, a2], [-0.45, 1.85, -0.15, 0.55, a2], [0.1, 2.5, -0.1, 0.5, a], [-0.2, 2.3, 0.4, 0.4, y]]) i(g, r, m, x, yy, z, 1);
+        for (const [x, z] of [[0.6, 0.3], [-0.5, 0.5], [0.3, -0.6]]) b(g, 0.12, 0.02, 0.1, a, x, 0.01, z);
+        break;
+      }
+      case 'snowpine': {
+        const gr = M(col === '#8ee05a' ? '#1f8a55' : col, { flatShading: true }), sn = M('#ffffff', { flatShading: true, roughness: 0.9 });
+        c(g, 0.12, 0.16, 0.8, WOOD, 0, 0.4, 0, 8);
+        for (const [r, h, y] of [[0.95, 1.3, 0.9], [0.75, 1.1, 1.75], [0.52, 0.95, 2.55], [0.3, 0.7, 3.25]]) { k.k(g, r, h, gr, 0, y, 0, 8); k.k(g, r * 0.6, h * 0.55, sn, 0, y + h * 0.225, 0, 8); }
+        break;
+      }
+      case 'cactus': {
+        const gm = M(col, { roughness: 0.8 });
+        c(g, 0.35, 0.4, 0.08, M('#f5e6c8'), 0, 0.04, 0, 12); c(g, 0.2, 0.22, 1.5, gm, 0, 0.75, 0, 10); s(g, 0.2, gm, 0, 1.5, 0);
+        c(g, 0.1, 0.1, 0.3, gm, 0.3, 0.8, 0, 8).rotation.z = PI / 2; c(g, 0.1, 0.1, 0.45, gm, 0.42, 1, 0, 8); s(g, 0.1, gm, 0.42, 1.22, 0);
+        c(g, 0.1, 0.1, 0.3, gm, -0.3, 0.6, 0, 8).rotation.z = PI / 2; c(g, 0.1, 0.1, 0.35, gm, -0.42, 0.75, 0, 8); s(g, 0.1, gm, -0.42, 0.93, 0);
+        s(g, 0.08, M('#ff6fae'), 0, 1.72, 0);
+        break;
+      }
+      case 'tallgrass': {
+        const g1 = M(col), g2 = M(k.sh(col, 0.75));
+        for (let n = 0; n < 11; n++) {
+          const h = 0.45 + ((n * 29) % 5) / 10, q = k.k(g, 0.05, h, n % 2 ? g1 : g2, ((n * 37) % 10) / 10 - 0.45, h / 2, ((n * 53) % 10) / 10 - 0.45, 4);
+          q.rotation.z = ((n % 3) - 1) * 0.2; q.rotation.x = (((n * 7) % 3) - 1) * 0.15;
+        }
+        break;
+      }
+      case 'sunflower': {
+        const lf = M('#2fbf71');
+        c(g, 0.035, 0.045, 1.5, lf, 0, 0.75, 0, 6);
+        s(g, 0.16, lf, 0.15, 0.6, 0).scale.set(1.3, 0.25, 0.6); s(g, 0.16, lf, -0.15, 0.9, 0).scale.set(1.3, 0.25, 0.6);
+        const hd = k.group(g, 0, 1.6, 0.05); hd.rotation.x = -0.2;
+        c(hd, 0.17, 0.17, 0.06, M('#6b3f1f'), 0, 0, 0.03, 16).rotation.x = PI / 2;
+        for (let n = 0; n < 12; n++) { const a = n / 12 * PI * 2; b(hd, 0.1, 0.22, 0.03, M(col), Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0).rotation.z = a - PI / 2; }
+        break;
+      }
+      case 'pumpkin': {
+        const pm = M(col, { roughness: 0.6 });
+        for (let n = 0; n < 6; n++) { const a = n / 6 * PI * 2; s(g, 0.25, pm, Math.cos(a) * 0.16, 0.27, Math.sin(a) * 0.16).scale.set(1, 0.85, 1); }
+        s(g, 0.26, pm, 0, 0.28, 0).scale.set(1, 0.9, 1); c(g, 0.04, 0.06, 0.18, M('#2f6b2a'), 0, 0.58, 0, 6); s(g, 0.08, M('#2fbf71'), 0.08, 0.55, 0).scale.set(1.4, 0.3, 0.8);
+        break;
+      }
+      case 'hedge': {
+        const hm = M(col, { flatShading: true, roughness: 0.95 });
+        b(g, 1.9, 0.08, 0.82, M('#6b4a2b'), 0, 0.04, 0); b(g, 1.9, 0.8, 0.8, hm, 0, 0.45, 0);
+        for (const x of [-0.7, -0.2, 0.3, 0.75]) i(g, 0.3, hm, x, 0.9, 0, 1);
+        for (const [x, y] of [[-0.5, 0.6], [0.4, 0.35], [0.8, 0.7]]) s(g, 0.04, W, x, y, 0.41);
+        break;
+      }
+      case 'log': {
+        const ring = M('#e0b98a'), core = M('#c8935a');
+        c(g, 0.32, 0.32, 1.8, M(col), 0, 0.32, 0, 14).rotation.z = PI / 2;
+        for (const sd of [-1, 1]) { c(g, 0.3, 0.3, 0.02, ring, sd * 0.905, 0.32, 0, 14).rotation.z = PI / 2; c(g, 0.15, 0.15, 0.022, core, sd * 0.906, 0.32, 0, 14).rotation.z = PI / 2; }
+        s(g, 0.1, M('#2fbf71'), 0.3, 0.62, 0.1).scale.set(1.5, 0.4, 1.2);
+        break;
+      }
+      case 'stump': {
+        const bk = M(col);
+        c(g, 0.36, 0.42, 0.5, bk, 0, 0.25, 0, 12); c(g, 0.34, 0.34, 0.02, M('#e0b98a'), 0, 0.51, 0, 12); c(g, 0.18, 0.18, 0.022, M('#c8935a'), 0, 0.515, 0, 12);
+        for (let n = 0; n < 4; n++) { const a = n * PI / 2 + 0.4; b(g, 0.14, 0.12, 0.3, bk, Math.cos(a) * 0.4, 0.06, Math.sin(a) * 0.4).rotation.y = PI / 2 - a; }
+        c(g, 0.02, 0.02, 0.1, W, 0.15, 0.57, 0.1, 5); k.half(g, 0.06, M('#e63946'), 0.15, 0.61, 0.1);
+        break;
+      }
+      case 'lilypad': {
+        k.disc(g, 0.42, 0.6, M(col, { side: k.THREE.DoubleSide }), 0, 0.02, 0);
+        for (let n = 0; n < 6; n++) { const a = n / 6 * PI * 2, q = k.k(g, 0.05, 0.14, M('#ff9ec3'), 0.12 + Math.cos(a) * 0.06, 0.09, 0.08 + Math.sin(a) * 0.06, 5); q.rotation.z = -Math.cos(a) * 0.5; q.rotation.x = Math.sin(a) * 0.5; }
+        s(g, 0.04, M('#ffd84d'), 0.12, 0.08, 0.08);
+        break;
+      }
+      case 'hill': {
+        k.half(g, 1, M(col, { roughness: 0.95 }), 0, 0, 0).scale.set(2.95, 2, 2.95);
+        for (const [x, z] of [[1.2, 1.6], [-1.6, 0.8], [0.4, -1.9]]) s(g, 0.07, M('#ffd84d'), x, Math.sqrt(Math.max(0, 1 - (x * x + z * z) / 8.7)) * 2 + 0.02, z);
+        i(g, 0.25, M('#9aa3b5', { flatShading: true }), 2.4, 0.1, -1.2, 0);
+        break;
+      }
+      case 'mountain': {
+        const rk = M(col, { flatShading: true, roughness: 0.95 }), rk2 = M(k.sh(col, 0.85), { flatShading: true, roughness: 0.95 }), sn = M('#ffffff', { flatShading: true });
+        k.k(g, 2.9, 4.8, rk, 0, 2.4, 0, 9); k.k(g, 1.15, 1.75, sn, 0, 3.925, 0, 9);
+        k.k(g, 1.6, 2.8, rk2, 1.6, 1.4, 1, 8); k.k(g, 0.62, 0.95, sn, 1.6, 2.33, 1, 8);
+        break;
+      }
+      // ---- town & park ----
+      case 'bench': {
+        const wd = M(col), mt = M('#3a3f4b', { metalness: 0.5, roughness: 0.4 });
+        for (const z of [-0.12, 0.04, 0.2]) b(g, 1.8, 0.06, 0.14, wd, 0, 0.45, z);
+        for (const y of [0.68, 0.86]) b(g, 1.8, 0.12, 0.05, wd, 0, y, -0.28).rotation.x = -0.15;
+        for (const x of [-0.75, 0.75]) { b(g, 0.07, 0.45, 0.07, mt, x, 0.22, 0.18); b(g, 0.07, 0.95, 0.07, mt, x, 0.47, -0.24); b(g, 0.07, 0.06, 0.5, mt, x, 0.64, -0.02); }
+        break;
+      }
+      case 'streetlight': {
+        const mt = M(col, { metalness: 0.4, roughness: 0.4 });
+        c(g, 0.16, 0.2, 0.3, mt, 0, 0.15, 0, 10); c(g, 0.05, 0.07, 3.4, mt, 0, 1.85, 0, 8); b(g, 0.06, 0.06, 0.7, mt, 0, 3.45, 0.3);
+        b(g, 0.22, 0.12, 0.42, mt, 0, 3.4, 0.6); b(g, 0.16, 0.04, 0.3, M('#fff3b0', { emissive: '#ffd84d', emissiveIntensity: 1.3 }), 0, 3.33, 0.6);
+        break;
+      }
+      case 'signpost': {
+        b(g, 0.1, 1.8, 0.1, WOOD, 0, 0.9, 0);
+        for (const [y, r, m] of [[1.45, 0.3, M(col)], [1.1, PI - 0.4, W]]) {
+          const ar = k.group(g, 0, y, 0); ar.rotation.y = r; b(ar, 0.7, 0.24, 0.05, m, 0.4, 0, 0);
+          const tip = k.k(ar, 0.17, 0.17, m, 0.83, 0, 0, 3); tip.rotation.z = -PI / 2; tip.scale.set(1, 1, 0.3);
+        }
+        k.k(g, 0.08, 0.12, WOOD, 0, 1.86, 0, 4);
+        break;
+      }
+      case 'mailbox': {
+        const m = M(col);
+        b(g, 0.08, 0.7, 0.08, WOOD, 0, 0.35, 0); b(g, 0.3, 0.22, 0.5, m, 0, 0.81, 0); c(g, 0.15, 0.15, 0.5, m, 0, 0.92, 0, 12).rotation.x = PI / 2;
+        b(g, 0.26, 0.26, 0.02, M(k.sh(col, 0.7)), 0, 0.84, 0.255); b(g, 0.03, 0.22, 0.06, M('#e63946'), 0.17, 0.92, -0.1); b(g, 0.03, 0.08, 0.14, M('#e63946'), 0.17, 1, -0.06);
+        break;
+      }
+      case 'trashcan': {
+        const m = M(col, { metalness: 0.5, roughness: 0.4 }), dm = M(k.sh(col, 0.7), { metalness: 0.5, roughness: 0.4 });
+        c(g, 0.28, 0.24, 0.75, m, 0, 0.375, 0, 14); for (const y of [0.2, 0.55]) c(g, 0.285, 0.285, 0.04, dm, 0, y, 0, 14);
+        c(g, 0.31, 0.31, 0.06, m, 0, 0.78, 0, 14); b(g, 0.16, 0.05, 0.05, dm, 0, 0.84, 0);
+        break;
+      }
+      case 'cone': {
+        const m = M(col);
+        b(g, 0.6, 0.05, 0.6, m, 0, 0.025, 0); c(g, 0.04, 0.24, 0.7, m, 0, 0.4, 0, 16); c(g, 0.105, 0.139, 0.12, W, 0, 0.48, 0, 16);
+        break;
+      }
+      case 'hydrant': {
+        const m = M(col), gy = M('#d0d4dc', { metalness: 0.5 });
+        c(g, 0.2, 0.22, 0.08, m, 0, 0.04, 0, 12); c(g, 0.15, 0.16, 0.5, m, 0, 0.33, 0, 12); s(g, 0.15, m, 0, 0.58, 0); c(g, 0.04, 0.05, 0.08, m, 0, 0.75, 0, 8);
+        c(g, 0.06, 0.06, 0.42, gy, 0, 0.42, 0, 10).rotation.z = PI / 2; c(g, 0.07, 0.07, 0.12, gy, 0, 0.38, 0.17, 10).rotation.x = PI / 2;
+        break;
+      }
+      case 'fountain': {
+        const st = M('#d8dce6', { roughness: 0.8 }), wa = M(col, { transparent: true, opacity: 0.75, roughness: 0.05, emissive: col, emissiveIntensity: 0.15 });
+        c(g, 1.45, 1.5, 0.5, st, 0, 0.25, 0, 24); c(g, 1.28, 1.28, 0.04, wa, 0, 0.51, 0, 24); k.t(g, 1.37, 0.1, st, 0, 0.52, 0).rotation.x = PI / 2;
+        c(g, 0.14, 0.2, 0.9, st, 0, 0.95, 0, 12); c(g, 0.55, 0.22, 0.25, st, 0, 1.45, 0, 16); c(g, 0.5, 0.5, 0.03, wa, 0, 1.58, 0, 16);
+        c(g, 0.05, 0.07, 0.3, st, 0, 1.72, 0, 8); s(g, 0.12, wa, 0, 1.95, 0);
+        for (let n = 0; n < 6; n++) { const a = n / 6 * PI * 2; s(g, 0.05, wa, Math.cos(a) * 0.62, 1.3, Math.sin(a) * 0.62); }
+        break;
+      }
+      case 'campfire': {
+        const st = M('#9aa3b5', { flatShading: true }), or = M('#ff6a00', { emissive: '#ff6a00', emissiveIntensity: 1.4 });
+        c(g, 0.3, 0.3, 0.02, M('#3a3f4b'), 0, 0.01, 0, 12);
+        for (let n = 0; n < 8; n++) { const a = n / 8 * PI * 2; i(g, 0.1, st, Math.cos(a) * 0.36, 0.07, Math.sin(a) * 0.36, 0); }
+        for (let n = 0; n < 3; n++) { const q = c(g, 0.06, 0.06, 0.62, WOOD, 0, 0.1, 0, 7); q.rotation.z = PI / 2; q.rotation.y = n * PI / 3; }
+        k.k(g, 0.2, 0.5, or, 0, 0.38, 0, 8); k.k(g, 0.12, 0.36, M('#ffd84d', { emissive: '#ffd84d', emissiveIntensity: 1.5 }), 0.05, 0.33, 0.04, 8); k.k(g, 0.09, 0.25, or, -0.1, 0.25, -0.06, 7);
+        break;
+      }
+      case 'flag': {
+        c(g, 0.12, 0.15, 0.1, DK, 0, 0.05, 0, 10); c(g, 0.03, 0.04, 2.8, HUB, 0, 1.4, 0, 8); s(g, 0.06, M('#ffd84d', { metalness: 0.6 }), 0, 2.84, 0);
+        for (let n = 0; n < 3; n++) b(g, 0.32, 0.6, 0.03, M(col), 0.2 + n * 0.31, 2.45, Math.sin(n * 1.4) * 0.04).rotation.y = n % 2 ? 0.12 : -0.12;
+        break;
+      }
+      case 'umbrella': {
+        c(g, 0.2, 0.24, 0.06, DK, 0, 0.03, 0, 12); c(g, 0.03, 0.03, 1.9, W, 0, 0.95, 0, 8);
+        k.k(g, 1, 0.45, M(col), 0, 1.75, 0, 8); k.t(g, 0.98, 0.03, W, 0, 1.53, 0).rotation.x = PI / 2; s(g, 0.05, W, 0, 2, 0);
+        break;
+      }
+      case 'picnic': {
+        const wd = M(col), wd2 = M(k.sh(col, 0.8));
+        for (const x of [-0.3, 0, 0.3]) b(g, 0.28, 0.06, 1.6, wd, x, 0.72, 0);
+        for (const sd of [-1, 1]) { b(g, 0.28, 0.06, 1.6, wd, sd * 0.75, 0.42, 0); for (const z of [-0.6, 0.6]) b(g, 0.07, 0.85, 0.07, wd2, sd * 0.35, 0.38, z).rotation.z = sd * 0.5; }
+        for (const z of [-0.6, 0.6]) b(g, 1.7, 0.06, 0.07, wd2, 0, 0.38, z);
+        b(g, 0.5, 0.01, 0.5, M('#e63946'), -0.05, 0.755, -0.2); c(g, 0.13, 0.11, 0.12, M('#c8935a'), 0.1, 0.81, 0.2, 10);
+        break;
+      }
+      case 'swings': {
+        const m = M(col, { metalness: 0.3, roughness: 0.5 }), seat = M('#e63946');
+        for (const sx of [-1, 1]) for (const zz of [-1, 1]) c(g, 0.05, 0.05, 2.7, m, sx * 1.4, 1.275, zz * 0.45, 8).rotation.x = -zz * 0.34;
+        c(g, 0.06, 0.06, 3, m, 0, 2.55, 0, 8).rotation.z = PI / 2;
+        for (const x of [-0.6, 0.6]) { for (const r of [-0.2, 0.2]) c(g, 0.012, 0.012, 1.9, DK, x + r, 1.6, 0, 4); b(g, 0.5, 0.05, 0.22, seat, x, 0.65, 0); }
+        break;
+      }
+      // ---- house & furniture ----
+      case 'bookshelf': {
+        const wd = M(col);
+        for (const x of [-0.92, 0.92]) b(g, 0.08, 1.9, 0.5, wd, x, 0.95, 0);
+        for (const y of [0.04, 0.66, 1.28, 1.88]) b(g, 1.92, 0.08, 0.5, wd, 0, y, 0);
+        b(g, 1.84, 1.9, 0.04, M(k.sh(col, 0.7)), 0, 0.95, -0.23);
+        for (const base of [0.08, 0.7, 1.32]) { let x = -0.86, n = Math.round(base * 10); while (x < 0.78) { const w = 0.08 + ((n * 7) % 4) * 0.02, h = 0.36 + ((n * 5) % 4) * 0.04; b(g, w, h, 0.36, M(BOOKS[n % 7]), x + w / 2, base + h / 2, 0.02); x += w + 0.01; if (n % 9 === 5) x += 0.15; n++; } }
+        break;
+      }
+      case 'sofa': {
+        const m = M(col, { roughness: 0.95 }), m2 = M(k.sh(col, 1.2), { roughness: 0.95 });
+        b(g, 1.9, 0.35, 0.85, m, 0, 0.25, 0); b(g, 1.9, 0.5, 0.22, m, 0, 0.6, -0.32);
+        for (const sd of [-1, 1]) { b(g, 0.2, 0.25, 0.85, m, sd * 0.85, 0.55, 0); b(g, 0.72, 0.14, 0.62, m2, sd * 0.37, 0.49, 0.07); b(g, 0.72, 0.36, 0.12, m2, sd * 0.37, 0.67, -0.16); for (const z of [-0.35, 0.35]) b(g, 0.06, 0.08, 0.06, WOOD, sd * 0.85, 0.04, z); }
+        break;
+      }
+      case 'plant': {
+        const tc = M('#c8643c'), lf = M(col);
+        c(g, 0.22, 0.16, 0.35, tc, 0, 0.175, 0, 14); c(g, 0.24, 0.24, 0.06, tc, 0, 0.35, 0, 14); c(g, 0.2, 0.2, 0.02, M('#4a3220'), 0, 0.37, 0, 14);
+        for (let n = 0; n < 7; n++) { const a = n / 7 * PI * 2, q = s(g, 0.12, lf, Math.cos(a) * 0.12, 0.6 + (n % 3) * 0.08, Math.sin(a) * 0.12); q.scale.set(0.6, 1.6, 0.35); q.rotation.z = -0.5; q.rotation.y = -a; }
+        break;
+      }
+      case 'rug': {
+        b(g, 1.9, 0.04, 2.8, M(col), 0, 0.02, 0); b(g, 1.7, 0.045, 2.6, M('#f5e6c8'), 0, 0.022, 0); b(g, 1.5, 0.05, 2.4, M(col), 0, 0.025, 0);
+        b(g, 0.6, 0.055, 0.6, M('#ffd84d'), 0, 0.028, 0).rotation.y = PI / 4;
+        break;
+      }
+      // ---- vehicles ----
+      case 'car': {
+        const bd = M(col, { roughness: 0.35, metalness: 0.25 }), gl = M('#1f2a44', { roughness: 0.1, metalness: 0.5 });
+        b(g, 1.8, 0.55, 3.7, bd, 0, 0.62, 0); b(g, 1.6, 0.55, 1.9, bd, 0, 1.17, -0.25);
+        b(g, 1.45, 0.48, 0.06, gl, 0, 1.17, 0.71); b(g, 1.45, 0.45, 0.06, gl, 0, 1.17, -1.21);
+        for (const sd of [-1, 1]) { b(g, 0.06, 0.42, 1.65, gl, sd * 0.805, 1.18, -0.25); b(g, 0.07, 0.44, 0.08, bd, sd * 0.81, 1.18, -0.25); b(g, 0.32, 0.14, 0.05, LIGHT, sd * 0.6, 0.72, 1.86); b(g, 0.3, 0.12, 0.05, TAIL, sd * 0.62, 0.72, -1.86); }
+        for (const x of [-0.85, 0.85]) for (const z of [-1.15, 1.15]) wheel(x, 0.36, z, 0.36, 0.26);
+        b(g, 1.84, 0.16, 0.12, BUMP, 0, 0.44, 1.88); b(g, 1.84, 0.16, 0.12, BUMP, 0, 0.44, -1.88); b(g, 0.7, 0.16, 0.04, BUMP, 0, 0.66, 1.86); b(g, 0.36, 0.12, 0.02, W, 0, 0.5, -1.95);
+        break;
+      }
+      case 'truck': {
+        const bd = M(col, { roughness: 0.35, metalness: 0.25 });
+        b(g, 1.6, 0.25, 4.7, DK, 0, 0.45, 0); b(g, 1.9, 1.5, 1.5, bd, 0, 1.2, 1.65);
+        b(g, 1.6, 0.6, 0.06, GL, 0, 1.6, 2.41); for (const sd of [-1, 1]) { b(g, 0.06, 0.5, 0.8, GL, sd * 0.955, 1.62, 1.8); b(g, 0.3, 0.15, 0.05, LIGHT, sd * 0.65, 0.8, 2.41); b(g, 0.25, 0.15, 0.05, TAIL, sd * 0.8, 0.75, -2.36); }
+        b(g, 2, 2.2, 3.2, M('#f2f4f8'), 0, 1.65, -0.75); b(g, 2.02, 0.25, 3.1, bd, 0, 1.1, -0.75);
+        b(g, 1, 0.35, 0.05, BUMP, 0, 0.75, 2.41); b(g, 1.94, 0.18, 0.14, BUMP, 0, 0.45, 2.45);
+        for (const x of [-0.85, 0.85]) for (const z of [1.7, -1.3, -2]) wheel(x, 0.42, z, 0.42, 0.3);
+        break;
+      }
+      case 'bus': {
+        const bd = M(col, { roughness: 0.4 });
+        b(g, 2.5, 2.2, 6.8, bd, 0, 1.45, 0); b(g, 2.4, 0.1, 6.6, M(k.sh(col, 1.1)), 0, 2.6, 0); b(g, 2.54, 0.12, 6.84, DK, 0, 1.2, 0);
+        for (const sd of [-1, 1]) { b(g, 0.06, 0.75, 5, GL, sd * 1.255, 1.85, -0.5); for (let n = 0; n < 6; n++) b(g, 0.07, 0.78, 0.1, bd, sd * 1.26, 1.85, -2.9 + n * 0.95); b(g, 0.36, 0.18, 0.05, LIGHT, sd * 0.9, 0.75, 3.41); b(g, 0.3, 0.18, 0.05, TAIL, sd * 0.95, 0.75, -3.41); }
+        b(g, 2.2, 0.95, 0.06, GL, 0, 1.85, 3.41); b(g, 2, 0.7, 0.06, GL, 0, 1.9, -3.41); b(g, 0.06, 1.55, 0.85, GL, -1.256, 1.15, 2.55);
+        b(g, 1.4, 0.25, 0.05, M('#ffb000', { emissive: '#ff9000', emissiveIntensity: 0.6 }), 0, 2.42, 3.41); b(g, 2.54, 0.2, 0.14, BUMP, 0, 0.45, 3.42);
+        for (const x of [-1.1, 1.1]) for (const z of [-2.3, 2.3]) wheel(x, 0.45, z, 0.45, 0.32);
+        break;
+      }
+      case 'motorbike': {
+        const bd = M(col, { roughness: 0.3, metalness: 0.3 });
+        for (const z of [-0.68, 0.68]) { k.t(g, 0.27, 0.08, TIRE, 0, 0.35, z).rotation.y = PI / 2; c(g, 0.08, 0.08, 0.18, HUB, 0, 0.35, z, 10).rotation.z = PI / 2; }
+        b(g, 0.32, 0.26, 0.6, bd, 0, 0.75, 0.15); b(g, 0.3, 0.12, 0.55, DK, 0, 0.82, -0.32); b(g, 0.28, 0.25, 0.4, HUB, 0, 0.5, 0); b(g, 0.2, 0.06, 0.45, bd, 0, 0.68, -0.6);
+        for (const x of [-0.09, 0.09]) c(g, 0.03, 0.03, 0.6, HUB, x, 0.62, 0.58, 6).rotation.x = -0.35;
+        c(g, 0.02, 0.02, 0.6, DK, 0, 0.95, 0.45, 6).rotation.z = PI / 2; s(g, 0.08, LIGHT, 0, 0.85, 0.58); c(g, 0.04, 0.05, 0.6, HUB, 0.18, 0.42, -0.3, 8).rotation.x = PI / 2;
+        break;
+      }
+      case 'tractor': {
+        const bd = M(col, { roughness: 0.45 }), yl = M('#ffd84d');
+        b(g, 0.9, 0.7, 1.4, bd, 0, 0.95, 0.55); b(g, 1.1, 0.4, 1.1, bd, 0, 0.85, -0.5); b(g, 0.6, 0.45, 0.05, DK, 0, 0.95, 1.26);
+        for (const x of [-0.55, 0.55]) for (const z of [-0.95, 0.1]) b(g, 0.07, 0.8, 0.07, DK, x, 1.55, z);
+        b(g, 1.3, 0.08, 1.25, bd, 0, 1.97, -0.42); b(g, 0.5, 0.1, 0.45, DK, 0, 1.1, -0.45); k.t(g, 0.15, 0.025, DK, 0, 1.45, 0.05).rotation.x = -1;
+        for (const sd of [-1, 1]) { c(g, 0.62, 0.62, 0.4, TIRE, sd * 0.8, 0.62, -0.6, 18).rotation.z = PI / 2; c(g, 0.3, 0.3, 0.42, yl, sd * 0.8, 0.62, -0.6, 12).rotation.z = PI / 2; c(g, 0.35, 0.35, 0.25, TIRE, sd * 0.6, 0.35, 0.95, 14).rotation.z = PI / 2; c(g, 0.17, 0.17, 0.27, yl, sd * 0.6, 0.35, 0.95, 10).rotation.z = PI / 2; s(g, 0.06, LIGHT, sd * 0.3, 1.15, 1.26); }
+        c(g, 0.05, 0.05, 0.7, DK, 0.3, 1.6, 0.9, 8);
+        break;
+      }
+      case 'boat': {
+        const hull = [[-0.8, -1.9], [0.8, -1.9], [0.8, 0.7], [0, 1.95], [-0.8, 0.7]], deck = [[-0.7, -1.8], [0.7, -1.8], [0.7, 0.65], [0, 1.75], [-0.7, 0.65]];
+        k.slab(g, hull, 0.55, M(col, { roughness: 0.4 }), 0, 0, 0); k.slab(g, hull, 0.15, M('#e63946'), 0, -0.002, 0).scale.set(1.02, 1, 1.01);
+        k.slab(g, deck, 0.05, M('#c8935a'), 0, 0.55, 0);
+        b(g, 1.1, 0.45, 1, W, 0, 0.82, -0.3); b(g, 1.1, 0.35, 0.05, GL, 0, 1.05, 0.25).rotation.x = -0.4;
+        b(g, 1, 0.2, 0.35, M('#3b82f6'), 0, 0.7, -1.4); b(g, 0.3, 0.45, 0.25, DK, 0, 0.55, -2);
+        break;
+      }
+      case 'plane': {
+        const bd = M('#f4f6fa', { roughness: 0.4 }), ac = M(col, { roughness: 0.4 });
+        c(g, 0.42, 0.32, 4.6, bd, 0, 0.9, 0, 16).rotation.x = PI / 2; s(g, 0.42, bd, 0, 0.9, 2.3).scale.set(1, 1, 0.9);
+        c(g, 0.405, 0.39, 1, ac, 0, 0.9, -0.3, 16).rotation.x = PI / 2;
+        b(g, 5.8, 0.1, 1.1, ac, 0, 0.75, 0.4); b(g, 2, 0.08, 0.6, ac, 0, 1, -2.1); b(g, 0.08, 0.75, 0.7, ac, 0, 1.35, -2.1);
+        s(g, 0.3, GL, 0, 1.22, 1.2).scale.set(1, 0.8, 1.5);
+        for (const sd of [-1, 1]) for (let n = 0; n < 4; n++) s(g, 0.06, GL, sd * 0.37, 1, 0.5 - n * 0.45);
+        c(g, 0.1, 0.12, 0.2, DK, 0, 0.9, 2.72, 10).rotation.x = PI / 2;
+        const pr = k.group(g, 0, 0.9, 2.82); g.userData.turn = pr; b(pr, 0.12, 1.3, 0.04, DK, 0, 0, 0); b(pr, 1.3, 0.12, 0.04, DK, 0, 0, 0);
+        for (const [x, z] of [[0.6, 0.6], [-0.6, 0.6], [0, -1.9]]) { c(g, 0.04, 0.04, 0.45, DK, x, 0.4, z, 6); c(g, 0.15, 0.15, 0.1, TIRE, x, 0.15, z, 12).rotation.z = PI / 2; }
+        break;
+      }
+      case 'rocket': {
+        const bd = M('#f4f6fa', { roughness: 0.35 }), ac = M(col);
+        c(g, 0.55, 0.6, 3.2, bd, 0, 2.1, 0, 20); k.k(g, 0.55, 1.5, ac, 0, 4.45, 0, 20); s(g, 0.06, ac, 0, 5.2, 0); c(g, 0.565, 0.575, 0.25, ac, 0, 3.4, 0, 20);
+        c(g, 0.22, 0.22, 0.06, GL, 0, 2.9, 0.56, 16).rotation.x = PI / 2; k.t(g, 0.22, 0.04, HUB, 0, 2.9, 0.58);
+        for (let n = 0; n < 4; n++) { const a = n * PI / 2 + PI / 4; b(g, 0.06, 1.2, 0.6, ac, Math.sin(a) * 0.75, 0.6, Math.cos(a) * 0.75).rotation.y = a; }
+        c(g, 0.3, 0.42, 0.5, DK, 0, 0.35, 0, 16);
+        break;
+      }
+      // ---- animals ----
+      case 'dog': {
+        const fur = M(col), dark = M(k.sh(col, 0.6)), lt = M(k.sh(col, 1.35));
+        b(g, 0.3, 0.28, 0.55, fur, 0, 0.42, -0.02); b(g, 0.28, 0.26, 0.26, fur, 0, 0.62, 0.3); b(g, 0.16, 0.12, 0.14, lt, 0, 0.57, 0.48); b(g, 0.07, 0.05, 0.04, DK, 0, 0.61, 0.555);
+        for (const sd of [-1, 1]) { s(g, 0.025, DK, sd * 0.07, 0.67, 0.43); b(g, 0.06, 0.16, 0.1, dark, sd * 0.15, 0.62, 0.28).rotation.z = sd * 0.25; }
+        for (const [x, z] of [[0.09, 0.17], [-0.09, 0.17], [0.09, -0.2], [-0.09, -0.2]]) b(g, 0.08, 0.28, 0.08, fur, x, 0.14, z);
+        b(g, 0.05, 0.05, 0.25, fur, 0, 0.58, -0.36).rotation.x = 0.7; b(g, 0.3, 0.05, 0.1, M('#e63946'), 0, 0.52, 0.2);
+        break;
+      }
+      case 'cat': {
+        const fur = M(col), dark = M(k.sh(col, 0.7)), lt = M(k.sh(col, 1.35));
+        b(g, 0.24, 0.22, 0.5, fur, 0, 0.36, -0.02); b(g, 0.26, 0.22, 0.22, fur, 0, 0.55, 0.27); b(g, 0.12, 0.07, 0.04, lt, 0, 0.5, 0.38); b(g, 0.04, 0.03, 0.02, M('#ff6fae'), 0, 0.53, 0.395);
+        for (const sd of [-1, 1]) { k.k(g, 0.06, 0.12, fur, sd * 0.08, 0.71, 0.27, 4); s(g, 0.028, M('#8ee05a', { emissive: '#2fbf71', emissiveIntensity: 0.3 }), sd * 0.065, 0.58, 0.38); }
+        for (const [x, z] of [[0.07, 0.15], [-0.07, 0.15], [0.07, -0.18], [-0.07, -0.18]]) b(g, 0.06, 0.25, 0.06, fur, x, 0.125, z);
+        b(g, 0.05, 0.05, 0.22, fur, 0, 0.4, -0.36); b(g, 0.05, 0.3, 0.05, fur, 0, 0.53, -0.46);
+        for (const z of [-0.15, 0, 0.15]) b(g, 0.245, 0.03, 0.06, dark, 0, 0.475, z);
+        break;
+      }
+      case 'cow': {
+        const wh = M(col), sp = DK, pk = M('#ffb3c7');
+        b(g, 0.62, 0.55, 1.25, wh, 0, 0.72, -0.05); b(g, 0.63, 0.25, 0.3, sp, 0, 0.8, 0.2); b(g, 0.63, 0.3, 0.25, sp, 0, 0.65, -0.4); b(g, 0.3, 0.02, 0.3, sp, 0.1, 1, -0.2);
+        b(g, 0.42, 0.4, 0.4, wh, 0, 0.95, 0.72); b(g, 0.36, 0.18, 0.12, pk, 0, 0.85, 0.95);
+        for (const sd of [-1, 1]) { b(g, 0.04, 0.04, 0.01, sp, sd * 0.08, 0.86, 1.01); s(g, 0.035, sp, sd * 0.15, 1.03, 0.92); k.k(g, 0.04, 0.16, M('#f5e6c8'), sd * 0.2, 1.2, 0.68, 6).rotation.z = -sd * 0.5; b(g, 0.14, 0.06, 0.08, wh, sd * 0.27, 1.08, 0.66); }
+        for (const x of [-0.2, 0.2]) for (const z of [-0.45, 0.45]) { b(g, 0.14, 0.45, 0.14, wh, x, 0.225, z); b(g, 0.145, 0.07, 0.145, sp, x, 0.035, z); }
+        s(g, 0.1, pk, 0, 0.42, -0.3).scale.set(1, 0.6, 1); b(g, 0.04, 0.45, 0.04, wh, 0, 0.7, -0.69); b(g, 0.07, 0.1, 0.07, sp, 0, 0.47, -0.69); s(g, 0.05, M('#ffd84d', { metalness: 0.6 }), 0, 0.72, 0.88);
+        break;
+      }
+      case 'pig': {
+        const pk = M(col), dk = M(k.sh(col, 0.75));
+        s(g, 0.3, pk, 0, 0.36, -0.02).scale.set(0.9, 0.85, 1.3); s(g, 0.2, pk, 0, 0.45, 0.34);
+        c(g, 0.09, 0.09, 0.08, dk, 0, 0.42, 0.54, 12).rotation.x = PI / 2;
+        for (const sd of [-1, 1]) { b(g, 0.025, 0.035, 0.01, DK, sd * 0.03, 0.42, 0.585); s(g, 0.025, DK, sd * 0.08, 0.52, 0.49); k.k(g, 0.06, 0.12, pk, sd * 0.11, 0.62, 0.32, 4).rotation.x = 0.4; for (const z of [-0.2, 0.2]) c(g, 0.05, 0.05, 0.16, pk, sd * 0.13, 0.08, z, 8); }
+        k.t(g, 0.05, 0.015, pk, 0, 0.45, -0.42);
+        break;
+      }
+      case 'sheep': {
+        const wool = M(col, { roughness: 1, flatShading: true }), face = M('#3a3f4b');
+        for (const [x, y, z] of [[0, 0.5, 0], [0.14, 0.52, 0.15], [-0.14, 0.52, 0.15], [0.14, 0.52, -0.15], [-0.14, 0.52, -0.15], [0, 0.62, 0.05], [0, 0.6, -0.18], [0, 0.48, 0.22], [0, 0.48, -0.24]]) i(g, 0.17, wool, x, y, z, 1);
+        b(g, 0.18, 0.2, 0.2, face, 0, 0.6, 0.36);
+        for (const sd of [-1, 1]) { s(g, 0.025, W, sd * 0.06, 0.65, 0.46); b(g, 0.12, 0.04, 0.06, face, sd * 0.12, 0.64, 0.33); for (const z of [-0.16, 0.16]) b(g, 0.06, 0.3, 0.06, face, sd * 0.1, 0.15, z); }
+        break;
+      }
+      case 'horse': {
+        const bd = M(col), mn = M('#2b2f3a'), lt = M(k.sh(col, 1.25));
+        b(g, 0.45, 0.55, 1.2, bd, 0, 1.15, -0.05); b(g, 0.3, 0.7, 0.3, bd, 0, 1.55, 0.55).rotation.x = 0.5; b(g, 0.26, 0.26, 0.55, bd, 0, 1.85, 0.82).rotation.x = 0.35; b(g, 0.24, 0.2, 0.15, lt, 0, 1.72, 1.07);
+        b(g, 0.08, 0.75, 0.12, mn, 0, 1.65, 0.45).rotation.x = 0.5; b(g, 0.1, 0.6, 0.1, mn, 0, 1, -0.72).rotation.x = -0.3; b(g, 0.47, 0.06, 0.4, M('#8b5a2b'), 0, 1.44, 0);
+        for (const sd of [-1, 1]) { s(g, 0.03, DK, sd * 0.13, 1.9, 0.85); k.k(g, 0.04, 0.12, bd, sd * 0.08, 2.03, 0.7, 4); for (const z of [-0.45, 0.45]) { b(g, 0.12, 0.9, 0.12, bd, sd * 0.15, 0.45, z); b(g, 0.13, 0.1, 0.13, DK, sd * 0.15, 0.05, z); } }
+        break;
+      }
+      case 'chicken': {
+        const wh = M(col), rd = M('#e63946'), or = M('#ffa15c');
+        s(g, 0.17, wh, 0, 0.32, 0).scale.set(0.9, 0.95, 1.15); b(g, 0.14, 0.16, 0.08, wh, 0, 0.42, -0.19).rotation.x = -0.5; s(g, 0.1, wh, 0, 0.52, 0.13);
+        b(g, 0.03, 0.08, 0.1, rd, 0, 0.63, 0.13); b(g, 0.03, 0.05, 0.03, rd, 0, 0.45, 0.22); k.k(g, 0.03, 0.07, or, 0, 0.51, 0.25, 4).rotation.x = PI / 2;
+        for (const sd of [-1, 1]) { s(g, 0.018, DK, sd * 0.06, 0.55, 0.2); c(g, 0.012, 0.012, 0.16, or, sd * 0.05, 0.08, 0, 4); b(g, 0.06, 0.01, 0.07, or, sd * 0.05, 0.005, 0.02); s(g, 0.09, wh, sd * 0.15, 0.33, -0.02).scale.set(0.35, 0.8, 1.2); }
+        break;
+      }
+      case 'duck': {
+        const bd = M(col), or = M('#ffa15c');
+        s(g, 0.18, bd, 0, 0.18, 0).scale.set(0.95, 0.75, 1.25); s(g, 0.11, bd, 0, 0.42, 0.15); b(g, 0.1, 0.03, 0.1, or, 0, 0.41, 0.27);
+        k.k(g, 0.06, 0.12, bd, 0, 0.28, -0.24, 6).rotation.x = -1.2;
+        for (const sd of [-1, 1]) { s(g, 0.018, DK, sd * 0.06, 0.45, 0.22); s(g, 0.09, bd, sd * 0.15, 0.2, -0.02).scale.set(0.35, 0.7, 1.3); b(g, 0.06, 0.01, 0.08, or, sd * 0.06, 0.005, 0.02); }
+        break;
+      }
+      case 'bunny': {
+        const wh = M(col), pk = M('#ffb3c7');
+        s(g, 0.16, wh, 0, 0.17, -0.03).scale.set(1, 1, 1.2); s(g, 0.12, wh, 0, 0.36, 0.1); s(g, 0.05, W, 0, 0.2, -0.23); s(g, 0.015, pk, 0, 0.35, 0.22);
+        for (const sd of [-1, 1]) { s(g, 0.05, wh, sd * 0.05, 0.56, 0.07).scale.set(0.7, 2.2, 0.5); s(g, 0.03, pk, sd * 0.05, 0.56, 0.095).scale.set(0.6, 2, 0.3); s(g, 0.02, DK, sd * 0.06, 0.39, 0.2); b(g, 0.06, 0.04, 0.12, wh, sd * 0.07, 0.02, 0.04); }
+        break;
+      }
+      case 'penguin': {
+        const bk = M(col), or = M('#ffa15c');
+        s(g, 0.2, bk, 0, 0.32, 0).scale.set(0.9, 1.35, 0.85); s(g, 0.16, W, 0, 0.3, 0.06).scale.set(0.85, 1.3, 0.75); s(g, 0.14, bk, 0, 0.66, 0);
+        k.k(g, 0.035, 0.09, or, 0, 0.63, 0.16, 6).rotation.x = PI / 2;
+        for (const sd of [-1, 1]) { s(g, 0.05, W, sd * 0.05, 0.68, 0.1); s(g, 0.02, DK, sd * 0.05, 0.69, 0.14); const f = s(g, 0.07, bk, sd * 0.18, 0.35, 0); f.scale.set(0.35, 1.5, 0.7); f.rotation.z = sd * 0.3; b(g, 0.08, 0.03, 0.12, or, sd * 0.06, 0.015, 0.05); }
+        break;
+      }
+      default: return false;
+    }
+    return true;
+  }
+  // ground blocks: a small drawn picture repeated once per block on every side
+  const SURF = { grass: 1, dirt: 1, sand: 1, snow: 1, stone: 1, brick: 1, planks: 1 };
+  function surfTex(THREE, kind, cache) {
+    const key = 'tex:' + kind; if (cache[key] !== undefined) return cache[key];
+    if (typeof document === 'undefined') return (cache[key] = null);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+    if (!x) return (cache[key] = null);
+    let sd = kind.length * 97 + kind.charCodeAt(0) * 13; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const grey = (lo, span) => { const v = lo + Math.floor(r() * span); return `rgb(${v},${v},${v})`; };
+    const fill = cl => { x.fillStyle = cl; x.fillRect(0, 0, 64, 64); };
+    if (kind === 'brick') { fill('#9c9c9c'); for (let row = 0; row < 4; row++) for (let n = -1; n < 2; n++) { x.fillStyle = grey(212, 43); x.fillRect((row % 2 ? 16 : 0) + n * 32 + 2, row * 16 + 2, 28, 12); } }
+    else if (kind === 'planks') { fill('#e8e8e8'); for (let row = 0; row < 4; row++) { x.fillStyle = grey(205, 45); x.fillRect(0, row * 16, 64, 15); x.fillStyle = '#8a8a8a'; x.fillRect(0, row * 16 + 15, 64, 1); x.fillRect(row % 2 ? 20 : 44, row * 16, 1, 15); x.fillStyle = 'rgba(0,0,0,.08)'; for (let n = 0; n < 3; n++) x.fillRect(0, row * 16 + 3 + Math.floor(r() * 10), 64, 1); } }
+    else if (kind === 'stone') { fill('#8f8f8f'); for (let n = 0; n < 16; n++) { x.fillStyle = grey(188, 62); x.beginPath(); x.ellipse(r() * 64, r() * 64, 6 + r() * 7, 5 + r() * 5, r() * 3, 0, 7); x.fill(); } }
+    else {
+      fill('#e4e4e4');
+      const cols = kind === 'snow' ? ['#ffffff', '#e8eef5', '#dfe6ee'] : ['#ffffff', '#d2d2d2', '#bdbdbd', '#f0f0f0'];
+      for (let n = 0; n < (kind === 'sand' ? 300 : 200); n++) { x.fillStyle = cols[Math.floor(r() * cols.length)]; const w = 1 + Math.floor(r() * (kind === 'grass' ? 2 : 1.6)); x.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), w, w); }
+      if (kind === 'grass') { x.fillStyle = 'rgba(0,0,0,.13)'; for (let n = 0; n < 50; n++) x.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 1, 3); }
+    }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return (cache[key] = t);
+  }
+  // a 1x1x1 box whose picture repeats once per block on each face of a sx x sy x sz thing
+  function tileBox(THREE, geo, sx, sy, sz) {
+    const k = 'TB' + sx + ',' + sy + ',' + sz; if (geo[k]) return geo[k];
+    const g = new THREE.BoxGeometry(1, 1, 1), uv = g.attributes.uv, dims = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
+    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const n = f * 4 + v; uv.setXY(n, uv.getX(n) * dims[f][0], uv.getY(n) * dims[f][1]); }
+    uv.needsUpdate = true; return (geo[k] = g);
+  }
+  // inspector settings on one thing: see-through, shiny/metal/glow, no shadow; hidden things are faint in the editor
+  function applyProps(me, pr, cache, ed) {
+    const fade = (pr.op ? pr.op / 100 : 1) * (ed && pr.hide ? 0.35 : 1);
+    me.traverse(o => {
+      if (!o.isMesh) return;
+      if (pr.ns) o.castShadow = false;
+      if (fade < 1 || pr.mat) {
+        const m0 = o.material, k = 'pp' + m0.uuid + (pr.mat || '') + fade;
+        o.material = cache[k] || (cache[k] = (() => {
+          const m = m0.clone();
+          if (pr.mat === 'shiny') { m.roughness = 0.12; m.metalness = 0.1; }
+          if (pr.mat === 'metal') { m.roughness = 0.25; m.metalness = 0.55; }
+          if (pr.mat === 'glow' && m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = 0.9; }
+          if (fade < 1) { m.transparent = true; m.opacity = (m0.opacity == null ? 1 : m0.opacity) * fade; m.depthWrite = fade > 0.6; }
+          return m;
+        })());
+      }
+    });
+    if (pr.hide && !ed) me.visible = false;
+  }
+  // One thing, centered on its space. Shared by the Studio editor (ed: drawn for the editor).
+  function makeBlock(THREE, b, cache, geo, ed) {
     THREE_ = THREE;
     const [, , , t, c] = b, col = COLORS[c], green = col === '#ffffff' ? '#2fbf71' : col;
     const G = (k, f) => geo[k] || (geo[k] = f());
@@ -204,6 +837,22 @@
     const cyl = (a, r, h, n = 12) => G('c' + a + r + h + n, () => new THREE.CylinderGeometry(a, r, h, n));
     const ball = (r, d = 1) => G('i' + r + d, () => new THREE.IcosahedronGeometry(r, d));
     const me = new THREE.Group();
+    if (SURF[t]) {
+      const E = ext(b), mk = (kind, cl) => { const k = 'sf' + kind + cl; return cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ color: cl, roughness: kind === 'stone' ? 0.9 : 0.85, map: surfTex(THREE, kind, cache) })); };
+      if (t === 'grass') {
+        const top = Math.min(0.5, 0.2 / E.sy);
+        part(me, tileBox(THREE, geo, E.sx, E.sy, E.sz), mk('dirt', '#9a6a3a'), 0, -top / 2, 0).scale.y = 1 - top;
+        part(me, tileBox(THREE, geo, E.sx, 1, E.sz), mk('grass', green), 0, 0.5 - top / 2, 0).scale.set(1.002, top, 1.002);
+      } else part(me, tileBox(THREE, geo, E.sx, E.sy, E.sz), mk(t, col), 0, 0, 0);
+      return finish(me, b, cache, ed);
+    }
+    if (TYPES[t] && TYPES[t].tags && !SURF[t]) {
+      const D = TYPES[t].def || [1, 1, 1], g = new THREE.Group();
+      g.scale.set(1 / D[0], 1 / D[1], 1 / D[2]); g.position.y = -0.5; me.add(g);
+      assetModel(t, kit(THREE, cache, geo), g, col);
+      if (g.userData.turn) me.userData.turn = g.userData.turn;
+      return finish(me, b, cache, ed);
+    }
     switch (t) {
       case 'coin': { const q = part(me, cyl(0.32, 0.32, 0.08, 20), blockMesh(THREE, 'coin', 0, cache), 0, 0, 0); q.rotation.x = Math.PI / 2; me.userData.spin = q; break; }
       case 'heart': { const m = M('#e63946', { emissive: '#e63946', emissiveIntensity: 0.4 }); const h = new THREE.Group(); part(h, ball(0.17, 1), m, -0.11, 0.08, 0); part(h, ball(0.17, 1), m, 0.11, 0.08, 0); const p = part(h, G('hc', () => new THREE.ConeGeometry(0.25, 0.35, 16)), m, 0, -0.14, 0); p.rotation.z = Math.PI; me.add(h); me.userData.spin = h; break; }
@@ -245,8 +894,9 @@
         if (t === 'move') part(me, box(0.7, 0.04, 0.12), blockMesh(THREE, 'block', 13, cache), 0, 0.52, 0);
       }
     }
-    return place(me, b);
+    return finish(me, b, cache, ed);
   }
+  function finish(me, b, cache, ed) { if (b[8] && typeof b[8] === 'object') applyProps(me, b[8], cache, ed); return place(me, b); }
   function lights(THREE, scene, sky) {
     const [a, b] = SKIES[sky] || SKIES.day;
     scene.background = new THREE.Color(a); scene.fog = new THREE.Fog(b, 50, 150);
@@ -301,7 +951,7 @@
     const sun = lights(THREE, scene, W.sky);
     const cache = {}, geo = {};
     // everything you can bump into, in 4x4 buckets so it stays fast with thousands of blocks
-    const boxes = [], buckets = new Map(), movers = [], ramps = [], waters = [], pickups = [], vanishers = [], chars = [], portals = [], spinners = [];
+    const boxes = [], buckets = new Map(), movers = [], ramps = [], waters = [], pickups = [], vanishers = [], chars = [], portals = [], spinners = [], turners = [];
     const bk = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
     const addBox = bx => { boxes.push(bx); for (let i = Math.floor(bx.x0 / 4); i <= Math.floor(bx.x1 / 4); i++) for (let j = Math.floor(bx.z0 / 4); j <= Math.floor(bx.z1 / 4); j++) { const k = i + ',' + j; (buckets.get(k) || buckets.set(k, []).get(k)).push(bx); } };
     let spawn = [0, 1, 0], checksTotal = 0;
@@ -311,12 +961,14 @@
       if (me.userData.spin) spinners.push(me.userData.spin);
       if (t === 'spawn') spawn = [E.cx, y + E.ey, E.cz];
       if (t === 'check') checksTotal++;
-      if (T.ramp) ramps.push(s);
+      const pr = b[8] || {};
+      if (me.userData.turn) turners.push(me.userData.turn);
+      if (T.ramp && !pr.nc) ramps.push(s);
       if (t === 'water') waters.push({ x0: E.cx - E.ex / 2, x1: E.cx + E.ex / 2, y0: y, y1: y + E.ey * 0.9, z0: E.cz - E.ez / 2, z1: E.cz + E.ez / 2 });
       if (t === 'coin' || t === 'heart' || t === 'chest') pickups.push(s);
       if (t === 'spawner') portals.push({ s, x: E.cx, y, z: E.cz, k: E.sy, timer: 2 + Math.random() * 2, alive: 0 });
       if (T.char) chars.push(newChar(t, me, b, E));
-      if (!T.solid) continue;
+      if (!T.solid || pr.nc) continue;
       if (t === 'vanish') vanishers.push(s);
       let [wx, hy, wz] = T.box || [1, 1, 1]; if ((b[5] || 0) % 2) [wx, wz] = [wz, wx];
       const bx = { s, x0: E.cx - E.ex * wx / 2, x1: E.cx + E.ex * wx / 2, y0: y, y1: y + E.ey * hy, z0: E.cz - E.ez * wz / 2, z1: E.cz + E.ez * wz / 2 };
@@ -490,6 +1142,7 @@
       const w = host.clientWidth, h = host.clientHeight;
       if (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
       for (const sp of spinners) sp.rotation.y += dt * 2.5;
+      for (const tw of turners) tw.rotation.z += dt * 1.2;
       for (const s of movers) { const nx = s.ox + Math.sin(t * 1.2) * 2; s.dx = nx - s.me.position.x; s.me.position.x = nx; const hw = (s.bx.x1 - s.bx.x0) / 2; s.bx.x0 = nx - hw; s.bx.x1 = nx + hw; }
       for (const s of vanishers) {
         const B = s.me.userData.base;
@@ -625,5 +1278,5 @@
       peer, peerGone,
     };
   }
-  window.ZanyPlay = { ext, MAXS, GROUPS, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { ext, MAXS, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();
