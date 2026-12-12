@@ -42,6 +42,9 @@ function fixRecipe(x) {
   if (r.money != null) r.money = Math.round(cl(r.money, 50, 5000));
   if (x.extras && typeof x.extras === 'object' && !Array.isArray(x.extras)) { r.extras = {}; for (var ek in x.extras) if (EXTRAS.indexOf(ek) >= 0) { var ev = Math.round(cl(x.extras[ek], 0, 30)); if (ev) r.extras[ek] = ev; } }
   if ((r.goal !== 'escape' && r.goal !== 'soccer') || r.genre !== 'blaster') r.goal = 'fight';
+  if (x.myEnemy && typeof x.myEnemy === 'object') { var me = x.myEnemy, mo = { base: ENEMIES.indexOf(me.base) >= 0 && me.base !== 'mix' && me.base !== 'bots' ? me.base : 'slime' };
+    if (typeof me.color === 'string' && /^#[0-9a-f]{6}$/i.test(me.color)) mo.color = me.color; mo.size = cl(+me.size || 1, 0.5, 2); mo.speed = cl(+me.speed || 1, 0.4, 2); mo.hp = cl(+me.hp || 1, 0.4, 3);
+    ['jump', 'fly', 'shoot'].forEach(function (k) { if (me[k]) mo[k] = true; }); if (typeof me.name === 'string' && me.name.trim()) mo.name = me.name.replace(/[<>]/g, '').trim().slice(0, 20); r.myEnemy = mo; } else delete r.myEnemy;
   if (typeof x.story === 'string' && x.story.trim()) r.story = x.story.trim().slice(0, 200);
   if (r.genre === 'obby' && x.coins != null) r.coins = Math.round(cl(x.coins, 0, 3));
   r.title = String(r.title).slice(0, 40); r.lang = r.lang === 'ko' ? 'ko' : 'en';
@@ -684,7 +687,23 @@ function start(THREE, recipe, mine) {
   requestAnimationFrame(frame);
   // a picture for the game's card (Zany Studio asks for it when publishing)
   window.__zsnapOwn = 1;
-  addEventListener('message', function (e) { if (e.data && e.data.zsnap === 1) { try { ren.render(scene, cam); parent.postMessage({ zsnap: 2, url: cv.toDataURL('image/jpeg', 0.8) }, '*'); } catch (er) {} } });
+  // the cover: the 3D picture (square), a dark band, the game's name in big letters and a badge for the kind
+  function coverURL() {
+    var mp = mode.player, sp0 = cam.position.clone(), sq0 = cam.quaternion.clone();
+    if (mp && mp.pos && mp.mesh && (R.genre === 'blaster' || R.genre === 'obby') && R.goal !== 'soccer') { var ry = mp.mesh.rotation.y + 0.6; cam.position.set(mp.pos.x + Math.sin(ry) * 6.5, mp.pos.y + 2.6, mp.pos.z + Math.cos(ry) * 6.5); cam.lookAt(mp.pos.x, mp.pos.y + 1.5, mp.pos.z); }
+    ren.render(scene, cam); cam.position.copy(sp0); cam.quaternion.copy(sq0); var S0 = 512, o = document.createElement('canvas'); o.width = o.height = S0; var g = o.getContext('2d'), w = cv.width, h = cv.height, sq = Math.min(w, h);
+    g.drawImage(cv, (w - sq) / 2, (h - sq) / 2, sq, sq, 0, 0, S0, S0);
+    var gr = g.createLinearGradient(0, S0 * 0.55, 0, S0); gr.addColorStop(0, 'rgba(10,8,30,0)'); gr.addColorStop(1, 'rgba(10,8,30,0.85)'); g.fillStyle = gr; g.fillRect(0, S0 * 0.5, S0, S0 * 0.5);
+    var t = String(R.title || ''), fs = 64; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    var words = t.split(' '), lines = [t]; do { g.font = '900 ' + fs + 'px system-ui, sans-serif'; lines = []; var ln = ''; words.forEach(function (wd) { var tr = ln ? ln + ' ' + wd : wd; if (g.measureText(tr).width > S0 - 50 && ln) { lines.push(ln); ln = wd; } else ln = tr; }); lines.push(ln); fs -= 4; } while ((lines.length > 2 || lines.some(function (l) { return g.measureText(l).width > S0 - 40; })) && fs > 26);
+    var y = S0 - 34 - (lines.length - 1) * (fs + 6);
+    lines.forEach(function (l, i) { g.lineWidth = 8; g.strokeStyle = '#1a1033'; g.strokeText(l, S0 / 2, y + i * (fs + 6)); var tg = g.createLinearGradient(0, y - fs, 0, y + i * (fs + 6)); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#ffd84d'); g.fillStyle = tg; g.fillText(l, S0 / 2, y + i * (fs + 6)); });
+    var badge = R.goal === 'soccer' ? '⚽' : R.goal === 'escape' ? '🗝️' : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(52, 52, 36, 0, 7); g.fill(); g.font = '44px serif'; g.textBaseline = 'middle'; g.fillText(badge, 52, 55);
+    return o.toDataURL('image/jpeg', 0.86);
+  }
+  G.cover = coverURL;
+  addEventListener('message', function (e) { if (e.data && e.data.zsnap === 1) { try { parent.postMessage({ zsnap: 2, url: coverURL() }, '*'); } catch (er) {} } });
   window.game = G;
   return G;
 }
@@ -952,12 +971,14 @@ function heroMode(c, kind) {
     var pos = opt.pos ? opt.pos.clone() : new THREE.Vector3(c.clamp(P.pos.x + Math.cos(a) * d, -arena + 3, arena - 3), 0, c.clamp(P.pos.z + Math.sin(a) * d, -arena + 3, arena - 3));
     var ty = opt.type && ENEMIES.indexOf(opt.type) >= 0 && opt.type !== 'mix' ? opt.type : EN === 'mix' ? (boss ? MIXEN[level % MIXEN.length] : MIXEN[(Math.random() * MIXEN.length) | 0]) : EN;
     var lvlM = 1 + (level - 1) * 0.25 + (R.difficulty - 2) * 0.2, sc = boss ? 3.2 * [0, 0.7, 1, 1.5][R.bossSize || 2] : opt.big ? 1.5 : ty === 'yeti' ? 1.2 : ty === 'bee' ? 0.8 : 1;
-    var m = modelEnemy(c, ty, sc, boss); m.position.copy(pos); scene.add(m);
+    var ME = R.myEnemy && R.myEnemy.base === ty ? R.myEnemy : null; if (ME) sc *= ME.size;
+    var m = modelEnemy(c, ty, sc, boss); if (ME && ME.color) tintEnemy(THREE, m, ME.color); m.position.copy(pos); scene.add(m);
     var ranged = ty === 'bots' || ty === 'alien' || (R.enemyIQ >= 2 && Math.random() < 0.3) || ty === 'skeleton' && Math.random() < 0.5;
     var e = { mesh: m, pos: pos, vel: new THREE.Vector3(), hp: (boss ? (1400 + level * 400) * [0, 0.8, 1, 1.4][R.bossSize || 2] : opt.big ? 160 : ty === 'yeti' ? 110 : ty === 'bee' ? 35 : 60) * lvlM, type: ty, maxHp: 0, r: 0.7 * sc, h: 2.4 * sc, boss: boss, ranged: ranged && !boss,
       spd: (boss ? 4.2 : opt.big ? 3.6 : ty === 'zombie' ? 3.4 : ty === 'slime' || ty === 'pumpkin' ? 4 : ty === 'spider' ? 6.2 : ty === 'ghost' ? 4.6 : ty === 'ninja' ? 7.2 : ty === 'bee' ? 6 : ty === 'yeti' ? 3.8 : 5) * (0.85 + Math.random() * 0.3) * (0.8 + R.difficulty * 0.12),
       dmg: (boss ? 26 : opt.big ? 18 : 10) * (0.7 + R.difficulty * 0.18), cool: 1 + Math.random(), t: Math.random() * 10, flank: (Math.random() - 0.5) * 2.4, frozen: 0, flash: 0, jump: 0, phase: 0, atkT: 3,
       fly: ty === 'ghost' || ty === 'bee', onGround: true, dodge: 0, plat: null, patrol: opt.patrol || null };
+    if (ME) { e.hp *= ME.hp; e.spd *= ME.speed; if (ME.fly) e.fly = true; if (ME.shoot && !boss) e.ranged = true; else if (!ME.shoot && ty !== 'bots') e.ranged = false; e.hopper = !!ME.jump; e.myName = ME.name; }
     e.maxHp = e.hp; e.sc = sc; e.pop = 0; if (ESC) { e.spd *= 0.6; e.ranged = false; } enemies.push(e);
     if (boss) { bossE = e; c.bossUI.style.display = 'block'; c.bossUI.querySelector('.ze-bname').textContent = '👑 ' + L.boss + ' ' + bossName(ty); c.AU.play('boss'); c.shake(1.2); c.say('👑 ' + L.boss + '!', bossName(ty)); G.emit('boss', e); }
     G.emit('spawn', e);
@@ -965,7 +986,7 @@ function heroMode(c, kind) {
   }
   // @api game.spawnEnemy({ x, z, type, boss, big }) | Add an enemy. type can be robot, zombie, alien, slime, ghost, skeleton, dino, spider, pumpkin, bee, ninja or yeti. Gives back the enemy (change e.hp, e.spd). | game.on('wave', () => { game.spawnEnemy({ x: 0, z: -20, type: 'pumpkin', big: true }); });
   G.spawnEnemy = function (o) { if (o && o.x != null && !o.pos) o = Object.assign({}, o, { pos: new THREE.Vector3(+o.x || 0, 0, +o.z || 0) }); return spawnEnemy(o); };
-  function bossName(ty) { ty = ty || (EN === 'mix' ? MIXEN[level % MIXEN.length] : EN); return K ? { robot: '메가 로봇', zombie: '좀비 킹', alien: '외계 대장', slime: '킹 슬라임', ghost: '유령 왕', skeleton: '해골 기사', dino: '티라노 대장', spider: '여왕 거미', bots: '레드 대장', pumpkin: '호박 대왕', bee: '여왕벌', ninja: '그림자 닌자', yeti: '설인 대장' }[ty] : { robot: 'Mega Bot', zombie: 'Zombie King', alien: 'Alien Captain', slime: 'King Slime', ghost: 'Ghost King', skeleton: 'Bone Knight', dino: 'Rex Boss', spider: 'Spider Queen', bots: 'Red Captain', pumpkin: 'Pumpkin King', bee: 'Queen Bee', ninja: 'Shadow Ninja', yeti: 'Yeti Chief' }[ty]; }
+  function bossName(ty) { ty = ty || (EN === 'mix' ? MIXEN[level % MIXEN.length] : EN); if (R.myEnemy && R.myEnemy.name && R.myEnemy.base === ty) return (K ? '킹 ' : 'King ') + R.myEnemy.name; return K ? { robot: '메가 로봇', zombie: '좀비 킹', alien: '외계 대장', slime: '킹 슬라임', ghost: '유령 왕', skeleton: '해골 기사', dino: '티라노 대장', spider: '여왕 거미', bots: '레드 대장', pumpkin: '호박 대왕', bee: '여왕벌', ninja: '그림자 닌자', yeti: '설인 대장' }[ty] : { robot: 'Mega Bot', zombie: 'Zombie King', alien: 'Alien Captain', slime: 'King Slime', ghost: 'Ghost King', skeleton: 'Bone Knight', dino: 'Rex Boss', spider: 'Spider Queen', bots: 'Red Captain', pumpkin: 'Pumpkin King', bee: 'Queen Bee', ninja: 'Shadow Ninja', yeti: 'Yeti Chief' }[ty]; }
   function hurtEnemy(e, dmg, from, wpn) {
     if (e.dead) return; var dbl = P.dbl > 0 ? 2 : 1; dmg *= dbl; e.hp -= dmg; e.flash = 0.12; e.pop = 1;
     c.dmgText({ x: e.pos.x, y: e.pos.y + e.h + 0.3, z: e.pos.z }, Math.round(dmg), dbl > 1 ? '#ff6fae' : e.boss ? '#ffd84d' : '#ffffff');
@@ -1028,6 +1049,7 @@ function heroMode(c, kind) {
       want.y = 0; var spd = e.spd * slow * (e.boss && e.hp < e.maxHp / 2 ? 1.3 : 1);
       e.vel.x = c.damp(e.vel.x, want.x * spd, 6, dt); e.vel.z = c.damp(e.vel.z, want.z * spd, 6, dt);
       var prevY = e.pos.y; e.pos.x += e.vel.x * dt; e.pos.z += e.vel.z * dt;
+      if (e.hopper && !e.fly && e.onGround && Math.random() < dt * 1.4) { e.vel.y = 9 + Math.random() * 4; e.onGround = false; }
       if (!e.fly) { e.vel.y -= grav * dt; e.pos.y += e.vel.y * dt; collide(e, prevY); if (e.onGround && R.enemyIQ >= 2 && dist < 9 && tg.pos.y > e.pos.y + 1.2 && Math.random() < 0.03) e.vel.y = 12; }
       else e.pos.y = c.damp(e.pos.y, tg.pos.y + 0.5, 2, dt);
       e.pos.x = c.clamp(e.pos.x, -arena + 1, arena - 1); e.pos.z = c.clamp(e.pos.z, -arena + 1, arena - 1);
@@ -1588,6 +1610,12 @@ function heroMode(c, kind) {
 }
 
 // ================================================================ RACER: karts on a loop track
+// paint a monster in the kid's colour (keeps eyes and glowing bits)
+function tintEnemy(THREE, m, col) {
+  var tc = new THREE.Color(col), hsl = {}, cache = {};
+  m.traverse(function (o) { if (!o.isMesh || !o.material || !o.material.color) return; var mt = o.material; if (mt.emissive && mt.emissiveIntensity > 0.2 && mt.emissive.getHex() !== 0) return;
+    mt.color.getHSL(hsl); if (hsl.l < 0.12 || hsl.l > 0.93) return; var k = mt.uuid; if (!cache[k]) { cache[k] = mt.clone(); cache[k].color.lerp(tc, 0.8); } o.material = cache[k]; });
+}
 // an emoji picture that always faces the camera (pickups in racer / defense)
 var EMOJI_TX = {};
 function emojiSprite(THREE, emoji, size) {
@@ -1854,10 +1882,12 @@ MODES.defense = function (c) {
     var type = opt.type, boss = type === 'boss', sc = boss ? 2.6 : type === 'tank' ? 1.5 : type === 'fast' ? 0.8 : 1.1;
     var ety = R.enemy === 'bots' ? 'robot' : R.enemy === 'mix' ? MIXEN[(Math.random() * MIXEN.length) | 0] : R.enemy;
     if (boss) sc *= [0, 0.7, 1, 1.5][R.bossSize || 2];
-    var m = modelEnemy(c, ety, sc, boss); scene.add(m);
+    var MEd = R.myEnemy && R.myEnemy.base === ety ? R.myEnemy : null; if (MEd) sc *= MEd.size;
+    var m = modelEnemy(c, ety, sc, boss); if (MEd && MEd.color) tintEnemy(THREE, m, MEd.color); scene.add(m);
     var hp = (boss ? 900 : type === 'tank' ? 160 : type === 'fast' ? 40 : 70) * (1 + (wave - 1) * 0.16 + (level - 1) * 0.5) * (0.7 + R.difficulty * 0.2);
     var hb = c.el('div', 'ze-dmg', '<div class="ze-bar" style="width:46px;height:6px;border-width:1px"><i style="width:100%"></i></div>'); c.ui.appendChild(hb);
     var e = { m: m, ety: ety, seg: 0, f: 0, pos: cellPos(path[0][0], path[0][1]).add(new THREE.Vector3(-CS, 0, 0)), hp: hp, max: hp, spd: (boss ? 2.4 : type === 'fast' ? 6.5 : type === 'tank' ? 2.6 : 3.8) * (0.9 + R.difficulty * 0.08), slow: 0, boss: boss, hb: hb, t: Math.random() * 5, reward: boss ? 200 : type === 'tank' ? 18 : type === 'fast' ? 8 : 10 };
+    if (MEd) { e.hp *= MEd.hp; e.max = e.hp; e.spd *= MEd.speed; }
     enemies.push(e); if (boss) { bossE = e; c.bossUI.style.display = 'block'; c.bossUI.querySelector('.ze-bname').textContent = '👑 ' + L.boss; c.say('👑 ' + L.boss + '!', '', 1.6); c.AU.play('boss'); }
   }
   function startWave() {

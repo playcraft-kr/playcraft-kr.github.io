@@ -648,17 +648,35 @@ const VOCAB = ('zombie zombies robot robots alien aliens slime slimes ghost ghos
   'soccer football escape maze haunted blaster shooter shooting racing racer kart karts defense defence tower towers obby obstacle parkour space spaceship ' +
   'forest desert snow castle beach lava candy city moon night sunset daytime neon cartoon boss bigger smaller harder easier faster slower ' +
   'jetpack double jump levels level weapons weapon shotgun laser rocket rockets freeze sword teammates teammate rivals enemies enemy story coins trees rocks hearts shields ' +
-  'gravity music powerups lives minutes seconds make create build game').split(' ');
+  'gravity music powerups lives minutes seconds make create build game ' +
+  'shoot shoots shot jumps jumping hops hopping bounce bounces flies flying wings floats tough strong weak giant huge tiny small little purple green yellow orange black white brown called named custom monster monsters own spits throws lasers fireball fireballs ' +
+  'shop store buy soldier soldiers basketball hoop hoops platformer adventure survival survive wall walls parkour trial sports').split(' ');
 function lev(a, b) { // edit distance where swapping two letters counts as one slip
   if (Math.abs(a.length - b.length) > 2) return 9; const D = []; for (let i = 0; i <= a.length; i++) { D.push([i]); for (let j = 1; j <= b.length; j++) D[i][j] = i ? 0 : j; }
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { const cst = a[i - 1] === b[j - 1] ? 0 : 1; D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + cst); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) D[i][j] = Math.min(D[i][j], D[i - 2][j - 2] + 1); }
   return D[a.length][b.length]; }
 function fixTypos(t) { // never touch the kid's own words: a story, a name, or anything in quotes
-  const m = /(?:\bstory\b|\bcall(?:ed)? it\b|\bname(?:d)? it\b|\btitle\b|이야기|스토리|이름|["“«]|(?:^|\s)['‘])/i.exec(t);
+  const m = /(?:\bstory\b|\bcall(?:ed)?\b|\bname(?:d)?\b|\btitle\b|이야기|스토리|이름|["“«]|(?:^|\s)['‘])/i.exec(t);
   if (m) return fixTypos(t.slice(0, m.index)) + t.slice(m.index);
   return t.replace(/[A-Za-z]{4,}/g, w => { const lw = w.toLowerCase(); if (VOCAB.includes(lw)) return w; let best = null, bd = 9;
     for (const v of VOCAB) { if (v[0] !== lw[0]) continue; const d = lev(lw, v); if (d < bd) { bd = d; best = v; } }
     return best && (bd === 1 || bd === 2 && lw.length >= 5 && (lw.length >= 7 || lw.slice(0, 3) === best.slice(0, 3))) && best[0] === lw[0] ? best : w; });
+}
+// your own enemy from words: base kind, colour, size, speed, toughness, jump / fly / shoot, a name
+function myEnemy3(t, r) {
+  let base = null; for (const [k, re] of ENEMY3) if (k !== 'bots' && re.test(t)) { base = k; break; }
+  if (!base) base = r.enemy && r.enemy !== 'mix' && r.enemy !== 'bots' ? r.enemy : /\bblob|goo|젤리/i.test(t) ? 'slime' : 'slime';
+  const me = { base };
+  const col = findColor(t); if (col) me.color = col;
+  me.size = /\b(?:giant|huge|enormous|massive)\b|거대|엄청\s*큰/i.test(t) ? 1.8 : /\b(?:big|large|chunky|fat)\b|큰|커다란/i.test(t) ? 1.4 : /\b(?:tiny|mini|little)\b|아주\s*작은|조그만/i.test(t) ? 0.6 : /\bsmall\b|작은/i.test(t) ? 0.8 : 1;
+  me.speed = /\b(?:super ?fast|very fast|lightning)\b|엄청\s*빠른/i.test(t) ? 1.8 : /\b(?:fast|quick|speedy|zooms?)\b|빠른|빨리/i.test(t) ? 1.4 : /\b(?:slow|sleepy|lazy)\b|느린|느릿/i.test(t) ? 0.6 : 1;
+  me.hp = /\b(?:tough|strong|tanky|armou?red|hard to (?:beat|kill|pop))\b|튼튼|강한|단단/i.test(t) ? 2 : /\b(?:weak|fragile|easy)\b|약한/i.test(t) ? 0.6 : 1;
+  if (/\b(?:jumps?|jumping|hops?|hopping|bounc\w*)\b|점프|뛰는|뛰어|통통/i.test(t)) me.jump = true;
+  if (/\b(?:fly|flies|flying|wings?|floats?)\b|날아|나는|날개/i.test(t)) me.fly = true;
+  if (/\b(?:shoots?|shooting|spits?|throws?|lasers?|fireballs?)\b|쏘는|쏴|던지|발사/i.test(t)) me.shoot = true;
+  const nm = t.match(/\b(?:called|named)\s+["“']?([^"”'.,!]{1,20})/i) || t.match(/이름(?:은|는|이)?\s*["“']?([^"”'.,!]{1,20}?)["”']?\s*(?:이야|야|이에요|예요|로|으로|$)/);
+  if (nm) me.name = clean(nm[1].trim()).slice(0, 20);
+  return me;
 }
 // what is in the game right now, from recipe.json
 function describe3(r, K) {
@@ -687,6 +705,19 @@ function reply(text, st) {
   if (/^(?:help|what can you do|how does this work|\?)|도와|뭐\s*할\s*수|어떻게\s*해|도움말|사용법/i.test(t)) return { say: helpText(K), chips: st.recipe ? chips3(st.recipe, K) : st.code ? editChips(K) : chips(K) };
   if (/^(?:thanks?|thank you|thx|ty|고마워|감사|땡큐)/i.test(t)) return { say: SAY(K, '천만에요! 또 바꾸고 싶은 게 있으면 말해 줘요. 🙌', 'You\'re welcome! Tell me if you want to change anything else. 🙌'), chips: st.code ? editChips(K) : chips(K) };
   // ---- 3D games (Zany Engine) ----
+  if (st.recipe && /\b(?:name ideas?|ideas? for (?:a|the) name|suggest (?:a )?names?|what should i call it|good names?|description|describe it for|help me publish|publish)\b|이름\s*(?:추천|지어|뭐로|아이디어)|설명\s*(?:써|만들|추천)|올리고\s*싶|출시|발표/i.test(t) && !/\b(?:call it|name it)\b/i.test(t)) {
+    const pb = pub3(st.recipe); return { say: (K ? '📝 이름 아이디어: ' : '📝 Name ideas: ') + pb.names.map(n => '“' + n + '”').join(', ') + '\n' + (K ? '설명: ' : 'Description: ') + pb.desc + '\n' + (K ? '마음에 드는 이름을 누르면 바꿔요. 📤 올리기를 누르면 표지 그림과 이 설명이 같이 가요.' : 'Tap a name to use it. Press 📤 Publish and the cover picture and this description go with it.'), chips: pb.names.map(n => (K ? '이름을 "' + n + '"로 바꿔' : 'call it ' + n)), K }; }
+  // "make my own enemy: a purple slime that jumps" → recipe.myEnemy
+  const me3 = /\b(?:my own|custom|new|design (?:a|my)|make (?:a|my) (?:own )?)\s*(?:enemy|enemies|monster|monsters|bad ?guys?|baddies?|villain)\b|내\s*(?:가\s*만든\s*)?(?:적|몬스터)|(?:적|몬스터)\s*(?:을|를)?\s*(?:직접\s*)?만들/i.test(t);
+  if (me3 && st.recipe) {
+    const g = st.recipe.genre;
+    if (!(g === 'blaster' && st.recipe.goal !== 'soccer' || g === 'defense')) return { say: SAY(K, '내 적 만들기는 3D 블래스터, 미로 탈출, 타워 디펜스 게임에서 돼요. 이 게임에는 적이 다르게 나와요(축구는 상대 팀, 레이싱은 다른 카트).', 'Your own enemy works in 3D blaster, maze escape and tower defense games. This kind has no monsters to change (soccer has a rival team, racing has other karts).'), chips: next3(st.recipe, K) };
+    const me = myEnemy3(t, st.recipe); const nr = JSON.parse(JSON.stringify(st.recipe)); nr.myEnemy = me; nr.enemy = me.base;
+    const bits = []; const X = (ko, en) => bits.push(K ? ko : en);
+    if (me.size > 1) X('크게', 'big'); if (me.size < 1) X('작게', 'small'); if (me.speed > 1) X('빠르게', 'fast'); if (me.speed < 1) X('느리게', 'slow'); if (me.hp > 1) X('튼튼하게', 'tough'); if (me.hp < 1) X('약하게', 'weak');
+    if (me.jump) X('점프', 'jumps'); if (me.fly) X('날아다녀요', 'flies'); if (me.shoot) X('쏴요', 'shoots');
+    return { say: (K ? '👾 새 적을 만들었어요: ' : '👾 Made your enemy: ') + (me.name ? '“' + me.name + '” — ' : '') + (K ? (NAMES3.enemy.ko[me.base] || me.base) : (NAMES3.enemy.en[me.base] || me.base)) + (me.color ? ' 🎨' : '') + (bits.length ? ' (' + bits.join(', ') + ')' : '') + SAY(K, '. 오른쪽에서 만나 보세요!', '. Meet it on the right!'), recipe: nr, chips: [SAY(K, '적을 더 크게', 'make the enemy bigger'), SAY(K, '보스 추가해', 'add a boss'), SAY(K, '적 더 많이', 'more enemies')], K };
+  }
   const p3 = pick3(t);
   if (p3 && !(st.code && !GAMEW.test(t))) {
     if (st.recipe) { for (const k of ['time', 'look', 'color']) if (p3.recipe[k] === defaults3(p3.recipe.genre)[k] && st.recipe[k] != null && !p3.said.length) p3.recipe[k] = st.recipe[k]; }
@@ -923,6 +954,26 @@ function title3(r) {
   if (r.genre === 'defense') return K ? `${N('enemy')} 타워 디펜스` : `${N('enemy')} Tower Defense`;
   if (r.genre === 'space') return K ? `${N('enemy')} 우주선 슈팅` : `${N('enemy')} Space Shooter`;
   return `${N('map')} ${N('genre')}`;
+}
+// publishing help: 3 name ideas and a short description from the recipe (no network, just words)
+function pub3(r) {
+  const K = r.lang === 'ko', N = k => (NAMES3[k][K ? 'ko' : 'en'][r[k]] || r[k] || ''), G = r.goal === 'soccer' ? 'soccer' : r.goal === 'escape' ? 'escape' : r.genre;
+  const en0 = N('enemy'), en = r.myEnemy && r.myEnemy.name ? r.myEnemy.name : K ? en0 : (/s$/i.test(en0) ? en0 : en0.replace(/y$/i, 'ie') + 's'), map = N('map'), EO = w => w + (/[가-힣]$/.test(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'), IGA = w => w + (/[가-힣]$/.test(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가'), seed = (r.title || '').length + (r.levels || 0) + (r.difficulty || 2);
+  const pickN = (a, i) => a[(seed + i) % a.length];
+  const ADJ = K ? ['슈퍼', '무시무시한', '엄청난', '전설의', '신나는', '번개'] : ['Super', 'Mega', 'Wild', 'Epic', 'Turbo', 'Legendary'];
+  const KIND = { blaster: K ? ['대소동', '대작전', '습격', '전쟁'] : ['Mayhem', 'Attack', 'Showdown', 'Rush'], escape: K ? ['대탈출', '미궁', '탈출 작전'] : ['Escape', 'Labyrinth', 'Breakout'], soccer: K ? ['리그', '컵', '챔피언십'] : ['League', 'Cup', 'Champions'],
+    obby: K ? ['점프 대모험', '파쿠르', '하늘 길'] : ['Jump Quest', 'Parkour', 'Sky Run'], racer: K ? ['그랑프리', '레이스', '질주'] : ['Grand Prix', 'Racers', 'Rally'], defense: K ? ['방어선', '수비대', '성벽'] : ['Defenders', 'Last Stand', 'Siege'], space: K ? ['스타 워리어', '은하 대전', '우주 습격'] : ['Star Raiders', 'Galaxy Strike', 'Space Blitz'] }[G] || [K ? '게임' : 'Game'];
+  const who = G === 'soccer' || G === 'obby' || G === 'racer' ? map : (r.myEnemy && r.myEnemy.name) || en0;
+  const names = [K ? `${pickN(ADJ, 0)} ${who} ${pickN(KIND, 0)}` : `${pickN(ADJ, 0)} ${who} ${pickN(KIND, 0)}`, K ? `${map}의 ${pickN(KIND, 1)}` : `${pickN(KIND, 1)} of the ${map}`, K ? `${who} ${pickN(KIND, 2)} ${r.levels > 3 ? r.levels : ''}`.trim() : `${who} ${pickN(KIND, 2)}${r.levels > 3 ? ' ' + r.levels : ''}`]
+    .map(x => x.replace(/\s+/g, ' ').trim().slice(0, 30)).filter((x, i, a) => a.indexOf(x) === i && x !== r.title);
+  const bits = [];
+  const what = { blaster: K ? `${map}에서 ${EO(en)} 터뜨려요!` : `Pop the ${en.toLowerCase()} in the ${map.toLowerCase()}!`, escape: K ? `${map} 미로에서 열쇠를 모으고 ${EO(en)} 피해 탈출해요!` : `Grab the keys and escape the ${map.toLowerCase()} maze before the ${en.toLowerCase()} catch you!`,
+    soccer: K ? `${map}에서 로봇 팀과 축구 시합을 해요!` : `Play soccer with your robot team in the ${map.toLowerCase()}!`, obby: K ? `${map} 장애물 코스를 끝까지 점프해요!` : `Jump all the way across the ${map.toLowerCase()} obstacle course!`,
+    racer: K ? `${map} 트랙에서 카트 경주를 해요!` : `Race karts around the ${map.toLowerCase()} track!`, defense: K ? `타워를 지어서 ${IGA(en)} 집에 오지 못하게 막아요!` : `Build towers and stop the ${en.toLowerCase()} before they reach your house!`, space: K ? `우주선을 타고 ${EO(en)} 물리쳐요!` : `Fly your spaceship and blast the ${en.toLowerCase()}!` }[G];
+  if (r.levels) bits.push(K ? `레벨 ${r.levels}개` : `${r.levels} levels`); if (r.boss && G !== 'soccer') bits.push(K ? '보스' : 'a boss'); if ((r.weapons || []).includes('sword')) bits.push(K ? '검' : 'a sword');
+  if (r.myEnemy) bits.push(K ? '내가 만든 적' : 'my own monster'); if (r.bots && G !== 'soccer') bits.push(K ? `팀원 ${r.bots}명` : `${r.bots} teammates`); if (r.doubleJump) bits.push(K ? '더블 점프' : 'double jump');
+  const desc = (r.story ? r.story.replace(/[.!?]*$/, '!') + ' ' : '') + what + (bits.length ? (K ? ' ' + bits.join(', ') + '까지 있어요!' : ' With ' + bits.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.') : '');
+  return { names, desc: desc.slice(0, 200) };
 }
 // read every choice a sentence asks for. Returns { set: {...}, said: [labels] }
 function read3(t, r) {
@@ -1173,5 +1224,5 @@ function say3new(p) {
 const notes3 = e => e.note && e.note.length ? ' ' + e.note.join(' ') : '';
 function say3edit(e) { if (e.same) return e.K ? `이미 그렇게 되어 있어요: ${e.said.join(', ')}. 다른 걸 바꿔 볼까요?` : `It's already like that: ${e.said.join(', ')}. Want to change something else?`; return e.K ? `바꿨어요: ${e.said.join(', ')}.${notes3(e)} 오른쪽에서 다시 해 보세요!` : `Changed: ${e.said.join(', ')}.${notes3(e)} Try it on the right!`; }
 
-return { GAL, reply, pick, build, tune, speedOf, world, smart, clean, chips, editChips, helpText, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit };
+return { GAL, reply, pick, build, tune, speedOf, world, smart, clean, chips, editChips, helpText, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
 })();
