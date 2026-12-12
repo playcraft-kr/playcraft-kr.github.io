@@ -1066,3 +1066,21 @@ body.gc-float .gc-body{overflow:hidden;flex:1;min-height:0}
 .st-tpad .st-tb:disabled{opacity:.35}
 .st-tpad #st-tp-del{background:#5a2330}
 .st-view:has(.st-tpad:not([hidden])) .st-hint{display:none}
+/* Studio mood presets */
+.st-moods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.st-mood{min-height:46px;border-radius:10px;border:2px solid transparent;color:#fff;font-weight:900;font-size:12px;cursor:pointer;display:flex;align-items:flex-end;justify-content:flex-start;padding:5px 7px;text-shadow:0 1px 3px rgba(0,0,0,.55);box-shadow:inset 0 -18px 18px -10px rgba(0,0,0,.35);transition:transform .12s ease,border-color .12s ease}
+.st-mood:hover{transform:translateY(-1px)}
+.st-mood[aria-pressed="true"]{border-color:#ffd84d;box-shadow:0 0 0 2px rgba(255,216,77,.35),inset 0 -18px 18px -10px rgba(0,0,0,.35)}
+.st-setd .st-moods{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+/* Studio panel polish: foldable sections, smooth dialogs */
+.st-sec h4[role=button]{cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none;border-radius:6px}
+.st-sec h4[role=button]::after{content:'';margin-left:auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .18s ease;opacity:.6}
+.st-sec h4[role=button]:hover{color:var(--tx)}
+.st-sec.fold h4[role=button]::after{transform:rotate(-45deg)}
+.st-sec.fold>:not(h4){display:none}
+.st-sec.fold{padding-bottom:4px}
+dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes stPop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){dialog.st-setd[open],dialog.st-pick[open]{animation:none}}
+.st-startrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:700;font-size:14px;margin:4px 0}
+.st-setd input[type=range],.st-insp input[type=range]{accent-color:var(--vi)}

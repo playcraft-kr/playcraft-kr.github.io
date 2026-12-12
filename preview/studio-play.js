@@ -273,7 +273,9 @@
   };
   const BH_MAX = 4;
   // characters already walk and talk by themselves, effects are only for looks
-  const canBh = t => !TYPES[t] || (!TYPES[t].char && !TYPES[t].fx && t !== 'spawn');
+  const canBh = t => t === 'bot' || !TYPES[t] || (!TYPES[t].char && !TYPES[t].fx && t !== 'spawn');
+  // a talking bot can only do the talking behaviors (it stands still and faces you)
+  const TALKBH = new Set(['say', 'quest', 'ask']), bhFor = (k, t) => t !== 'bot' || TALKBH.has(k);
   const canDrive = t => !!TYPES[t] && TYPES[t].group === 'vehicles';
   const canMoveBh = t => !TYPES[t] || (!TYPES[t].ramp && !['water', 'move', 'spawn', 'goal', 'check'].includes(t));
   // only known behaviors with allowed settings survive; characters can't use moving behaviors (they walk by themselves)
@@ -282,7 +284,7 @@
     const out = [], seen = new Set();
     for (const x of list) {
       if (out.length >= BH_MAX || !x || typeof x !== 'object' || !BEHAVIORS[x.k] || seen.has(x.k)) continue;
-      const B = BEHAVIORS[x.k]; if (B.move && !canMoveBh(t)) continue; if (x.k === 'drive' && !canDrive(t)) continue;
+      const B = BEHAVIORS[x.k]; if (B.move && !canMoveBh(t)) continue; if (!bhFor(x.k, t)) continue; if (x.k === 'drive' && !canDrive(t)) continue;
       seen.add(x.k); const o = { k: x.k };
       for (const [key, , a, b, d] of B.p) {
         if (Array.isArray(a)) o[key] = a.includes(x[key]) ? x[key] : b;
@@ -367,7 +369,8 @@
     return { sx, sy, sz, ex, ey: sy, ez, cx: b[0] + (ex - 1) / 2, cz: b[2] + (ez - 1) / 2, big: sx > 1 || sy > 1 || sz > 1 };
   }
   // ---------- smooth ground: a height map (97 × 97 corners, heights in quarter blocks, a ground kind per corner) ----------
-  const TN = 97, THMAX = 160, TMATS = ['', '#62c04c', '#9a6a3a', '#e6d197', '#9aa3b5', '#f4f7ff', '#3f8a3e', '#c4b190', '#bfe4f4', '#a77de0', '#c9503a'], TMAT_NAMES = ['', 'grass', 'dirt', 'sand', 'stone', 'snow', 'forest', 'path', 'ice', 'magic', 'red rock'];
+  // smooth ground: 96 or 192 blocks across
+  const TNS = [97, 193], TN = 97, THMAX = 160, TMATS = ['', '#62c04c', '#9a6a3a', '#e6d197', '#9aa3b5', '#f4f7ff', '#3f8a3e', '#c4b190', '#bfe4f4', '#a77de0', '#c9503a'], TMAT_NAMES = ['', 'grass', 'dirt', 'sand', 'stone', 'snow', 'forest', 'path', 'ice', 'magic', 'red rock'];
   const rle = a => { const out = []; for (let i = 0; i < a.length;) { let j = i; while (j < a.length && a[j] === a[i]) j++; out.push(j - i > 1 ? a[i] + '*' + (j - i) : String(a[i])); i = j; } return out.join(','); };
   function unrle(s, n, lo, hi) {
     if (typeof s !== 'string' || s.length > 200000) return null; const a = new Array(n).fill(0); let i = 0;
@@ -375,9 +378,9 @@
     return a;
   }
   function terrainData(t) {
-    if (!t || typeof t !== 'object' || t.n !== TN || !Number.isInteger(t.x0) || !Number.isInteger(t.z0) || Math.abs(t.x0) > 300 || Math.abs(t.z0) > 300) return null;
-    const h = unrle(t.h, TN * TN, 0, THMAX), m = unrle(t.m, TN * TN, 0, TMATS.length - 1); if (!h || !m || !m.some(v => v)) return null;
-    return { n: TN, x0: t.x0, z0: t.z0, h, m, wl: Number.isInteger(t.wl) && t.wl > 0 && t.wl <= THMAX ? t.wl : 0 };
+    if (!t || typeof t !== 'object' || !TNS.includes(t.n) || !Number.isInteger(t.x0) || !Number.isInteger(t.z0) || Math.abs(t.x0) > 300 || Math.abs(t.z0) > 300) return null;
+    const N = t.n, h = unrle(t.h, N * N, 0, THMAX), m = unrle(t.m, N * N, 0, TMATS.length - 1); if (!h || !m || !m.some(v => v)) return null;
+    return { n: N, x0: t.x0, z0: t.z0, h, m, wl: Number.isInteger(t.wl) && t.wl > 0 && t.wl <= THMAX ? t.wl : 0 };
   }
   const packTerrain = D => { if (!D || !D.m.some(v => v)) return null; const o = { n: D.n, x0: D.x0, z0: D.z0, h: rle(D.h), m: rle(D.m) }; if (D.wl > 0) o.wl = D.wl; return o; };
   // the water over smooth ground (its level is set in the terrain brush): a see-through sheet over the whole ground area
@@ -1347,6 +1350,7 @@
     (me.userData.fxs || (me.userData.fxs = [])).push(fx);
   }
   // One thing, centered on its space. Shared by the Studio editor (ed: drawn for the editor).
+  let SPAWN_PAD = false;
   function makeBlock(THREE, b, cache, geo, ed) {
     THREE_ = THREE;
     const [, , , t, c] = b, col = COLORS[c], green = col === '#ffffff' ? '#2fbf71' : col;
@@ -1418,7 +1422,9 @@
         const E0 = ext(b), q = part(me, b[8] && b[8].tex && E0.big ? tileBox(THREE, geo, E0.sx, E0.sy, E0.sz) : box(1, 1, 1), blockMesh(THREE, t, c, cache), 0, 0, 0); if (t === 'glass') q.castShadow = false;
         if (t === 'goal') { part(me, cyl(0.05, 0.05, 1.6, 8), blockMesh(THREE, 'block', 14, cache), 0, 1.3, 0); part(me, box(0.6, 0.4, 0.04), blockMesh(THREE, 'block', 7, cache), 0.32, 1.85, 0); }
         if (t === 'check') part(me, box(0.36, 0.24, 0.04), blockMesh(THREE, 'block', 10, cache), 0, 0.75, 0);
-        if (t === 'spawn') part(me, G('star', () => new THREE.OctahedronGeometry(0.22)), blockMesh(THREE, 'block', 10, cache), 0, 0.8, 0);
+        if (t === 'spawn' && !(SPAWN_PAD && !ed)) part(me, G('star', () => new THREE.OctahedronGeometry(0.22)), blockMesh(THREE, 'block', 10, cache), 0, 0.8, 0);
+        // in the game the start is a flat glowing pad, so it never hides your avatar
+        if (t === 'spawn' && SPAWN_PAD && !ed) { q.geometry = box(0.96, 0.12, 0.96); q.position.y = -0.44; const rg = part(me, G('spring', () => new THREE.TorusGeometry(0.4, 0.035, 8, 32)), M('#7ff3ff', { emissive: '#3fc6d9', emissiveIntensity: 1.2 }), 0, -0.37, 0); rg.rotation.x = Math.PI / 2; rg.castShadow = false; }
         if (t === 'jump') part(me, cyl(0.38, 0.38, 0.1, 20), blockMesh(THREE, 'block', 7, cache), 0, 0.55, 0);
         if (t === 'boost') for (const z of [-0.2, 0.15]) { const a = part(me, G('chev', () => new THREE.ConeGeometry(0.22, 0.25, 3)), M('#ffd84d', { emissive: '#ffd84d', emissiveIntensity: 0.8 }), 0, 0.52, z); a.rotation.x = Math.PI / 2; a.scale.y = 0.4; }
         if (t === 'move') part(me, box(0.7, 0.04, 0.12), blockMesh(THREE, 'block', 13, cache), 0, 0.52, 0);
@@ -1756,12 +1762,20 @@ void main(){
     // ice ground is slippery (the nearest corner decides)
     const T_GND = { t: 'terrain' }, T_ICE = { t: 'ice', terr: 1 };
     const tIce = (x, z) => { if (!TR) return false; const i = Math.round(x - TR.x0 + 0.5), j = Math.round(z - TR.z0 + 0.5); return i >= 0 && j >= 0 && i < TR.n && j < TR.n && TR.m[j * TR.n + i] === 8; };
+    // the Start becomes a flat pad when it sits on the ground (old worlds that use it as a floor tile keep the block)
+    SPAWN_PAD = (() => {
+      const sp = W.blocks.find(b => b[3] === 'spawn'); if (!sp || (Array.isArray(sp[7]) && sp[7].some(v => v !== 1))) return false;
+      const solidAt = (x, y, z) => W.blocks.some(b => { const T = TYPES[b[3]]; if (b === sp || !T || !T.solid || T.ramp || (b[8] && (b[8].nc || b[8].bh))) return false; const E = ext(b), x0 = E.cx - E.ex / 2, z0 = E.cz - E.ez / 2; return x >= x0 && x <= x0 + E.ex && z >= z0 && z <= z0 + E.ez && y >= b[1] && y <= b[1] + E.ey; });
+      const [x, y, z] = sp, th = tAt(x, z), under = solidAt(x, y - 0.5, z) || (th != null && Math.abs(th - y) < 0.35);
+      const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, c]) => solidAt(x + a, y + 0.5, z + c)).length;
+      return under && sides < 2;
+    })();
     for (const b of W.blocks) {
       const me = makeBlock(THREE, b, cache, geo); scene.add(me);
       const [, y, , t] = b, E = ext(b), T = TYPES[t], s = { b, me, t, y, E, on: true, timer: 0 };
       if (me.userData.spin) spinners.push(me.userData.spin);
       if (me.userData.fxs) fxs.push(...me.userData.fxs);
-      if (t === 'spawn') spawn = [E.cx, y + E.ey, E.cz];
+      if (t === 'spawn') spawn = [E.cx, y + (SPAWN_PAD ? 0.14 : E.ey), E.cz];
       if (t === 'check') checksTotal++;
       const pr = b[8] || {};
       if (me.userData.turn) turners.push(me.userData.turn);
@@ -1776,7 +1790,7 @@ void main(){
       if (isBall(b)) { balls.push(newBall(s)); continue; }
       if (!T.solid || pr.nc || s.walk) continue;
       if (t === 'vanish') vanishers.push(s);
-      let [wx, hy, wz] = T.box || [1, 1, 1]; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
+      let [wx, hy, wz] = T.box || [1, 1, 1]; if (t === 'spawn' && SPAWN_PAD) hy = 0.12; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
       if (pr.tx || pr.tz) {
         // tilted: bump into the box that holds the whole tilted thing (simple and safe, never fall through)
         const eu = new THREE.Euler((pr.tx || 0) * Math.PI / 180, ang, (pr.tz || 0) * Math.PI / 180), v = new THREE.Vector3(), cy = y + E.sy / 2;
@@ -1809,6 +1823,14 @@ void main(){
       b.o = b.o || {}; Object.assign(b.o, { cx, cz, c, s: sn, hx, hz });
       const rx = Math.abs(c) * hx + Math.abs(sn) * hz, rz = Math.abs(sn) * hx + Math.abs(c) * hz;
       b.x0 = cx - rx; b.x1 = cx + rx; b.z0 = cz - rz; b.z1 = cz + rz;
+    }
+    const _tq = new THREE.Quaternion(), _tv = new THREE.Vector3();
+    function tiltBox(b, b0, ex, ey, ez, me, q0i) {
+      _tq.copy(me.quaternion).multiply(q0i);
+      const cx = (b0.x0 + b0.x1) / 2 + ex, cy = (b0.y0 + b0.y1) / 2 + ey, cz = (b0.z0 + b0.z1) / 2 + ez, hx = (b0.x1 - b0.x0) / 2, hy = (b0.y1 - b0.y0) / 2, hz = (b0.z1 - b0.z0) / 2;
+      let rx = 0, ry = 0, rz = 0;
+      for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) { _tv.set(i * hx, j * hy, k * hz).applyQuaternion(_tq); rx = Math.max(rx, Math.abs(_tv.x)); ry = Math.max(ry, Math.abs(_tv.y)); rz = Math.max(rz, Math.abs(_tv.z)); }
+      b.o = null; b.x0 = cx - rx; b.x1 = cx + rx; b.y0 = cy - ry; b.y1 = cy + ry; b.z0 = cz - rz; b.z1 = cz + rz;
     }
     // ⚽ balls: walk into one to kick it (attack kicks harder); it rolls, bounces off walls and scores in goals and hoops
     function newBall(s) {
@@ -1884,7 +1906,7 @@ void main(){
     }
     function newChar(t, me, b, E) {
       const k = E.sy, hp = t === 'bot' ? 0 : EHP * k;
-      const c = { t, me, b, k, x: E.cx, y: b[1], z: E.cz, hx: E.cx, hz: E.cz, on: true, say: b[6] || '', hp, max: hp, cd: 0, swing: 0, hitT: 0 };
+      const c = { t, me, b, k, x: E.cx, y: b[1], z: E.cz, hx: E.cx, hz: E.cz, on: true, say: b[6] || '', hp, max: hp, cd: 0, swing: 0, hitT: 0, talks: !!(b[8] && b[8].bh && b[8].bh.length) };
       if (t !== 'bot' && combat) { const bar = new THREE.Mesh(G2('bar', () => new THREE.PlaneGeometry(0.9, 0.1)), new THREE.MeshBasicMaterial({ color: 0x2fbf71, depthTest: false })); bar.position.y = 1.35; bar.renderOrder = 9; me.add(bar); c.bar = bar; }
       return c;
     }
@@ -1894,7 +1916,9 @@ void main(){
       const E = s.E, a = { s, me: s.me, E, y: s.y, k: {}, solid, home: s.me.position.clone(), rot: s.me.rotation.clone(), vis0: s.me.visible, ox: 0, oy: 0, oz: 0, tch: false, gone: false, open: false, doorT: 0, pressed: false, cx: E.cx, cz: E.cz, y0: s.y, y1: s.y + E.ey };
       for (const x of list) a.k[x.k] = x;
       const K = a.k;
-      if (K.slide || K.float || K.orbit || K.spin && K.spin.ax === 'y' && solid) s.dyn = true;
+      if (K.slide || K.float || K.orbit || K.spin && solid) s.dyn = true;
+      // spinning around a tilted axis (x or z): the bump box follows the turning shape (the box around it, each frame)
+      if (K.spin && K.spin.ax !== 'y' && solid) { a.tspin = true; a.q0i = s.me.quaternion.clone().invert(); }
       if (K.drive) { s.dyn = true; a.dox = a.doy = a.doz = a.dyaw = 0; }
       if (K.chase || K.follow) {
         s.walk = true; const hp = K.chase ? K.chase.hp * 10 : 0;
@@ -1978,7 +2002,8 @@ void main(){
       if (a.w && a.w.hitT > 0) { const B0 = me.userData.base, f = 1 + a.w.hitT; me.scale.set(B0[0] * f, B0[1] / f, B0[2] * f); } else if (a.w) { const B0 = me.userData.base; me.scale.set(B0[0], B0[1], B0[2]); }
       if (K.spin) { const S = K.spin, r = t * S.s * 0.6; me.rotation.set(a.rot.x + (S.ax === 'x' ? r : 0), a.rot.y + (S.ax === 'y' ? r : 0), a.rot.z + (S.ax === 'z' ? r : 0)); }
       else if (face != null) me.rotation.y = face;
-      if (s.dyn && s.bx) { const dy = K.spin && K.spin.ax === 'y' ? me.rotation.y - a.rot.y : K.drive ? a.dyaw : 0; setBox(s.bx, s.b0, ox, oy, oz, dy); s.dr = K.drive ? 0 : dy - (s.yaw0 || 0); s.yaw0 = dy; s.rcx = me.position.x; s.rcz = me.position.z; if (P.drv === a) { s.bx.y0 = s.bx.y1 = -1e4; } }
+      if (s.dyn && s.bx && a.tspin) { tiltBox(s.bx, s.b0, ox, oy, oz, me, a.q0i); s.dr = 0; }
+      else if (s.dyn && s.bx) { const dy = K.spin && K.spin.ax === 'y' ? me.rotation.y - a.rot.y : K.drive ? a.dyaw : 0; setBox(s.bx, s.b0, ox, oy, oz, dy); s.dr = K.drive ? 0 : dy - (s.yaw0 || 0); s.yaw0 = dy; s.rcx = me.position.x; s.rcz = me.position.z; if (P.drv === a) { s.bx.y0 = s.bx.y1 = -1e4; } }
       a.cx = E.cx + ox; a.cz = E.cz + oz; a.y0 = a.y + oy; a.y1 = a.y0 + E.ey;
       if (a.fols) moveRiders(a, ox, oy, oz);
       if (ended || a.gone || !me.visible) { a.tch = false; return; }
@@ -2439,7 +2464,7 @@ void main(){
           const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), dy = P.y - c.y, g = c.me.userData.char;
           if (c.t === 'bot') {
             if (d < 6) { let a = Math.atan2(dx, dz) - c.me.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); c.me.rotation.y += a * Math.min(1, dt * 6); }
-            Z.animate(g, t + c.hx, 0); if (d < nd && Math.abs(dy) < 2.5) { nd = d; talk = c; }
+            Z.animate(g, t + c.hx, 0); if (!c.talks && d < nd && Math.abs(dy) < 2.5) { nd = d; talk = c; }
             continue;
           }
           let moving = 0; const reach = 0.45 + 0.3 * c.k, sp = ESPD * (c.t === 'fighter' ? 1.1 : 0.85);
@@ -2522,11 +2547,11 @@ void main(){
       angles: () => scene.children.filter(o => o.userData.block).map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
       net: () => ({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), face: +av.rotation.y.toFixed(2), spd: +Math.min(1, Math.hypot(P.vx, P.vz) / SPD).toFixed(2) }),
       peer, peerGone,
-      actors: () => actors.map(a => ({ k: Object.keys(a.k), x: +a.cx.toFixed(2), y: +a.y0.toFixed(2), z: +a.cz.toFixed(2), gone: a.gone, on: a.s.on, vis: a.me.visible, ry: +a.me.rotation.y.toFixed(3) })),
+      actors: () => actors.map(a => ({ k: Object.keys(a.k), x: +a.cx.toFixed(2), y: +a.y0.toFixed(2), z: +a.cz.toFixed(2), gone: a.gone, on: a.s.on, vis: a.me.visible, ry: +a.me.rotation.y.toFixed(3), bx: a.s.bx ? [a.s.bx.x0, a.s.bx.x1, a.s.bx.y0, a.s.bx.y1, a.s.bx.z0, a.s.bx.z1].map(v => +v.toFixed(2)) : null })),
       pause: on => togglePause(on),
       photo: on => { if (on !== undefined) setPhoto(on); return photo; },
       warp: (x, y, z) => { P.x = x; P.y = y; P.z = z; P.vx = P.vy = P.vz = 0; },
     };
   }
-  window.ZanyPlay = { TN, THMAX, TMATS, TMAT_NAMES, terrainData, packTerrain, terrainAt, terrainMesh, terrainWater, BEHAVIORS, BH_MAX, CH_NAMES, CH_COLORS, cleanBh, bhDefault, canBh, canMoveBh, canDrive, SOUNDS, MUSIC, Sound, SKY, SKY_NAMES, FOGS, FOG_NAMES, WEATHER, PATTERNS, QKEY, quality, tick, weather, emitter, ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { TN, TNS, THMAX, TMATS, TMAT_NAMES, terrainData, packTerrain, terrainAt, terrainMesh, terrainWater, BEHAVIORS, BH_MAX, CH_NAMES, CH_COLORS, cleanBh, bhDefault, canBh, bhFor, canMoveBh, canDrive, SOUNDS, MUSIC, Sound, SKY, SKY_NAMES, FOGS, FOG_NAMES, WEATHER, PATTERNS, QKEY, quality, tick, weather, emitter, ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();
