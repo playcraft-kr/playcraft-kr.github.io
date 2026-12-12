@@ -41,8 +41,8 @@ function fixRecipe(x) {
   r.laps = Math.round(cl(r.laps, 1, 9)); r.rivals = Math.round(cl(r.rivals, 0, 7)); r.timer = Math.round(cl(r.timer, 0, 3600)); r.gravity = cl(r.gravity, 0.3, 2); r.size = Math.round(cl(r.size, 1, 3)); r.bossSize = Math.round(cl(r.bossSize, 1, 3));
   if (r.money != null) r.money = Math.round(cl(r.money, 50, 5000));
   if (x.extras && typeof x.extras === 'object' && !Array.isArray(x.extras)) { r.extras = {}; for (var ek in x.extras) if (EXTRAS.indexOf(ek) >= 0) { var ev = Math.round(cl(x.extras[ek], 0, 30)); if (ev) r.extras[ek] = ev; } }
-  if (r.genre === 'obby') r.goal = r.goal === 'trial' ? 'trial' : 'fight';
-  else if ((r.goal !== 'escape' && r.goal !== 'soccer' && r.goal !== 'basketball') || r.genre !== 'blaster') r.goal = 'fight';
+  if (r.genre === 'obby') r.goal = r.goal === 'trial' || r.goal === 'adventure' ? r.goal : 'fight';
+  else if ((r.goal !== 'escape' && r.goal !== 'soccer' && r.goal !== 'basketball' && r.goal !== 'wall') || r.genre !== 'blaster') r.goal = 'fight';
   if (x.myEnemy && typeof x.myEnemy === 'object') { var me = x.myEnemy, mo = { base: ENEMIES.indexOf(me.base) >= 0 && me.base !== 'mix' && me.base !== 'bots' ? me.base : 'slime' };
     if (typeof me.color === 'string' && /^#[0-9a-f]{6}$/i.test(me.color)) mo.color = me.color; mo.size = cl(+me.size || 1, 0.5, 2); mo.speed = cl(+me.speed || 1, 0.4, 2); mo.hp = cl(+me.hp || 1, 0.4, 3);
     ['jump', 'fly', 'shoot'].forEach(function (k) { if (me[k]) mo[k] = true; }); if (typeof me.name === 'string' && me.name.trim()) mo.name = me.name.replace(/[<>]/g, '').trim().slice(0, 20); r.myEnemy = mo; } else delete r.myEnemy;
@@ -701,7 +701,7 @@ function start(THREE, recipe, mine) {
     var words = t.split(' '), lines = [t]; do { g.font = '900 ' + fs + 'px system-ui, sans-serif'; lines = []; var ln = ''; words.forEach(function (wd) { var tr = ln ? ln + ' ' + wd : wd; if (g.measureText(tr).width > S0 - 50 && ln) { lines.push(ln); ln = wd; } else ln = tr; }); lines.push(ln); fs -= 4; } while ((lines.length > 2 || lines.some(function (l) { return g.measureText(l).width > S0 - 40; })) && fs > 26);
     var y = S0 - 34 - (lines.length - 1) * (fs + 6);
     lines.forEach(function (l, i) { g.lineWidth = 8; g.strokeStyle = '#1a1033'; g.strokeText(l, S0 / 2, y + i * (fs + 6)); var tg = g.createLinearGradient(0, y - fs, 0, y + i * (fs + 6)); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#ffd84d'); g.fillStyle = tg; g.fillText(l, S0 / 2, y + i * (fs + 6)); });
-    var badge = R.goal === 'trial' ? '⏱️' : R.goal === 'soccer' ? '⚽' : R.goal === 'basketball' ? '🏀' : R.goal === 'escape' ? '🗝️' : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
+    var badge = R.goal === 'trial' ? '⏱️' : R.goal === 'adventure' ? '💎' : R.goal === 'wall' ? '🧱' : R.goal === 'soccer' ? '⚽' : R.goal === 'basketball' ? '🏀' : R.goal === 'escape' ? '🗝️' : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
     g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(52, 52, 36, 0, 7); g.fill(); g.font = '44px serif'; g.textBaseline = 'middle'; g.fillText(badge, 52, 55);
     return o.toDataURL('image/jpeg', 0.86);
   }
@@ -838,7 +838,7 @@ MODES.obby = function (c) { return heroMode(c, 'obby'); };
 
 function heroMode(c, kind) {
   var THREE = c.THREE, G = c.G, R = c.R, L = c.L, K = c.K, scene = c.scene, cam = c.cam;
-  var BL = kind === 'blaster', ESC = BL && R.goal === 'escape', SOC = BL && (R.goal === 'soccer' || R.goal === 'basketball'), BB = BL && R.goal === 'basketball', TRIAL = !BL && R.goal === 'trial', trialCD = 0, trialPar = 0, trialBest = c.store ? 0 : 0, armed = SOC ? false : BL ? (!ESC || R.armed || R.weapons.length > 1 || R.weapons[0] !== 'blaster') : R.armed;
+  var BL = kind === 'blaster', ESC = BL && R.goal === 'escape', SOC = BL && (R.goal === 'soccer' || R.goal === 'basketball'), BB = BL && R.goal === 'basketball', TRIAL = !BL && R.goal === 'trial', ADV = !BL && R.goal === 'adventure', WALL = BL && R.goal === 'wall', core = null, walls = [], bricks = 0, starsGot = 0, starsAll = 0, gemOct = null, trialCD = 0, trialPar = 0, trialBest = c.store ? 0 : 0, armed = SOC ? false : BL ? (!ESC || R.armed || R.weapons.length > 1 || R.weapons[0] !== 'blaster') : (R.armed || ADV);
   var maze = null, keysGot = 0, keysAll = 0, escT = 0, escSpawnT = 0;
   var M = { view: BL ? R.view : 'third', shiftLock: true, player: null };
   var objs = [], enemies = [], bullets = [], ebullets = [], pickups = [], bots = [], timers = [], extraPicks = [];
@@ -854,7 +854,7 @@ function heroMode(c, kind) {
   var grav = 30 * R.gravity;
   function track(o) { objs.push(o); return o; }
   // touch buttons
-  if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } if (SOC) c.touchBtn('fire', BB ? '🏀' : '⚽', 120, 40, 92); }
+  if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } if (SOC) c.touchBtn('fire', BB ? '🏀' : '⚽', 120, 40, 92); if (WALL) c.touchBtn('build', '🧱', 30, 220, 62); }
 
   // ---------- the world ----------
   function buildArena() {
@@ -881,6 +881,7 @@ function heroMode(c, kind) {
     // jump platforms for fun
     for (var q = 0; q < 6; q++) { var px = (rnd() - 0.5) * arena * 1.4, pz = (rnd() - 0.5) * arena * 1.4; if (Math.hypot(px, pz) < 14) continue;
       for (var s = 0; s < 3; s++) { var st = c.mesh(c.BOX, c.mat(c.PAL.props[1 % c.PAL.props.length]), px + s * 3, 0.8 + s * 1.4, pz, 2.6, 0.5, 2.6); track(st); c.addSolid(st); } }
+    if (WALL) makeCore();
     // extras from the recipe ("add 5 trees", "put 3 hearts")
     var ex = R.extras || {};
     for (var ek in ex) for (var ei = 0, tries = 0; ei < ex[ek] && tries < 200; tries++) {
@@ -917,13 +918,23 @@ function heroMode(c, kind) {
       else if (type < 0.6 && i > 2) { plat(x, y, z, w, w, '#b28bff', { bounce: 22 + hard * 6 }); }
       else if (type < 0.7 && i > 5) { plat(x, y, z, 1.4, 9, colors[i % colors.length]); z -= 3; }
       else plat(x, y, z, w + 1, w + 1);
-      if (rnd() < [0, 0.3, 0.55, 0.9][R.coins == null ? 2 : R.coins]) { var cn = c.mesh(c.CYL, c.mat('#ffd84d', { glow: 1, gi: 0.5, metal: 0.6, rough: 0.3 }), x, y + 1.6, z, 0.9, 0.15, 0.9); cn.rotation.x = Math.PI / 2; track(cn); coinsL.push(cn); }
+      if (ADV) { if (!gemOct) gemOct = new THREE.OctahedronGeometry(0.55); var gm = new THREE.Mesh(gemOct, c.mat(['#7ad3ff', '#ff6fae', '#8ee05a'][i % 3], { glow: 1, gi: 0.5, metal: 0.3, rough: 0.2 })); gm.position.set(x, y + 1.6, z); gm.scale.y = 1.4; scene.add(gm); track(gm); gm.userData.gem = 1; coinsL.push(gm);
+        if (i % 6 === 3 && course.stars.length < 3) { var sx = x + (x > 0 ? -1 : 1) * (8.5 + rnd() * 2), sy = y + 1.2 + rnd(); plat(sx, sy, z, 3.2, 3.2, '#ffffff', {}).mesh.material = c.mat('#e8f4ff', { opacity: 0.45, glow: 1, gi: 0.15 }); var st0 = emojiSprite(THREE, '⭐', 1.7); st0.position.set(sx, sy + 1.7, z); scene.add(st0); track(st0); st0.userData.y0 = sy + 1.7; course.stars.push(st0); } }
+      else if (rnd() < [0, 0.3, 0.55, 0.9][R.coins == null ? 2 : R.coins]) { var cn = c.mesh(c.CYL, c.mat('#ffd84d', { glow: 1, gi: 0.5, metal: 0.6, rough: 0.3 }), x, y + 1.6, z, 0.9, 0.15, 0.9); cn.rotation.x = Math.PI / 2; track(cn); coinsL.push(cn); }
       if (R.enemyCount > 0 && i > 3 && rnd() < 0.18 * R.enemyCount && w > 3.5) course.patrol.push({ x: x, y: y, z: z, w: w });
     }
-    z -= 9; plat(x, y, z, 12, 12, '#ffd84d'); var fin = spawnFlag(new THREE.Vector3(x, y, z), '#ff4d6d'); course.finish = new THREE.Vector3(x, y + 0.5, z); trialPar += segs * (1.05 - (R.difficulty - 2) * 0.08) + 4;
+    course.flag = spawnFlag; starsAll += course.stars.length;
+    if (ADV && R.boss !== false && level >= Math.max(1, R.levels)) { // the boss arena: a big round-ish stage with a few pillars; the finish flag shows up when the boss pops
+      z -= 9; plat(x, y, z, 8, 8, '#8ee05a'); checks.push(new THREE.Vector3(x, y + 0.5, z)); spawnFlag(new THREE.Vector3(x + 2.5, y, z), '#3fc6d9');
+      z -= 22; plat(x, y, z, 30, 30, '#5b4b8a'); var rim = c.mat('#ffd84d', { glow: 1, gi: 0.3 });
+      [[0, -15.2, 30, 0.5], [-15.2, 0, 0.5, 30], [15.2, 0, 0.5, 30]].forEach(function (w) { var wm2 = c.mesh(c.BOX, rim, x + w[0], y + 0.5, z + w[1], w[2], 1, w[3]); track(wm2); c.addSolid(wm2); });
+      [[-7, -6], [7, -6], [-7, 6], [7, 6]].forEach(function (q) { var pl = c.mesh(c.BOX, c.mat('#8a7bc4'), x + q[0], y + 1.6, z + q[1], 2, 3.2, 2); track(pl); c.addSolid(pl); });
+      var sk = emojiSprite(THREE, '👑', 4); sk.position.set(x, y + 9, z - 10); scene.add(sk); track(sk);
+      course.arena = { x: x, y: y, z: z, r: 14 }; course.finish = new THREE.Vector3(0, -999, 0); course.finAt = new THREE.Vector3(x, y + 0.5, z - 9); trialPar += segs + 30;
+    } else { z -= 9; plat(x, y, z, 12, 12, '#ffd84d'); var fin = spawnFlag(new THREE.Vector3(x, y, z), '#ff4d6d'); course.finish = new THREE.Vector3(x, y + 0.5, z); trialPar += segs * (1.05 - (R.difficulty - 2) * 0.08) + 4;
     var arch = new THREE.Group(); arch.position.set(x, y, z - 3); scene.add(arch); track(arch);
     c.mesh(c.BOX, c.mat('#ffffff'), -4, 3, 0, 0.8, 6, 0.8, arch); c.mesh(c.BOX, c.mat('#ffffff'), 4, 3, 0, 0.8, 6, 0.8, arch);
-    for (var ch = 0; ch < 8; ch++) c.mesh(c.BOX, c.mat(ch % 2 ? '#1d1b26' : '#ffffff'), -3.5 + ch, 6.2, 0, 1, 0.8, 0.8, arch);
+    for (var ch = 0; ch < 8; ch++) c.mesh(c.BOX, c.mat(ch % 2 ? '#1d1b26' : '#ffffff'), -3.5 + ch, 6.2, 0, 1, 0.8, 0.8, arch); }
     course.plats = list; course.checks = checks; course.coins = coinsL;
     // scenery far away
     var kinds = propKinds(R.map);
@@ -1013,7 +1024,7 @@ function heroMode(c, kind) {
     G.emit('kill', e);
   }
   function stepEnemies(dt) {
-    var tgtList = [P].concat(bots.filter(function (b) { return b.alive; }));
+    var tgtList = [P].concat(bots.filter(function (b) { return b.alive; })); if (core && core.alive) tgtList.push(core);
     for (var i = enemies.length - 1; i >= 0; i--) {
       var e = enemies[i]; if (e.dead) { enemies.splice(i, 1); continue; }
       e.t += dt; if (e.flash > 0) e.flash -= dt; var slow = e.frozen > 0 ? 0.35 : 1; if (e.frozen > 0) e.frozen -= dt;
@@ -1055,7 +1066,10 @@ function heroMode(c, kind) {
       if (e.hopper && !e.fly && e.onGround && Math.random() < dt * 1.4) { e.vel.y = 9 + Math.random() * 4; e.onGround = false; }
       if (!e.fly) { e.vel.y -= grav * dt; e.pos.y += e.vel.y * dt; collide(e, prevY); if (e.onGround && R.enemyIQ >= 2 && dist < 9 && tg.pos.y > e.pos.y + 1.2 && Math.random() < 0.03) e.vel.y = 12; }
       else e.pos.y = c.damp(e.pos.y, tg.pos.y + 0.5, 2, dt);
-      e.pos.x = c.clamp(e.pos.x, -arena + 1, arena - 1); e.pos.z = c.clamp(e.pos.z, -arena + 1, arena - 1);
+      if (BL) { e.pos.x = c.clamp(e.pos.x, -arena + 1, arena - 1); e.pos.z = c.clamp(e.pos.z, -arena + 1, arena - 1); }
+      else if (course && course.arena) { var ca = course.arena, ox = e.pos.x - ca.x, oz = e.pos.z - ca.z, od = Math.hypot(ox, oz); if (od > ca.r) { e.pos.x = ca.x + ox / od * ca.r; e.pos.z = ca.z + oz / od * ca.r; } }
+      if (!BL && e.pos.y < -8) { killEnemy(e); continue; }
+      if (WALL && !e.fly && walls.length) hitWalls(e, dt);
       e.mesh.position.copy(e.pos); e.mesh.rotation.y = Math.atan2(to.x, to.z);
       animEnemy(e.mesh, e.t, Math.min(1, Math.hypot(e.vel.x, e.vel.z) / 4), e.type);
       if (e.pop > 0) { e.pop = Math.max(0, e.pop - dt * 7); var pk = e.sc * (1 + e.pop * 0.12); e.mesh.scale.set(pk * (1 + e.pop * 0.08), pk * (1 - e.pop * 0.14), pk * (1 + e.pop * 0.08)); } // squash when hit
@@ -1073,7 +1087,7 @@ function heroMode(c, kind) {
     m.castShadow = false; ebullets.push({ mesh: m, pos: m.position, vel: dir.clone().multiplyScalar(spd), life: 3, dmg: e.boss ? 14 : 8 * (0.7 + R.difficulty * 0.2) });
   }
   function hurtTarget(t, dmg, dir) {
-    if (t === P) hurtPlayer(dmg, dir); else if (t.alive) { t.hp -= dmg; if (t.hp <= 0) { t.alive = false; t.mesh.visible = false; t.back = 6; c.burst({ x: t.pos.x, y: t.pos.y + 1, z: t.pos.z }, ['#3fc6d9', '#ffffff'], 20, 8, 0.25, 0.8); c.feedMsg('🤖 ' + t.name + ' ' + L.downed); } }
+    if (t === P) hurtPlayer(dmg, dir); else if (t.core) hurtCore(dmg); else if (t.alive) { t.hp -= dmg; if (t.hp <= 0) { t.alive = false; t.mesh.visible = false; t.back = 6; c.burst({ x: t.pos.x, y: t.pos.y + 1, z: t.pos.z }, ['#3fc6d9', '#ffffff'], 20, 8, 0.25, 0.8); c.feedMsg('🤖 ' + t.name + ' ' + L.downed); } }
   }
   function hurtPlayer(dmg, dir) {
     if (!P.alive || P.inv > 0) return;
@@ -1465,18 +1479,58 @@ function heroMode(c, kind) {
         if (level >= R.levels) { c.endScreen(true, { stars: P.hp > 70 ? 3 : P.hp > 35 ? 2 : 1, stats: statsList() }); return; }
         level++; G.level = level; wave = 0; c.say('🎉 ' + L.levelClear, L.level + ' ' + level, 2.2); nextLevel(); between = 3.2; return;
       }
-      c.say('✅ ' + L.waveClear, '', 1.4); between = 2.5;
+      if (WALL) { var gain = 4 + Math.min(6, wave); bricks += gain; between = 9; c.say('🧱 ' + (K ? '쌓기 시간!' : 'Build time!'), (K ? '벽돌 +' + gain + ' · ' + (c.touch ? '🧱 버튼' : 'B 키') + '로 벽을 놓아요' : '+' + gain + ' bricks · ' + (c.touch ? 'tap 🧱' : 'press B') + ' to place walls'), 2.6); c.AU.play('power'); }
+      else { c.say('✅ ' + L.waveClear, '', 1.4); between = 2.5; }
     }
   }
   function nextLevel() {
     // a new map for the next level
-    clearWorld(); buildArena(); if (ESC) P.pos.copy(maze.start); else P.pos.set(0, 0.1, 0); P.hp = Math.min(P.maxHp, P.hp + 40); bots.forEach(function (b, i) { b.pos.set(Math.cos(i) * 4, 0, Math.sin(i) * 4); scene.add(b.mesh); });
+    walls = []; clearWorld(); buildArena(); if (ESC) P.pos.copy(maze.start); else P.pos.set(0, 0.1, WALL ? -7 : 0); P.hp = Math.min(P.maxHp, P.hp + 40); bots.forEach(function (b, i) { b.pos.set(Math.cos(i) * 4, 0, Math.sin(i) * 4); scene.add(b.mesh); });
     scene.add(P.mesh);
     G.emit('level', level);
   }
   function statsList() { return BL ? [[L.score, G.score], [L.best, Math.max(G.score, c.G.best || 0)], [L.kills, G.kills], [L.level, level + (R.levels ? ' / ' + R.levels : '')]] : [[L.time, fmtT(runT)], [L.deaths, deaths], ['🪙', coins], [L.score, G.score]]; }
   function fmtT2(s) { var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); }
   function fmtT(s) { var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
+
+  // ---------- survival: build walls, keep the crystal safe ----------
+  function makeCore() {
+    var g = new THREE.Group(); g.position.set(0, 0, 0); scene.add(g); track(g);
+    c.mesh(c.CYL, c.mat('#3a3f5a'), 0, 0.4, 0, 3.4, 0.8, 3.4, g);
+    var gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.3), c.mat('#7ad3ff', { glow: 1, gi: 0.7, metal: 0.3, rough: 0.15 })); gem.position.y = 2.6; gem.scale.y = 1.5; g.add(gem);
+    var hb = new THREE.Mesh(c.BOX); hb.visible = false; hb.position.set(0, 1.6, 0); hb.scale.set(3, 3.2, 3); scene.add(hb); track(hb); c.addSolid(hb);
+    var hp0 = core && core.hp > 0 ? core.hp : 100 + (R.lives - 3) * 10;
+    core = { core: true, alive: true, hp: hp0, max: 100 + (R.lives - 3) * 10, pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(), mesh: g, gem: gem, flash: 0 };
+  }
+  function hurtCore(d) {
+    if (!core || !core.alive) return; core.hp -= d * 0.5; core.flash = 0.15; c.AU.play('hit');
+    if (core.hp <= 0 && G.state === 'play') { core.alive = false; c.burst({ x: 0, y: 2.6, z: 0 }, ['#7ad3ff', '#ffffff'], 120, 18, 0.4, 1.4); c.AU.play('boom'); c.shake(1.5); c.endScreen(false, { line: K ? '💎 크리스탈이 깨졌어요! 웨이브 ' + wave + '까지 버텼어요' : '💎 The crystal broke! You held out until wave ' + wave, stats: statsList() }); }
+  }
+  function placeWall() {
+    if (bricks <= 0) { c.feedMsg(K ? '🧱 벽돌이 없어요. 웨이브를 깨면 더 받아요' : '🧱 No bricks left. Clear a wave to get more'); c.AU.play('beep'); return; }
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), along = Math.abs(fx) > Math.abs(fz), x = 0, z = 0;
+    for (var dd = 3.2; dd < 9; dd += 1.2) { x = Math.round((P.pos.x + fx * dd) * 2) / 2; z = Math.round((P.pos.z + fz * dd) * 2) / 2; if (!walls.some(function (w) { return Math.hypot(w.m.position.x - x, w.m.position.z - z) < 1.1; })) break; }
+    if (Math.hypot(x, z) < 2.6) { c.feedMsg(K ? '크리스탈 위에는 못 놓아요' : 'Not on the crystal'); return; }
+    var m = c.mesh(c.BOX, c.mat(walls.length % 2 ? '#c98b5a' : '#b5784a', { rough: 0.9 }), x, 1.2, z, along ? 1 : 4.2, 2.4, along ? 4.2 : 1); track(m);
+    var cap = c.mesh(c.BOX, c.mat('#e0b07a'), 0, 0.62, 0, 1.06, 0.12, 1.06, m);
+    var s = c.addSolid(m); var w = { s: s, m: m, hp: 120, max: 120 }; walls.push(w); bricks--; c.count.build = (c.count.build || 0) + 1;
+    c.AU.play('land'); c.burst({ x: x, y: 0.4, z: z }, ['#c98b5a', '#ffffff'], 16, 6, 0.2, 0.5); G.emit('wall', w);
+  }
+  function hitWalls(e, dt) {
+    for (var i = walls.length - 1; i >= 0; i--) { var w = walls[i], b = w.s.box, pad = e.r + 0.45;
+      if (e.pos.x > b.min.x - pad && e.pos.x < b.max.x + pad && e.pos.z > b.min.z - pad && e.pos.z < b.max.z + pad && e.pos.y < b.max.y) {
+        w.hp -= e.dmg * dt * (e.boss ? 1.6 : 0.55); w.m.scale.y = 0.75 + 0.25 * Math.max(0, w.hp / w.max);
+        if (w.hp <= 0) { scene.remove(w.m); var k = c.solids.indexOf(w.s); if (k >= 0) c.solids.splice(k, 1); walls.splice(i, 1); c.burst({ x: w.m.position.x, y: 1, z: w.m.position.z }, ['#c98b5a', '#e0b07a', '#ffffff'], 30, 9, 0.3, 0.8); c.AU.play('pop'); }
+        return; } }
+  }
+  function stepBuild(dt) {
+    var keys = c.keys(), want = keys.KeyB || c.tbtns.build; if (want && !M.bHeld && P.alive && G.state === 'play') placeWall(); M.bHeld = want;
+    if (core) { core.gem.rotation.y += dt * 1.2; core.gem.position.y = 2.6 + Math.sin(G.t * 2) * 0.2; if (core.flash > 0) { core.flash -= dt; core.gem.material = c.mat(core.flash > 0 ? '#ffffff' : '#7ad3ff', { glow: 1, gi: 0.7, metal: 0.3, rough: 0.15 }); } }
+  }
+  // @api game.walls() | Survival mode: the walls built so far ({ hp, max }) and how many bricks are left. | game.on('wave', () => { game.say('🧱 ' + game.walls().bricks + ' bricks'); });
+  G.walls = function () { return { bricks: bricks, list: walls.map(function (w) { return { hp: Math.round(w.hp), max: w.max, x: w.m.position.x, z: w.m.position.z }; }), core: core ? Math.round(core.hp) : null, build: function () { placeWall(); }, give: function (n) { bricks += +n || 0; } }; };
+  // @api game.stars() | Adventure mode: secret stars found and how many there are. | game.on('star', n => game.say('⭐ ' + n));
+  G.stars = function () { return { got: starsGot, all: starsAll, gems: coins, boss: course && course.arena ? (course.bossDone ? 'beaten' : course.bossOn ? 'fighting' : 'waiting') : null, arena: course && course.arena ? { x: course.arena.x, y: course.arena.y, z: course.arena.z } : null }; };
 
   // ---------- obby rules ----------
   function stepCourse(dt) {
@@ -1490,14 +1544,19 @@ function heroMode(c, kind) {
       // push the player off if the bar hits them
       var ang = b.rotation.y, dx = P.pos.x - b.position.x, dz = P.pos.z - b.position.z, along = dx * Math.cos(ang) - dz * Math.sin(ang), across = dx * Math.sin(ang) + dz * Math.cos(ang);
       if (Math.abs(along) < b.userData.r && Math.abs(across) < 0.75 && P.pos.y < b.position.y + 0.5 && P.pos.y + P.h > b.position.y - 0.3 && P.inv <= 0) { var push = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(across > 0 ? 1 : -1); P.vel.x = push.x * 16; P.vel.z = push.z * 16; P.vel.y = 8; P.inv = 0.5; c.AU.play('hit'); c.shake(0.4); } }
-    for (var j = course.coins.length - 1; j >= 0; j--) { var cn = course.coins[j]; cn.rotation.z += dt * 3; if (P.pos.distanceTo(cn.position) < 1.8) { coins++; G.score += 10; c.AU.play('coin'); c.burst(cn.position, '#ffd84d', 14, 6, 0.18, 0.5); scene.remove(cn); course.coins.splice(j, 1); } }
+    for (var j = course.coins.length - 1; j >= 0; j--) { var cn = course.coins[j]; if (cn.userData.gem) cn.rotation.y += dt * 2.5; else cn.rotation.z += dt * 3; if (P.pos.distanceTo(cn.position) < 1.8) { coins++; G.score += cn.userData.gem ? 20 : 10; c.AU.play('coin'); c.burst(cn.position, cn.userData.gem ? ['#7ad3ff', '#ffffff', '#ff6fae'] : '#ffd84d', 14, 6, 0.18, 0.5); scene.remove(cn); course.coins.splice(j, 1); } }
+    for (var sj = course.stars.length - 1; sj >= 0; sj--) { var sr = course.stars[sj]; sr.position.y = sr.userData.y0 + Math.sin(t * 3 + sj) * 0.25; if (P.pos.distanceTo(sr.position) < 2.2) { starsGot++; G.score += 150; c.AU.play('power'); c.burst(sr.position, ['#ffd84d', '#ffffff'], 40, 10, 0.25, 0.9); c.say('⭐ ' + (K ? '비밀 별!' : 'Secret star!'), starsGot + ' / ' + starsAll, 1.4); scene.remove(sr); course.stars.splice(sj, 1); G.emit('star', starsGot); } }
+    if (course.arena) { var ar = course.arena;
+      if (!course.bossOn && P.alive && Math.hypot(P.pos.x - ar.x, P.pos.z - ar.z) < ar.r - 2 && P.pos.y > ar.y - 1) { course.bossOn = true; spawnEnemy({ boss: true, pos: new THREE.Vector3(ar.x, ar.y + 0.2, ar.z - 8) }); }
+      if (course.bossOn && !course.bossDone && !bossE) { course.bossDone = true; course.finish = course.finAt; course.flag(new THREE.Vector3(course.finAt.x, ar.y, course.finAt.z), '#ff4d6d'); c.say('🏁 ' + (K ? '결승 깃발이 나타났어요!' : 'The finish flag appeared!'), '', 2); c.AU.play('power'); } }
     for (var q = 0; q < course.checks.length; q++) if (q > (course.check || 0) && P.pos.distanceTo(course.checks[q]) < 4.5) { course.check = q; c.say('🚩 ' + L.checkpoint, '', 1.2); c.AU.play('power'); c.burst(course.checks[q], ['#3fc6d9', '#ffffff'], 30, 10, 0.2, 0.8); G.emit('checkpoint', q); }
     if (P.pos.distanceTo(course.finish) < 5 && G.state === 'play') {
       c.AU.play('win'); G.score += Math.max(0, 500 - Math.round(runT * 3)) + coins * 10;
       if (TRIAL && level >= Math.max(1, R.levels)) { var med = runT <= trialPar ? 3 : runT <= trialPar * 1.35 ? 2 : 1, key = 'zany.trial.' + R.title, old = 0; try { old = +localStorage.getItem(key) || 0; } catch (e) {} var rec = !old || runT < old; if (rec) try { localStorage.setItem(key, String(runT)); } catch (e) {}
         c.endScreen(true, { stars: med, line: ['', '🥉 ', '🥈 ', '🥇 '][med] + (K ? ['', '동메달', '은메달', '금메달'][med] : ['', 'Bronze', 'Silver', 'Gold'][med]) + ' · ' + fmtT2(runT) + (rec ? (K ? ' · 🏆 새 기록!' : ' · 🏆 New record!') : ''), stats: [[L.time, fmtT2(runT)], [K ? '최고 기록' : 'Best', fmtT2(rec ? runT : old)], [K ? '🥇 목표' : '🥇 Target', fmtT2(trialPar)], [L.deaths, deaths]] }); return; }
+      if (ADV && level >= Math.max(1, R.levels)) { c.endScreen(true, { stars: starsAll ? Math.max(1, Math.min(3, 1 + Math.round(starsGot / starsAll * 2))) : 3, line: '⭐ ' + starsGot + ' / ' + starsAll + (K ? ' 비밀 별' : ' secret stars') + (starsGot >= starsAll && starsAll ? (K ? ' · 전부 찾았어요!' : ' · You found them all!') : ''), stats: [[L.time, fmtT(runT)], ['💎', coins], ['⭐', starsGot + ' / ' + starsAll], [L.score, G.score]] }); return; }
       if (level >= Math.max(1, R.levels)) { c.endScreen(true, { stars: deaths === 0 ? 3 : deaths < 4 ? 2 : 1, stats: statsList() }); return; }
-      level++; G.level = level; c.say('🏁 ' + L.levelClear, L.level + ' ' + level, 2.2); clearWorld(); course = { spinners: [], patrol: [] }; buildCourse(); course.check = 0; scene.add(P.mesh); bots.forEach(function (b) { scene.add(b.mesh); }); spawnPatrols(); respawn(); G.emit('level', level);
+      level++; G.level = level; c.say('🏁 ' + L.levelClear, L.level + ' ' + level, 2.2); clearWorld(); course = { spinners: [], patrol: [], stars: [] }; buildCourse(); course.check = 0; scene.add(P.mesh); bots.forEach(function (b) { scene.add(b.mesh); }); spawnPatrols(); respawn(); G.emit('level', level);
     }
     if (P.pos.y < -5 && P.alive) { if (TRIAL) { runT += 3; c.feedMsg('⏱ +3s'); } deaths++; c.AU.play('hurt'); c.burst({ x: P.pos.x, y: -4, z: P.pos.z }, ['#ffffff', R.color], 20, 8, 0.2, 0.6); respawn(); c.say('💫', '', 0.6); }
   }
@@ -1518,7 +1577,8 @@ function heroMode(c, kind) {
     else if (ESC) { stepEscape(dt); stepEnemies(dt); stepBots(dt); if (armed) stepBullets(dt); stepPickups(dt); drawMap(); }
     else if (BL) { stepEnemies(dt); stepBots(dt); stepBullets(dt); stepPickups(dt); stepWaves(dt); drawMap(); }
     else if (TRIAL && trialCD > 0) { var n0 = Math.ceil(trialCD); trialCD -= dt; P.pos.copy(course.checks[0]); P.vel.set(0, 0, 0); var n1 = Math.ceil(trialCD); if (n1 !== n0) { if (n1 > 0) { c.say(String(n1), '', 0.8); c.AU.play('beep'); } else { c.say(K ? '출발!' : 'GO!', '', 0.9); c.AU.play('go'); } } }
-    else { stepCourse(dt); runT += dt; if (enemies.length) stepEnemies(dt); if (armed) stepBullets(dt); }
+    else { stepCourse(dt); runT += dt; if (enemies.length) stepEnemies(dt); if (armed) stepBullets(dt); if (ADV) stepPickups(dt); }
+    if (WALL) stepBuild(dt);
     if (R.timer && G.state === 'play' && !SOC) { timeLeft -= dt; if (timeLeft <= 0) { if (BL) c.endScreen(true, { stars: 2, stats: statsList(), line: K ? '시간 끝! 살아남았어요!' : 'Time! You survived!' }); else c.endScreen(false, { stats: statsList() }); } }
     placeCamera(dt);
     drawHud();
@@ -1580,7 +1640,9 @@ function heroMode(c, kind) {
     var parts = [];
     if (SOC) parts.push('<span class="ze-pill" style="font-size:20px">🔵 ' + goalsUs + ' : ' + goalsThem + ' 🔴</span>', '<span class="ze-pill">⏱ ' + fmtT(Math.max(0, matchT)) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
     else if (ESC) parts.push('<span class="ze-pill">🔑 ' + keysGot + ' / ' + keysAll + '</span>', '<span class="ze-pill">⏱ ' + fmtT(escT) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
+    else if (WALL) { parts.push('<span class="ze-pill">💎 ' + Math.max(0, Math.ceil(core ? core.hp : 0)) + '</span>', '<span class="ze-pill">🧱 ' + bricks + '</span>', '<span class="ze-pill">' + L.wave + ' ' + Math.max(1, wave) + '</span>', between > 0 && wave ? '<span class="ze-pill" style="background:#ffd84d;color:#1d1b26">' + (K ? '🧱 쌓기 ' : '🧱 Build ') + Math.ceil(between) + '</span>' : ''); }
     else if (BL) { parts.push('<span class="ze-pill">⭐ ' + G.score + '</span>', '<span class="ze-pill">' + L.wave + ' ' + Math.max(1, wave) + (R.levels ? ' · ' + L.level + ' ' + level + '/' + R.levels : '') + '</span>'); }
+    else if (ADV) { parts.push('<span class="ze-pill">💎 ' + coins + '</span>', '<span class="ze-pill">⭐ ' + starsGot + ' / ' + starsAll + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     else if (TRIAL) { parts.push('<span class="ze-pill" style="font-size:1.25em">⏱ ' + fmtT2(runT) + '</span>', '<span class="ze-pill">🥇 ' + fmtT2(trialPar) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     else { parts.push('<span class="ze-pill">⏱ ' + fmtT(runT) + '</span>', '<span class="ze-pill">🪙 ' + coins + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     if (R.timer) parts.push('<span class="ze-pill">⏳ ' + fmtT(Math.max(0, timeLeft)) + '</span>');
@@ -1621,11 +1683,15 @@ function heroMode(c, kind) {
       steps: [mv(T ? '왼쪽 조이스틱으로 공에게 달려가요' : 'WASD로 공에게 달려가요', T ? 'Run to the ball with the left stick' : 'Run to the ball with WASD'), { t: '⚽ ' + (K ? (T ? '⚽ 버튼으로 차요' : 'F나 클릭으로 차요') : (T ? 'Kick with the ⚽ button' : 'Kick with F or click')), done: function () { return c.count.kick > 0; } }, { t: '🥅 ' + (K ? '빨간 골대 쪽으로 차서 골!' : 'Kick it into the red goal!'), max: 8 }] };
     if (ESC) return { goal: K ? '🔑 열쇠를 다 모으고 문으로 탈출해요! 잡히지 마요' : 'Find every 🔑 key, then escape through the door. Don’t get caught!',
       steps: [mv(T ? '왼쪽 조이스틱으로 움직여요' : 'Move with WASD', T ? 'Move with the left stick' : 'Move with WASD'), { t: '🗺️ ' + (K ? '지도에 노란 점이 열쇠예요' : 'Yellow dots on the map are keys'), done: function () { return keysGot > 0; }, max: 14 }] };
+    if (WALL) return { goal: K ? '💎 가운데 크리스탈을 지켜요! 웨이브 사이에 🧱 벽을 쌓아요' : 'Protect the 💎 crystal! Build 🧱 walls between waves',
+      steps: [mv(T ? '왼쪽 조이스틱으로 움직여요' : 'Move with WASD', T ? 'Move with the left stick' : 'Move with WASD'), { t: '🧱 ' + (K ? (T ? '🧱 버튼으로 벽을 놓아요' : 'B를 눌러 앞에 벽을 놓아요') : (T ? 'Place a wall with the 🧱 button' : 'Press B to place a wall in front')), done: function () { return (c.count.build || 0) > 0; } }, { t: '🔫 ' + (K ? (T ? '🔫 버튼으로 쏴요' : '클릭해서 쏴요') : (T ? 'Shoot with the 🔫 button' : 'Click to shoot')), done: function () { return c.count.shoot > 0; } }] };
     if (BL) { var sw = R.weapons[0] === 'sword';
       return { goal: R.levels ? (K ? '모든 ' + (NAMES_KO[R.enemy] || '적') + '을 터뜨리고 레벨 ' + R.levels + '개를 깨요!' : 'Pop the ' + en + ' and clear ' + R.levels + ' levels!') : (K ? '최대한 오래 살아남아요!' : 'Survive as long as you can!'),
         steps: [mv(T ? '왼쪽 조이스틱으로 움직여요' : 'Move with WASD', T ? 'Move with the left stick' : 'Move with WASD'),
           armed ? { t: (sw ? '🗡️ ' : '🔫 ') + (K ? (T ? (sw ? '🗡️' : '🔫') + ' 버튼으로 공격해요' : '클릭해서 ' + (sw ? '휘둘러요' : '쏴요')) : (T ? 'Attack with the ' + (sw ? '🗡️' : '🔫') + ' button' : 'Click to ' + (sw ? 'swing' : 'shoot'))), done: function () { return c.count.shoot > 0; } } : null,
           { t: '⬆️ ' + (K ? (T ? '⬆ 버튼으로 점프' : '스페이스로 점프') : (T ? 'Jump with the ⬆ button' : 'Jump with Space')), done: function () { return c.count.jump > 0; } }].filter(Boolean) }; }
+    if (ADV) return { goal: K ? '💎 보석을 모으고, ⭐ 비밀 별을 찾고, 끝에서 👑 보스를 물리쳐요!' : 'Grab 💎 gems, find the secret ⭐ stars, and beat the 👑 boss at the end!',
+      steps: [mv(T ? '왼쪽 조이스틱으로 움직여요' : 'Move with WASD', T ? 'Move with the left stick' : 'Move with WASD'), { t: '⬆️ ' + (K ? (T ? '⬆ 버튼으로 점프' : '스페이스로 점프') : (T ? 'Jump with the ⬆ button' : 'Jump with Space')), done: function () { return c.count.jump > 0; } }, { t: '⭐ ' + (K ? '옆에 반짝이는 발판에 비밀 별이 있어요' : 'Secret stars hide on see-through side platforms'), done: function () { return starsGot > 0; }, max: 12 }] };
     if (TRIAL) return { goal: K ? '⏱ 최대한 빨리 결승선까지! 떨어지면 +3초' : '⏱ Reach the finish as fast as you can! Falling adds 3 seconds',
       steps: [mv(T ? '왼쪽 조이스틱으로 달려요' : 'Run with WASD', T ? 'Run with the left stick' : 'Run with WASD'), { t: '⬆️ ' + (K ? (T ? '⬆ 버튼으로 점프' : '스페이스로 점프') : (T ? 'Jump with the ⬆ button' : 'Jump with Space')), done: function () { return c.count.jump > 0; } }, { t: '🥇 ' + (K ? '목표 시간보다 빨리 들어오면 금메달!' : 'Beat the target time for gold!'), max: 6 }] };
     return { goal: K ? '🏁 끝까지 점프해서 가요!' + (R.coins ? ' 🪙 동전도 모아요' : '') : 'Jump all the way to the 🏁 finish!' + (R.coins ? ' Grab 🪙 coins too' : ''),
@@ -1633,18 +1699,19 @@ function heroMode(c, kind) {
   };
   M.begin = function () {
     level = 1; wave = 0; lives = R.lives; deaths = 0; coins = 0; runT = 0; G.level = 1; timeLeft = R.timer; trialPar = 0; trialCD = TRIAL ? 3.2 : 0;
-    if (BL) buildArena(); else { course = { spinners: [], patrol: [] }; buildCourse(); course.check = 0; }
+    starsGot = 0; starsAll = 0; walls = []; bricks = WALL ? 8 : 0; if (BL) buildArena(); else { course = { spinners: [], patrol: [], stars: [] }; buildCourse(); course.check = 0; }
     P = makePlayer(); M.player = P; if (ESC) P.pos.copy(maze.start); P.mesh.position.copy(P.pos); P.start0 = P.pos.clone(); yaw = 0; pitch = M.view === 'first' ? 0 : ESC ? 0.7 : 0.25; escT = 0; escSpawnT = 2;
-    if (!BL) { P.pos.set(0, 0.5, 0); }
+    if (!BL) { P.pos.set(0, 0.5, 0); } if (WALL) P.pos.set(0, 0.1, -7);
     camPos.set(0, 6, 9);
     if (!SOC) makeBots(); spawnPatrols();
     if (SOC) { between = 0; goalsUs = 0; goalsThem = 0; matchT = R.timer || (BB ? 120 : 150); makeTeam(); kickoff(false); camD = 10; pitch = 0.42; c.say((BB ? '🏀 ' : '⚽ ') + (K ? (BB ? '점프볼!' : '킥오프!') : (BB ? 'Tip off!' : 'Kick off!')), BB ? (K ? '빨간 골대에 넣어요' : 'Shoot at the red hoop') : K ? '빨간 골대에 골을 넣어요' : 'Score in the red goal', 2.2); }
     else if (ESC) { between = 0; c.say('🔑 ' + (K ? '열쇠 ' + keysAll + '개를 찾아요!' : 'Find ' + keysAll + ' keys!'), R.title, 2.4); }
+    else if (WALL) { between = 9; c.say('🧱 ' + (K ? '벽을 쌓아 크리스탈을 지켜요!' : 'Build walls around the crystal!'), K ? (c.touch ? '🧱 버튼' : 'B 키') + '로 벽을 놓아요 · 첫 웨이브까지 9초' : (c.touch ? 'Tap 🧱' : 'Press B') + ' to place a wall · first wave in 9 s', 3); }
     else if (BL) { between = 2.2; c.say(L.ready, R.title, 2); } else c.say('🏁 ' + L.go, L.level + ' 1', 1.4);
   };
   M.update = update;
   M.idle = function (dt) { // slow spin around the world behind the title screen
-    if (!P) { if (!objs.length) { if (BL) buildArena(); else { course = { spinners: [], patrol: [] }; buildCourse(); } } var t = performance.now() / 1000; cam.position.set(Math.cos(t * 0.1) * 40, 18, Math.sin(t * 0.1) * 40 + (BL ? 0 : -40)); cam.lookAt(0, 2, BL ? 0 : -40); return; }
+    if (!P) { if (!objs.length) { if (BL) buildArena(); else { course = { spinners: [], patrol: [], stars: [] }; buildCourse(); } } var t = performance.now() / 1000; cam.position.set(Math.cos(t * 0.1) * 40, 18, Math.sin(t * 0.1) * 40 + (BL ? 0 : -40)); cam.lookAt(0, 2, BL ? 0 : -40); return; }
     if (G.state === 'pause') return;
     if (G.state === 'won' || G.state === 'over') { var t2 = performance.now() / 1000; cam.position.lerp(new THREE.Vector3(P.pos.x + Math.cos(t2 * 0.3) * 9, P.pos.y + 4, P.pos.z + Math.sin(t2 * 0.3) * 9), 0.05); cam.lookAt(P.pos.x, P.pos.y + 1.5, P.pos.z); if (window.ZanyAvatar && P.body) window.ZanyAvatar.animate(P.body, t2, 0); }
   };
