@@ -932,7 +932,7 @@ function read3(t, r) {
     const sk = !sm && t.match(/^(.{6,}?(?:다는|라는|이라는|하는|간|한|된|는|던))\s*(?:스토리|이야기|줄거리)/);
     if (sm) { storyTxt = sm[1]; t = t.slice(0, sm.index) + ' story'; }
     else if (sk && /\s/.test(sk[1].trim())) { storyTxt = /(?:다는|이라는|라는)$/.test(sk[1]) ? sk[1].replace(/(?:는|이라는|라는)$/, '') : sk[1] + ' 이야기'; t = '스토리' + t.slice(sk[0].length); } }
-  const K = isKo(t), set = {}, said = [], note = [], S = (ko, en) => said.push(K ? ko : en), no = /\b(?:no|without|remove|delete|get rid of|turn off|switch off|less|alone)\b|\boff\b|없애|빼|지워|끄|꺼|없이|제거|혼자/i.test(t);
+  const K = isKo(t), set = {}, said = [], note = [], S = (ko, en) => said.push(K ? ko : en), no = /\b(?:no|without|remove|delete|get rid of|turn off|switch off|less|alone|undo|take (?:out|away|off)|drop|ditch|lose|don'?t want|do not want|no more|stop)\b|\boff\b|없애|빼|지워|끄|꺼|없이|제거|혼자/i.test(t);
   for (const [m, re] of MAP3) if (re.test(t) && !(m === 'moon' && /space\s*shoot|우주선/i.test(t))) { set.map = m; S(NAMES3.map.ko[m] + ' 맵', NAMES3.map.en[m] + ' map'); break; }
   if (/\bnight|dark\b|midnight|밤|어두|한밤/i.test(t)) { set.time = 'night'; S('밤 🌙', 'night 🌙'); }
   else if (/sunset|evening|dusk|노을|저녁|해질/i.test(t)) { set.time = 'sunset'; S('노을 🌇', 'sunset 🌇'); }
