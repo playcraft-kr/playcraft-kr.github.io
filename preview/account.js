@@ -14,6 +14,7 @@ const emit = () => listeners.forEach(fn => { try { fn(); } catch {} });
 const Account = {
   ready: false,
   get user() { return user; },
+  realtimeConfig() { return { url: SUPABASE_URL, key: SUPABASE_KEY }; },   // public values; player-made online games (overload-net.js) need them
   get profile() { return profile; },
   get signedIn() { return !!user; },
   // 게임끼리 실시간으로 만나는 채널용 (방송 채널만 사용)

@@ -1066,11 +1066,14 @@ function avatarShim() { try { return '<script>window.ZANY_AVATAR=' + JSON.string
 // over Supabase Realtime. Only for signed-in players who may battle friends (same rule as "Beat my score!").
 const mayPlayOnline = () => signedIn() && !isWaiting() && !(ACC.profile && ACC.profile.blocked);
 function onlineShim(html) {
+  try { return onlineShimTags(html); } catch (e) { console.warn('online play off', e); return ''; }   // never stop the game from loading
+}
+function onlineShimTags(html) {
   if (!html.includes('OVERLOAD_MP') || !mayPlayOnline()) return '';
   const tag = (document.querySelector('script[src*="app.js"]') || {}).src || '', v = (tag.match(/[?&]v=(\d+)/) || [])[1] || '1';
   const net = new URL(ROOT + 'preview/overload-net.js?v=' + v, location.href).href;
   return '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" crossorigin="anonymous"></' + 'script>' +
-    '<script>window.ZANY_NET=' + JSON.stringify({ url: SUPABASE_URL, key: SUPABASE_KEY }) + ';</' + 'script><script src="' + net + '"></' + 'script>';
+    '<script>window.ZANY_NET=' + JSON.stringify(ACC.realtimeConfig()).replace(/</g, '\\u003c') + ';</' + 'script><script src="' + net + '"></' + 'script>';
 }
 // The game says hello: give it the player's nickname and Zanycade friends (never the sign-in ID).
 addEventListener('message', async e => {
