@@ -723,9 +723,10 @@ function reply(text, st) {
     if (me.jump) X('점프', 'jumps'); if (me.fly) X('날아다녀요', 'flies'); if (me.shoot) X('쏴요', 'shoots');
     return { say: (K ? '👾 새 적을 만들었어요: ' : '👾 Made your enemy: ') + (me.name ? '“' + me.name + '” — ' : '') + (K ? (NAMES3.enemy.ko[me.base] || me.base) : (NAMES3.enemy.en[me.base] || me.base)) + (me.color ? ' 🎨' : '') + (bits.length ? ' (' + bits.join(', ') + ')' : '') + SAY(K, '. 오른쪽에서 만나 보세요!', '. Meet it on the right!'), recipe: nr, chips: [SAY(K, '적을 더 크게', 'make the enemy bigger'), SAY(K, '보스 추가해', 'add a boss'), SAY(K, '적 더 많이', 'more enemies')], K };
   }
-  const p3 = pick3(t);
+  const p3 = pick3(t, !st.recipe && !st.code);
   if (p3 && !(st.code && !GAMEW.test(t) && !(MK_ASK.test(t) && (genre3(t) || {}).strong))) {
     if (st.recipe) { for (const k of ['time', 'look', 'color']) if (p3.recipe[k] === defaults3(p3.recipe.genre)[k] && st.recipe[k] != null && !p3.said.length) p3.recipe[k] = st.recipe[k]; }
+    if (me3 && (p3.recipe.genre === 'blaster' || p3.recipe.genre === 'defense' || p3.recipe.goal === 'adventure')) { const me = myEnemy3(t, p3.recipe); p3.recipe.myEnemy = me; p3.recipe.enemy = me.base; }
     return { say: plan3(p3.recipe, K) + '\n' + say3new(p3), recipe: p3.recipe, newGame: true, chips: next3(p3.recipe, K), K };
   }
   const new2d = st.recipe && GAMEW.test(t) && /\b(?:make|create|build|want|new)\b|만들|새\s*게임/i.test(t) && (() => { const q = pick(t); return q && !q.menu; })();
@@ -1138,11 +1139,16 @@ function read3(t, r) {
   return { set, said, note };
 }
 // a new 3D game from words, or null
-function pick3(text) {
+function pick3(text, fresh) { // fresh: nothing open yet, so a clear kind ("kart racing in the snow") is enough, no "make" needed
   const t = String(text || '').trim(); if (!t) return null;
   const m = t.match(MK_ASK), asked = !!m || GAMEW.test(t) || /만들어|만들자|해\s*줘|하고\s*싶|\bplz\b|\bplease\b/i.test(t), threeD = /\b3d\b|3D|삼차원|쓰리디/i.test(t);
   if (/\b2d\b|2D|이차원|투디/i.test(t)) return null;
-  const g = genre3(t); if (!g || !(asked || threeD)) return null;
+  let g = genre3(t), surprise = false;
+  if (!g && (asked || threeD || fresh)) {
+    if (/^(?:a\s+|an?\s+)?(?:new\s+)?(?:game|games|something(?:\s+(?:cool|fun|awesome))?|anything|surprise(?:\s+me)?|random(?:\s+game)?|(?:a\s+)?3d(?:\s+game)?(?:\s+(?:plz|pls|please))?|make\s+(?:me\s+)?(?:a\s+)?(?:3d\s+)?(?:game|something(?:\s+(?:cool|fun))?)|아무거나|아무\s*게임|게임|재밌는\s*(?:거|게임)|랜덤|아무거나\s*만들어\s*줘)[\s!.~?]*$/i.test(t)) { const ks = ['blaster', 'obby', 'racer', 'soccer', 'basketball', 'escape', 'defense', 'space', 'adventure', 'wall', 'trial']; g = { genre: ks[Math.floor(Math.random() * ks.length)], strong: true }; surprise = true; }
+    else if ((asked || threeD) && (ENEMY3.some(([, re]) => re.test(t)) || MAP3.some(([, re]) => re.test(t)) || /\b(?:hard|easy|harder|levels?|teammates?|boss)\b|어려운|쉬운|레벨|팀원|보스/i.test(t))) g = { genre: 'blaster', strong: false };
+  }
+  if (!g || !(asked || threeD || fresh && g.strong)) return null;
   const p2 = pick(t); if (p2 && !threeD && (p2.app || SPECIFIC_2D.includes(p2.kind) && !g.strong)) return null;
   if (p2 && !threeD && SPECIFIC_2D.includes(p2.kind) && g.strong && !/\bguns?\b|shoot|blaster|총|슈팅/i.test(t)) return null;
   const K = isKo(t), r = defaults3(g.genre); r.lang = K ? 'ko' : 'en'; const escape = r.goal === 'escape', soccer = r.goal === 'soccer' || r.goal === 'basketball' ? r.goal : null;
@@ -1153,6 +1159,7 @@ function pick3(text) {
   if (g.genre === 'blaster' && /\bswords?\s*(?:game|fight|battle)|knight\s*(?:game|battle)|검\s*(?:게임|싸움)|칼\s*(?:게임|싸움)|기사\s*게임/i.test(t) && !/\bguns?\b|shoot|blaster|총/i.test(t)) r.weapons = ['sword'];
   if (g.genre === 'blaster' && /halloween|할로윈/i.test(t)) { if (!rd.set.time) r.time = 'night'; if (!rd.set.enemy) r.enemy = 'pumpkin'; }
   r.title = title3(r);
+  if (surprise) rd.note.push(K ? '🎁 깜짝 게임이에요! 다른 걸 원하면 말해 줘요.' : '🎁 A surprise pick! Tell me if you want something else.');
   return { recipe: r, said: rd.said, note: rd.note, K };
 }
 // "make it cooler / more fun / better": Echo's best guess, two things that are not on yet

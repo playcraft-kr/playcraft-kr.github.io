@@ -716,6 +716,21 @@ function start(THREE, recipe, mine) {
 }
 
 // ---------------------------------------------------------------- shared models
+// the adventure boss: a big crystal golem (rock body, glowing crystals in the map's colour); about 3.4 tall at scale 1
+function golemModel(c, map) {
+  var THREE = c.THREE, g = new THREE.Group(), body = new THREE.Group(); g.add(body); var P = g.userData.parts = {};
+  var pal = { lava: ['#4a3b3b', '#ff7a1a'], candy: ['#b07aa1', '#ff6fae'], snow: ['#8fa3b8', '#bfefff'], moon: ['#6b6f80', '#b28bff'], beach: ['#a8906a', '#3fe0d0'], desert: ['#a8825a', '#ffd84d'], castle: ['#77798a', '#7ad3ff'], forest: ['#6f7d63', '#8ee05a'], city: ['#7b7f8f', '#4dd2ff'] }[map] || ['#7b7f8f', '#7ad3ff'];
+  var rock = c.mat(pal[0], { rough: 0.95, flat: true }), rock2 = c.mat(pal[0], { rough: 0.8 }), cry = c.mat(pal[1], { glow: 1, gi: 0.9, metal: 0.2, rough: 0.2 });
+  ['legL', 'legR'].forEach(function (n, i) { var lg = new THREE.Group(); lg.name = n; lg.position.set(i ? 0.55 : -0.55, 1.05, 0); body.add(lg); P[n] = lg; c.mesh(c.BOX, rock, 0, -0.5, 0, 0.75, 1.05, 0.8, lg); c.mesh(c.BOX, rock2, 0, -0.98, 0.12, 0.9, 0.22, 1.05, lg); });
+  var torso = new THREE.Mesh(c.ICO, rock); torso.position.set(0, 1.95, 0); torso.scale.set(2.1, 1.7, 1.5); torso.castShadow = true; body.add(torso);
+  c.mesh(c.BOX, rock2, 0, 1.45, 0, 1.5, 0.35, 1.0, body); // belt of stone
+  var head = c.mesh(c.BOX, rock, 0, 2.95, 0.1, 0.95, 0.75, 0.85, body);
+  c.mesh(c.BOX, c.mat('#fff36a', { glow: 1, gi: 1.4 }), -0.22, 3.0, 0.53, 0.2, 0.12, 0.04, body); c.mesh(c.BOX, c.mat('#fff36a', { glow: 1, gi: 1.4 }), 0.22, 3.0, 0.53, 0.2, 0.12, 0.04, body);
+  c.mesh(c.BOX, c.mat('#1d1b26'), 0, 2.72, 0.53, 0.5, 0.08, 0.04, body); // a grumpy mouth
+  ['armL', 'armR'].forEach(function (n, i) { var ar = new THREE.Group(); ar.name = n; ar.position.set(i ? 1.3 : -1.3, 2.45, 0); body.add(ar); P[n] = ar; c.mesh(c.BOX, rock, 0, -0.55, 0, 0.6, 1.1, 0.65, ar); var fist = new THREE.Mesh(c.ICO, rock2); fist.position.set(0, -1.3, 0.05); fist.scale.set(0.95, 0.85, 0.95); fist.castShadow = true; ar.add(fist); });
+  [[-0.8, 2.7, -0.5, 0.35, 0.9, -0.5], [0.8, 2.7, -0.5, 0.35, 0.9, 0.5], [0, 2.6, -0.75, 0.45, 1.2, 0], [-0.45, 2.1, -0.85, 0.3, 0.7, -0.3], [0.45, 2.1, -0.85, 0.3, 0.7, 0.3], [-1.3, 2.85, 0, 0.3, 0.6, -0.6], [1.3, 2.85, 0, 0.3, 0.6, 0.6]].forEach(function (q) { var k = c.mesh(c.CONE, cry, q[0], q[1], q[2], q[3], q[4], q[3], body); k.rotation.z = q[5]; k.rotation.x = -0.35; });
+  return g;
+}
 function modelEnemy(c, type, scale, boss) {
   var THREE = c.THREE, g = new THREE.Group(), m = c.mat, ms = c.mesh, B = c.BOX, S_ = c.SPH;
   var col = { robot: '#9aa3b5', zombie: '#7bc96f', alien: '#b28bff', slime: '#8ee05a', ghost: '#e8f1ff', skeleton: '#f1ecdf', dino: '#3fa34d', spider: '#3a3f4b', bots: '#e63946', pumpkin: '#ff8a1f', bee: '#ffcf26', ninja: '#2a2d3a', yeti: '#f4f8ff' }[type] || '#9aa3b5';
@@ -826,11 +841,12 @@ function makeGround(c, size, cx, cz) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   var m = c.NEON ? new THREE.MeshStandardMaterial({ color: '#06040e', roughness: 0.6 }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   var g = new THREE.Mesh(geo, m); g.position.set(cx || 0, 0, cz || 0); g.receiveShadow = true; c.scene.add(g);
-  if (c.NEON) { var grid = new THREE.GridHelper(size, size / 4, '#ff2bd6', '#5a1a8a'); grid.position.set(cx || 0, 0.02, cz || 0); c.scene.add(grid); }
+  // grid and roads hang on the ground, so they go away with it on the next level (and can be merged into a few pieces)
+  if (c.NEON) { var grid = new THREE.GridHelper(size, size / 4, '#ff2bd6', '#5a1a8a'); grid.position.set(0, 0.02, 0); g.add(grid); }
   if (c.R.map === 'city' && !c.NEON) { // roads
     var rm = c.mat('#3d4049'), lm = c.mat('#f5f5f5');
-    for (var r = -size / 2 + 20; r < size / 2; r += 40) { c.mesh(c.BOX, rm, r + (cx || 0), 0.03, cz || 0, 8, 0.05, size); c.mesh(c.BOX, rm, cx || 0, 0.035, r + (cz || 0), size, 0.05, 8);
-      for (var d = -size / 2; d < size / 2; d += 6) { c.mesh(c.BOX, lm, r + (cx || 0), 0.07, d + (cz || 0), 0.3, 0.02, 2.5).castShadow = false; } }
+    for (var r = -size / 2 + 20; r < size / 2; r += 40) { c.mesh(c.BOX, rm, r, 0.03, 0, 8, 0.05, size, g).castShadow = false; c.mesh(c.BOX, rm, 0, 0.035, r, size, 0.05, 8, g).castShadow = false;
+      for (var d = -size / 2; d < size / 2; d += 6) { c.mesh(c.BOX, lm, r, 0.07, d, 0.3, 0.02, 2.5, g).castShadow = false; } }
   }
   return g;
 }
@@ -878,6 +894,8 @@ function heroMode(c, kind) {
       var mm = new THREE.Mesh(geo, gr.m); mm.castShadow = gr.cs; mm.receiveShadow = true; scene.add(mm); track(mm); n++; }
     return kill.length;
   }
+  // far scenery on Low/Medium: no shadows from it (they'd be off-screen anyway), and a third fewer of them
+  function farLite(g) { if (c.lowGeo) g.traverse(function (o) { if (o.isMesh) o.castShadow = false; }); return g; }
   function buildArena() {
     extraPicks = []; var mergeFrom = objs.length;
     var rnd = c.rng(level * 977 + R.map.length * 31);
@@ -886,10 +904,10 @@ function heroMode(c, kind) {
     var wm = c.mat(c.PAL.props[0]);
     [[0, -arena, arena * 2, 1], [0, arena, arena * 2, 1], [-arena, 0, 1, arena * 2], [arena, 0, 1, arena * 2]].forEach(function (w) { var m = c.mesh(c.BOX, wm, w[0], 1.5, w[1], w[2] + 2, 3, w[3] + 2); track(m); c.addSolid(m); });
     var kinds = propKinds(R.map);
-    if (SOC) { for (var i1 = 0; i1 < 36; i1++) { var a1 = i1 / 36 * Math.PI * 2, d1 = arena * 1.25 + 14 + rnd() * 24; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a1) * d1, Math.sin(a1) * d1, 1.4 + rnd(), rnd).g); } mergeStatic(mergeFrom); var fieldFrom = objs.length; buildField(); if (!BB) mergeStatic(fieldFrom); return; }
+    if (SOC) { for (var i1 = 0; i1 < 36; i1++) { var a1 = i1 / 36 * Math.PI * 2, d1 = arena * 1.25 + 14 + rnd() * 24; if (c.lowGeo && i1 % 2) continue; farLite(track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a1) * d1, Math.sin(a1) * d1, 1.4 + rnd(), rnd).g)); } mergeStatic(mergeFrom); var fieldFrom = objs.length; buildField(); if (!BB) mergeStatic(fieldFrom); return; }
     if (ESC) { for (var i0 = 0; i0 < 30; i0++) { var a0 = i0 / 30 * Math.PI * 2, d0 = arena + 8 + rnd() * 30; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a0) * d0, Math.sin(a0) * d0, 1.4 + rnd(), rnd).g); } buildMaze(rnd); return; }
     // big things around the outside
-    for (var i = 0; i < 46; i++) { var a = i / 46 * Math.PI * 2, d = arena + 8 + rnd() * 30; var p = modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a) * d, Math.sin(a) * d, 1.4 + rnd(), rnd); track(p.g); }
+    for (var i = 0; i < 46; i++) { var a = i / 46 * Math.PI * 2, d = arena + 8 + rnd() * 30, kk = kinds[(rnd() * kinds.length) | 0], sc0 = 1.4 + rnd(); if (c.lowGeo && i % 3 === 2) continue; var p = modelProp(c, R.map === 'city' ? 'building' : kk, Math.cos(a) * d, Math.sin(a) * d, sc0, rnd); track(p.g); farLite(p.g); }
     // cover inside
     var n = 18 + level * 2;
     for (var j = 0; j < n; j++) {
@@ -1576,6 +1594,30 @@ function heroMode(c, kind) {
     if (!core || !core.alive) return; core.hp -= d * 0.5; core.flash = 0.15; c.AU.play('hit');
     if (core.hp <= 0 && G.state === 'play') { core.alive = false; c.burst({ x: 0, y: 2.6, z: 0 }, ['#7ad3ff', '#ffffff'], 120, 18, 0.4, 1.4); c.AU.play('boom'); c.shake(1.5); c.endScreen(false, { line: K ? '💎 크리스탈이 깨졌어요! 웨이브 ' + wave + '까지 버텼어요' : '💎 The crystal broke! You held out until wave ' + wave, stats: statsList() }); }
   }
+  // what B would do right now: { x, z, along, here (a wall to upgrade) }
+  function wallSpot() {
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), along = Math.abs(fx) > Math.abs(fz), x = 0, z = 0;
+    var here = walls.find(function (w0) { return Math.hypot(w0.m.position.x - (P.pos.x + fx * 3.2), w0.m.position.z - (P.pos.z + fz * 3.2)) < 2.2; });
+    if (!here) for (var dd = 3.2; dd < 9; dd += 1.2) { x = Math.round((P.pos.x + fx * dd) * 2) / 2; z = Math.round((P.pos.z + fz * dd) * 2) / 2; if (!walls.some(function (w) { return Math.hypot(w.m.position.x - x, w.m.position.z - z) < 1.1; })) break; }
+    return { x: x, z: z, along: along, here: here, onCore: !here && Math.hypot(x, z) < 2.6 };
+  }
+  function textSprite(txt, col) {
+    var cv0 = document.createElement('canvas'); cv0.width = 512; cv0.height = 96; var g = cv0.getContext('2d'); g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    var w = Math.min(500, g.measureText(txt).width + 40); g.fillStyle = 'rgba(20,18,40,0.82)'; if (g.roundRect) { g.beginPath(); g.roundRect(256 - w / 2, 8, w, 80, 28); g.fill(); } else g.fillRect(256 - w / 2, 8, w, 80); g.fillStyle = col || '#ffffff'; g.fillText(txt, 256, 50);
+    var tx = new THREE.CanvasTexture(cv0); tx.colorSpace = THREE.SRGBColorSpace; var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false })); sp.scale.set(5, 0.94, 1); sp.renderOrder = 10; return sp;
+  }
+  var wallHint = { ghost: null, label: null, txt: '' };
+  function stepWallHint() {
+    var show = P.alive && G.state === 'play' && (between > 0 || bricks > 0), sp = show ? wallSpot() : null;
+    if (!wallHint.ghost) { wallHint.ghost = new THREE.Mesh(c.BOX, c.mat('#ffffff', { opacity: 0.28, glow: 1, gi: 0.3 })); wallHint.ghost.castShadow = false; scene.add(wallHint.ghost); }
+    var key = c.touch ? '🧱' : 'B', txt = '', col = '#ffffff';
+    if (sp && sp.here) { var cost = sp.here.lv === 1 ? 2 : 4; txt = sp.here.lv >= 3 ? (K ? '🗼 포탑 (최고)' : '🗼 Turret (max)') : key + (K ? (sp.here.lv === 1 ? ': 돌벽으로 🪨 ' : ': 포탑으로 🗼 ') : (sp.here.lv === 1 ? ': make it stone 🪨 ' : ': make a turret 🗼 ')) + cost + '🧱'; col = bricks >= cost || sp.here.lv >= 3 ? '#ffd84d' : '#ff8fa3'; }
+    else if (sp && !sp.onCore && between > 0) { txt = key + (K ? ': 벽 놓기 1🧱' : ': place a wall 1🧱'); col = bricks > 0 ? '#ffffff' : '#ff8fa3'; }
+    wallHint.ghost.visible = !!(sp && !sp.here && !sp.onCore && between > 0 && bricks > 0);
+    if (wallHint.ghost.visible) { wallHint.ghost.position.set(sp.x, 1.2, sp.z); wallHint.ghost.scale.set(sp.along ? 1 : 4.2, 2.4, sp.along ? 4.2 : 1); }
+    if (txt !== wallHint.txt) { if (wallHint.label) { scene.remove(wallHint.label); wallHint.label.material.map.dispose(); } wallHint.label = txt ? textSprite(txt, col) : null; if (wallHint.label) scene.add(wallHint.label); wallHint.txt = txt; }
+    if (wallHint.label) { var hx = sp.here ? sp.here.m.position.x : sp.x, hz = sp.here ? sp.here.m.position.z : sp.z; wallHint.label.position.set(hx, 3.6 + Math.sin(G.t * 3) * 0.08, hz); }
+  }
   function placeWall() {
     if (bricks <= 0) { c.feedMsg(K ? '🧱 벽돌이 없어요. 웨이브를 깨면 더 받아요' : '🧱 No bricks left. Clear a wave to get more'); c.AU.play('beep'); return; }
     var fx = -Math.sin(yaw), fz = -Math.cos(yaw), along = Math.abs(fx) > Math.abs(fz), x = 0, z = 0;
@@ -1601,6 +1643,7 @@ function heroMode(c, kind) {
   }
   function stepBuild(dt) {
     for (var wi = walls.length - 1; wi >= 0; wi--) if (walls[wi].hp <= 0) { var dw = walls[wi]; scene.remove(dw.m); var dk = c.solids.indexOf(dw.s); if (dk >= 0) c.solids.splice(dk, 1); walls.splice(wi, 1); c.burst({ x: dw.m.position.x, y: 1, z: dw.m.position.z }, ['#c98b5a', '#e0b07a', '#ffffff'], 30, 9, 0.3, 0.8); c.AU.play('pop'); }
+    stepWallHint();
     var keys = c.keys(), want = keys.KeyB || c.tbtns.build; if (want && !M.bHeld && P.alive && G.state === 'play') placeWall(); M.bHeld = want;
     for (var ti = 0; ti < walls.length; ti++) { var tw = walls[ti]; if (!tw.tu) continue; tw.cool -= dt; var tgt = null, td = 18; enemies.forEach(function (en) { if (en.dead) return; var d1 = Math.hypot(en.pos.x - tw.m.position.x, en.pos.z - tw.m.position.z); if (d1 < td) { td = d1; tgt = en; } });
       if (tgt) { tw.tu.rotation.y = Math.atan2(tgt.pos.x - tw.m.position.x, tgt.pos.z - tw.m.position.z); if (tw.cool <= 0) { tw.cool = 0.7; var fromT = new THREE.Vector3(tw.m.position.x, 3.2, tw.m.position.z), dirT = new THREE.Vector3(tgt.pos.x, tgt.pos.y + tgt.h * 0.5, tgt.pos.z).sub(fromT).normalize(); fromT.addScaledVector(dirT, 0.9); fire(fromT, dirT, WEAPONS.blaster, true); } } }
@@ -1626,11 +1669,11 @@ function heroMode(c, kind) {
     for (var j = course.coins.length - 1; j >= 0; j--) { var cn = course.coins[j]; if (cn.userData.gem) cn.rotation.y += dt * 2.5; else cn.rotation.z += dt * 3; if (P.pos.distanceTo(cn.position) < 1.8) { coins++; G.score += cn.userData.gem ? 20 : 10; c.AU.play('coin'); c.burst(cn.position, cn.userData.gem ? ['#7ad3ff', '#ffffff', '#ff6fae'] : '#ffd84d', 14, 6, 0.18, 0.5); scene.remove(cn); course.coins.splice(j, 1); } }
     for (var sj = course.stars.length - 1; sj >= 0; sj--) { var sr = course.stars[sj]; sr.position.y = sr.userData.y0 + Math.sin(t * 3 + sj) * 0.25; if (P.pos.distanceTo(sr.position) < 2.2) { starsGot++; G.score += 150; c.AU.play('power'); c.burst(sr.position, ['#ffd84d', '#ffffff'], 40, 10, 0.25, 0.9); c.say('⭐ ' + (K ? '비밀 별!' : 'Secret star!'), starsGot + ' / ' + starsAll, 1.4); scene.remove(sr); course.stars.splice(sj, 1); G.emit('star', starsGot); } }
     if (course.arena) { var ar = course.arena;
-      if (!course.bossOn && P.alive && Math.hypot(P.pos.x - ar.x, P.pos.z - ar.z) < ar.r - 2 && P.pos.y > ar.y - 1) { course.bossOn = true; var be = spawnEnemy({ boss: true, pos: new THREE.Vector3(ar.x, ar.y + 0.2, ar.z - 8) }); be.arena = true; be.hp = be.maxHp = 1500 * (0.6 + R.difficulty * 0.2) * (R.bossSize === 3 ? 1.3 : R.bossSize === 1 ? 0.75 : 1); be.st = 'walk'; be.stT = 2.2; be.ph2 = 1;
-        var ws = new THREE.Mesh(gemOct || (gemOct = new THREE.OctahedronGeometry(0.55)), c.mat('#ffd84d', { glow: 1, gi: 1 })); ws.position.y = 2.75; ws.scale.setScalar(0.9); be.mesh.add(ws); be.weak = ws;
-        var dz0 = emojiSprite(THREE, '💫', 1.4); dz0.position.y = 3.6; dz0.visible = false; be.mesh.add(dz0); be.dizzy = dz0;
+      if (!course.bossOn && P.alive && Math.hypot(P.pos.x - ar.x, P.pos.z - ar.z) < ar.r - 2 && P.pos.y > ar.y - 1) { course.bossOn = true; var be = spawnEnemy({ boss: true, pos: new THREE.Vector3(ar.x, ar.y + 0.2, ar.z - 8) }); be.arena = true; scene.remove(be.mesh); be.mesh = golemModel(c, R.map); be.sc = 2.3; be.mesh.scale.setScalar(be.sc); be.mesh.position.copy(be.pos); scene.add(be.mesh); be.hp = be.maxHp = 1500 * (0.6 + R.difficulty * 0.2) * (R.bossSize === 3 ? 1.3 : R.bossSize === 1 ? 0.75 : 1); be.st = 'walk'; be.stT = 2.2; be.ph2 = 1;
+        var ws = new THREE.Mesh(gemOct || (gemOct = new THREE.OctahedronGeometry(0.55)), c.mat('#ffd84d', { glow: 1, gi: 1 })); ws.position.set(0, 3.55, 0.1); ws.scale.setScalar(0.7); be.mesh.add(ws); be.weak = ws;
+        var dz0 = emojiSprite(THREE, '💫', 1.4); dz0.position.y = 4.2; dz0.visible = false; be.mesh.add(dz0); be.dizzy = dz0;
         var mk = c.mesh(c.CYL, c.mat('#ff4d6d', { glow: 1, gi: 0.6, opacity: 0.45 }), 0, ar.y + 0.06, 0, 1, 0.05, 1); mk.castShadow = false; mk.visible = false; track(mk); be.marker = mk;
-        c.say('👑 ' + bossName(be.type), K ? '점프 공격은 뛰어서 피하고, 어지러울 때 💫 쏘세요!' : 'Jump over its shockwave, shoot it while it’s dizzy 💫', 2.6); }
+        var gName = K ? '크리스탈 골렘' : 'Crystal Golem'; c.bossUI.querySelector('.ze-bname').textContent = '👑 ' + gName; c.say('👑 ' + gName, K ? '점프 공격은 뛰어서 피하고, 어지러울 때 💫 쏘세요!' : 'Jump over its shockwave, shoot it while it’s dizzy 💫', 2.6); }
       if (course.bossOn && !course.bossDone && !bossE) { course.bossDone = true; course.finish = course.finAt; course.flag(new THREE.Vector3(course.finAt.x, ar.y, course.finAt.z), '#ff4d6d'); c.say('🏁 ' + (K ? '결승 깃발이 나타났어요!' : 'The finish flag appeared!'), '', 2); c.AU.play('power'); } }
     for (var q = 0; q < course.checks.length; q++) if (q > (course.check || 0) && P.pos.distanceTo(course.checks[q]) < 4.5) { course.check = q; c.say('🚩 ' + L.checkpoint, '', 1.2); c.AU.play('power'); c.burst(course.checks[q], ['#3fc6d9', '#ffffff'], 30, 10, 0.2, 0.8); G.emit('checkpoint', q); }
     if (P.pos.distanceTo(course.finish) < 5 && G.state === 'play') {
