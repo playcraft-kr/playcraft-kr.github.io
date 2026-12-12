@@ -1804,7 +1804,7 @@ async function renderHistory(list, vers) {
     : [h('li', { class: 'note', text: 'No games approved or sent back yet.' })]));
 }
 /* ---------- game requests: one inbox per game ---------- */
-let reqStatus = 'open', reqGame = '';
+let reqStatus = 'open', reqGame = '', reqShowDone = false;
 const REQ_LABEL = { waiting: ['wait', '⏳ Waiting'], doing: ['adm', '🔧 Working on it'], done: ['ok', '✓ Done'], declined: ['bad', '✕ Declined'] };
 const when = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 const gameName = s => bySlug(s) ? bySlug(s).title : s;
@@ -1823,8 +1823,15 @@ async function renderRequests() {
   const toCheck = r => !isOpen(r) && hasTick && !r.checked_at;
   const mine = rows.filter(r => !reqGame || r.slug === reqGame), n = mine.filter(isOpen).length, c = mine.filter(toCheck).length;
   $('#adm-req-count').textContent = [n ? `${n} in progress` : '', c ? `${c} to check` : ''].filter(Boolean).join(' · ');
-  const shown = mine.filter(r => reqStatus === 'all' || isOpen(r) || (reqStatus === 'open' && toCheck(r)));
-  list.replaceChildren(...(shown.length ? shown.map(reqItem) : [h('li', { class: 'note', text: reqStatus === 'all' ? 'No requests yet.' : reqStatus === 'open' ? 'Nothing needs you. 🎉 Tap All to see checked requests.' : 'Nothing in progress. 🎉' })]));
+  // Finished requests stay folded away under one line; open it only when you want to see them.
+  const shown = mine.filter(isOpen), fin = mine.filter(r => !isOpen(r) && (reqStatus === 'all' || (reqStatus === 'open' && toCheck(r))));
+  const items = shown.length ? shown.map(reqItem) : [h('li', { class: 'note', text: 'Nothing in progress. 🎉' })];
+  if (fin.length) {
+    const det = h('details', { class: 'req-done-fold' }, h('summary', { text: `✓ ${fin.length} finished ${reqStatus === 'open' ? 'to check' : 'requests'} (tap to show)` }), h('ul', { class: 'sub-list req-list' }, ...fin.map(reqItem)));
+    det.open = reqShowDone; det.addEventListener('toggle', () => { reqShowDone = det.open; });
+    items.push(h('li', { class: 'req-done-li' }, det));
+  }
+  list.replaceChildren(...items);
   renderReqGame();
 }
 function reqItem(r) {

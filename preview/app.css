@@ -959,3 +959,9 @@ body.gc-float .gc-body{overflow:hidden;flex:1;min-height:0}
   body.gc-float:not(.gc-full) .gc-bubble{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
   body.gc-float:not(.gc-full) .gchat{bottom:calc(148px + env(safe-area-inset-bottom,0px));max-height:min(520px,calc(100vh - 230px))}
 }
+
+.req-done-li{list-style:none;padding:0;background:none;border:0}
+.req-done-fold>summary{cursor:pointer;font-weight:700;color:var(--muted,#5b5b7a);padding:10px 4px;list-style:none}
+.req-done-fold>summary::before{content:'▸ ';}
+.req-done-fold[open]>summary::before{content:'▾ ';}
+.req-done-fold>.req-list{margin-top:6px}
