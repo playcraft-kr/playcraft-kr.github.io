@@ -1038,7 +1038,7 @@ async function playGameInner() {
   let f;
   if (current.community) {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
-    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + avatarShim() + onlineShim(html) + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
+    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { const on = onlineShim(html); f.srcdoc = SANDBOX_SHIM + avatarShim() + on + (on ? overloadMaps(html) : html); }).catch(() => toast('We couldn’t load this game. Try again.'));
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
   $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
@@ -1074,6 +1074,17 @@ function onlineShimTags(html) {
   const net = new URL(ROOT + 'preview/overload-net.js?v=' + v, location.href).href;
   return '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" crossorigin="anonymous"></' + 'script>' +
     '<script>window.ZANY_NET=' + JSON.stringify(ACC.realtimeConfig()).replace(/</g, '\\u003c') + ';</' + 'script><script src="' + net + '"></' + 'script>';
+}
+// Online maps (overload-net.js): three small openings in the game's room builder so each online map has its own size
+// and layout. If the game was rebuilt and these spots changed, nothing is touched and online play uses its usual rooms.
+function overloadMaps(html) {
+  const swaps = [
+    ['n=i?54:s?_o(42,48):_o(26,30),A=i?56:s?_o(50,58):_o(28,32)', 'n=o.ovW||(i?54:s?_o(42,48):_o(26,30)),A=o.ovD||(i?56:s?_o(50,58):_o(28,32))'],
+    ['{type:"combat",sector:t%$s.length,idx:3,exits:[{type:"combat"},{type:"combat"}],pvp:!0}', 'Object.assign({type:"combat",sector:t%$s.length,idx:3,exits:[{type:"combat"},{type:"combat"}],pvp:!0},window.__ovMapDef||{})'],
+    ['function VB(o){Ku(o);', 'function VB(o){if(o.room.def.ovLay&&window.__ovLay){window.__ovLay(o,{Ku,mA,Bs,_u,xd,wI,Zd,RB,te});return}Ku(o);']
+  ];
+  if (!swaps.every(([a]) => html.split(a).length === 2)) return html;
+  return swaps.reduce((h, [a, b]) => h.replace(a, () => b), html);
 }
 // The game says hello: give it the player's nickname and Zanycade friends (never the sign-in ID).
 addEventListener('message', async e => {

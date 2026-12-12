@@ -13,18 +13,18 @@
 
   var MODES = { '1v1': 1, '2v2': 2, '3v3': 3, '5v5': 5 };
   var SCORE_TO = { '1v1': 10, '2v2': 15, '3v3': 20, '5v5': 30 };
-  var MATCH_TIME = 300, QUEUE_WAIT = 20, INVITE_WAIT = 30, RESPAWN = 3.2, SPAWN_SAFE = 1.5;
+  var MATCH_TIME = 300, QUEUE_WAIT = CFG.queueWait || 20, INVITE_WAIT = 30, RESPAWN = 3.2, SPAWN_SAFE = 1.5;
   var BOT_NAMES = ['VEX', 'NOVA', 'BOLT', 'RIFT', 'ONYX', 'KITE', 'ZERO', 'FLUX', 'ECHO', 'JOLT'];
   // Online maps: the game has four looks (theme 0-3) and builds the room from a seed, so a look + a fixed seed is a map.
   var MAPS = [
-    { id: 'lab-a', name: 'Abandoned Lab', theme: 0, seed: 110321, c: ['#1b2a31', '#5f6b72', '#46e0d0'] },
-    { id: 'lab-b', name: 'Lab Depths', theme: 0, seed: 52117, c: ['#1b2a31', '#2b3338', '#ff9a3d'] },
-    { id: 'ind-a', name: 'Industrial Core', theme: 1, seed: 77003, c: ['#2a1f17', '#4b5359', '#ff9a3d'] },
-    { id: 'ind-b', name: 'Foundry Floor', theme: 1, seed: 908411, c: ['#2a1f17', '#2a2f33', '#46e0d0'] },
-    { id: 'rea-a', name: 'Neon Reactor', theme: 2, seed: 31337, c: ['#0c1724', '#29343f', '#3fd0ff'] },
-    { id: 'rea-b', name: 'Reactor Ring', theme: 2, seed: 640229, c: ['#0c1724', '#151c24', '#c46bff'] },
-    { id: 'san-a', name: 'AI Sanctum', theme: 3, seed: 424242, c: ['#160a0d', '#1c1e22', '#ff4d5e'] },
-    { id: 'san-b', name: 'Sanctum Vault', theme: 3, seed: 15551, c: ['#160a0d', '#0c0d10', '#e8f0f2'] }
+    { id: 'lab-a', name: 'Lab Crossroads', kind: 'CROSSROADS', theme: 0, seed: 110321, lay: 'cross', W: 62, D: 70, c: ['#1b2a31', '#5f6b72', '#46e0d0'] },
+    { id: 'lab-b', name: 'Lab Corridors', kind: 'LONG HALLS', theme: 0, seed: 52117, lay: 'corridors', W: 58, D: 84, c: ['#1b2a31', '#2b3338', '#ff9a3d'] },
+    { id: 'ind-a', name: 'Core Grid', kind: 'PILLAR FOREST', theme: 1, seed: 77003, lay: 'grid', W: 66, D: 66, c: ['#2a1f17', '#4b5359', '#ff9a3d'] },
+    { id: 'ind-b', name: 'Foundry Trenches', kind: 'TRENCH LINES', theme: 1, seed: 908411, lay: 'trench', W: 74, D: 64, c: ['#2a1f17', '#2a2f33', '#46e0d0'] },
+    { id: 'rea-a', name: 'Reactor Ring', kind: 'CIRCLE ARENA', theme: 2, seed: 31337, lay: 'ring', W: 68, D: 68, c: ['#0c1724', '#29343f', '#3fd0ff'] },
+    { id: 'rea-b', name: 'Neon Maze', kind: 'MAZE', theme: 2, seed: 640229, lay: 'maze', W: 66, D: 74, c: ['#0c1724', '#151c24', '#c46bff'] },
+    { id: 'san-a', name: 'Sanctum Towers', kind: 'HIGH GROUND', theme: 3, seed: 424242, lay: 'towers', W: 62, D: 78, c: ['#160a0d', '#1c1e22', '#ff4d5e'] },
+    { id: 'san-b', name: 'Sanctum Halls', kind: 'ROOMS AND DOORS', theme: 3, seed: 15551, lay: 'halls', W: 72, D: 76, c: ['#160a0d', '#0c0d10', '#e8f0f2'] }
   ];
   var mapPref = 'random';
   var mapById = function (id) { for (var i = 0; i < MAPS.length; i++) if (MAPS[i].id === id) return MAPS[i]; return null; };
@@ -46,7 +46,7 @@
       var b = '<button data-ovmap="random" class="' + (mapPref === 'random' ? 'on' : '') + '" style="background:linear-gradient(135deg,#ffffff14,#ffffff03)">Random<small>ANY MAP</small></button>';
       MAPS.forEach(function (m) {
         b += '<button data-ovmap="' + m.id + '" class="' + (mapPref === m.id ? 'on' : '') + '" style="--ac:' + m.c[2] + ';background:linear-gradient(135deg,' + m.c[1] + ',' + m.c[0] + ')">' +
-          esc(m.name) + '<small style="color:' + m.c[2] + '">' + ['LAB', 'INDUSTRIAL', 'REACTOR', 'SANCTUM'][m.theme] + '</small></button>';
+          esc(m.name) + '<small style="color:' + m.c[2] + '">' + m.kind + '</small></button>';
       });
       return b;
     }
@@ -74,6 +74,93 @@
     setTimeout(function () { b.style.opacity = '0'; }, 3200); setTimeout(function () { b.remove(); }, 4000);
   }
   if (document.body) mapUI(); else addEventListener('DOMContentLoaded', mapUI);
+
+  // Builds an online map's room. The game calls this from its room builder (see overloadMaps in app.js) with its own
+  // building pieces: F.mA (is this spot free), F.Bs (keep this spot free), F._u (tall pillar), F.xd (waist-high wall),
+  // F.wI (crates), F.Zd (a prop that fits the look), F.RB (raised platform with steps), F.Ku (side balconies and a
+  // middle bridge), F.te (random number). Math.random is the match's own seed here, so every player gets the same room.
+  window.__ovLay = function (o, F) {
+    var lay = o.room.def.ovLay, W = o.W, D = o.D, H = o.H, b = o.b, m = o.mats, R = Math.random;
+    function tall(x, z, w, d) {   // a wall from floor to ceiling
+      b.box(m.wallDark, x, H / 2, z, w, H, d, { col: true });
+      b.box(m.trim, x, 0.4, z, w + 0.2, 0.8, d + 0.2);
+      b.box(m.trim, x, H - 0.6, z, w + 0.2, 1.2, d + 0.2);
+      if (w > d) { b.box(m.glow, x, 2.6, z + d / 2 + 0.01, w * 0.8, 0.12, 0.03, { cast: false }); b.box(m.glow, x, 2.6, z - d / 2 - 0.01, w * 0.8, 0.12, 0.03, { cast: false }); }
+      else { b.box(m.glow, x + w / 2 + 0.01, 2.6, z, 0.03, 0.12, d * 0.8, { cast: false }); b.box(m.glow, x - w / 2 - 0.01, 2.6, z, 0.03, 0.12, d * 0.8, { cast: false }); }
+      var L = Math.max(w, d), n = Math.max(1, Math.ceil(L / 2));
+      for (var i = 0; i <= n; i++) { var t = -L / 2 + L * i / n; F.Bs(o, w > d ? x + t : x, w > d ? z : z + t, 1.6); }
+    }
+    function put(x, z, r, fn) { if (!F.mA(o, x, z, r)) return false; fn(); F.Bs(o, x, z, r); return true; }
+    function low(x, z, len, across) { return put(x, z, len / 2 * 0.6, function () { F.xd(o, x, z, len, across); }); }
+    function crates(x, z) { return put(x, z, 1.8, function () { F.wI(o, x, z, 1.4, R() < 0.4 ? 2 : 1); if (R() < 0.5) F.wI(o, x + 1.45, z + F.te(-0.3, 0.3), 1.4, 1); }); }
+    function pillar(x, z, size) { return put(x, z, (size || 2) * 0.8, function () { F._u(o, x, z, size || 2); }); }
+    function scatter(n, zMax) { for (var k = 0, t = 0; k < n && t < 200; t++) { var x = F.te(-W / 2 + 5, W / 2 - 5), z = F.te(-zMax, zMax); if (R() < 0.6 ? crates(x, z) : put(x, z, 1.6, function () { F.Zd(o, x, z); })) k++; } }
+    // keep both teams' start lines clear (the game puts players at ±D*0.36)
+    [-1, 1].forEach(function (side) { for (var k = 0; k < 8; k++) F.Bs(o, (k / 7 - 0.5) * W * 0.62, side * D * 0.36, 2.2); });
+    var withBalconies = { cross: 1, grid: 1, trench: 1, towers: 1 }[lay];
+    if (withBalconies) F.Ku(o); else o.room.upper = [];
+
+    if (lay === 'cross') {            // a raised center with four ways in
+      F.RB(o, 0, 0, 10, 10, 1.2); F.Bs(o, 0, 0, 7.5);
+      [[-7.5, -7.5], [7.5, -7.5], [-7.5, 7.5], [7.5, 7.5]].forEach(function (q) { pillar(q[0], q[1], 2.4); });
+      low(0, -13, 8, true); low(0, 13, 8, true); low(-14, 0, 8, false); low(14, 0, 8, false);
+      [[-W * 0.3, -D * 0.14], [W * 0.3, -D * 0.14], [-W * 0.3, D * 0.14], [W * 0.3, D * 0.14]].forEach(function (q) { crates(q[0], q[1]); crates(q[0] + 2.5, q[1] + 2); });
+      scatter(6, D * 0.26);
+    } else if (lay === 'corridors') { // three long lanes split by tall walls with doorways
+      [-W / 6, W / 6].forEach(function (x) {
+        var z = -D * 0.29;
+        while (z < D * 0.29) { var len = F.te(9, 13), e = Math.min(z + len, D * 0.29); tall(x, (z + e) / 2, 1.2, e - z); z = e + F.te(3.5, 5); }
+      });
+      for (var lane = -1; lane <= 1; lane++) for (var z = -D * 0.22; z <= D * 0.22; z += D * 0.11) { var x = lane * W / 3 + F.te(-3, 3); if (R() < 0.5) low(x, z, 4, true); else crates(x, z); }
+    } else if (lay === 'grid') {       // a forest of pillars
+      for (var gx = -2; gx <= 2; gx++) for (var gz = -2; gz <= 2; gz++) { var px = gx * W / 6.2 + F.te(-1, 1), pz = gz * D / 7 + F.te(-1, 1); if (R() < 0.82) pillar(px, pz, R() < 0.3 ? 3 : 2); else crates(px, pz); }
+      scatter(8, D * 0.27);
+    } else if (lay === 'trench') {     // rows of waist-high walls with gaps to run through
+      [-0.22, -0.08, 0.08, 0.22].forEach(function (f, row) {
+        var z = f * D, x = -W / 2 + 4 + (row % 2 ? 5 : 0);
+        while (x < W / 2 - 4) { var len = F.te(6, 10); if (x + len > W / 2 - 4) break; F.xd(o, x + len / 2, z, len, true); F.Bs(o, x + len / 2, z, 1); x += len + F.te(3, 4.5); }
+      });
+      for (var k = 0; k < 6; k++) pillar(F.te(-W * 0.35, W * 0.35), F.te(-D * 0.15, D * 0.15), 2);
+      scatter(6, D * 0.27);
+    } else if (lay === 'ring') {       // a reactor in the middle, a ring of pillars, an outer ring of cover
+      pillar(0, 0, 4.5); F.Bs(o, 0, 0, 5);
+      for (var k = 0; k < 8; k++) { var a = k / 8 * Math.PI * 2; pillar(Math.cos(a) * 10, Math.sin(a) * 10, 2); }
+      for (var k = 0; k < 12; k++) { var a = (k + 0.5) / 12 * Math.PI * 2, rx = Math.cos(a) * 19, rz = Math.sin(a) * 19; low(rx, rz, 5, Math.abs(Math.sin(a)) > 0.7); }
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { crates(q[0] * W * 0.36, q[1] * D * 0.2); });
+    } else if (lay === 'maze') {       // a maze of tall walls (with extra openings so nobody gets stuck)
+      var cols = 5, rows = 4, cw = (W - 14) / cols, ch = (D * 0.56) / rows, x0 = -(W - 14) / 2, z0 = -D * 0.28;
+      var seen = [], walls = [];
+      for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) { if (c < cols - 1) walls.push({ v: 1, c: c, r: r, on: 1 }); if (r < rows - 1) walls.push({ v: 0, c: c, r: r, on: 1 }); }
+      var wallAt = function (v, c, r) { for (var i = 0; i < walls.length; i++) if (walls[i].v === v && walls[i].c === c && walls[i].r === r) return walls[i]; };
+      (function dig(c, r) { seen[r * cols + c] = 1; var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(function () { return R() - 0.5; });
+        dirs.forEach(function (d) { var nc = c + d[0], nr = r + d[1]; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows || seen[nr * cols + nc]) return;
+          var w = d[0] ? wallAt(1, Math.min(c, nc), r) : wallAt(0, c, Math.min(r, nr)); w.on = 0; dig(nc, nr); }); })(0, 0);
+      walls.forEach(function (w) { if (w.on && R() < 0.3) w.on = 0; });
+      walls.forEach(function (w) {
+        if (!w.on) return;
+        if (w.v) tall(x0 + (w.c + 1) * cw, z0 + (w.r + 0.5) * ch, 1.2, ch - 3);
+        else tall(x0 + (w.c + 0.5) * cw, z0 + (w.r + 1) * ch, cw - 3, 1.2);
+      });
+      for (var k = 0; k < 6; k++) crates(F.te(-W * 0.4, W * 0.4), F.te(-D * 0.26, D * 0.26));
+    } else if (lay === 'towers') {     // two high platforms facing each other, pillar towers in between
+      [1, -1].forEach(function (s) {
+        F.RB(o, s * W * 0.2, s * D * 0.16, 9, 7, 1.6); F.Bs(o, s * W * 0.2, s * D * 0.16, 6.5);
+        F.RB(o, -s * W * 0.26, s * D * 0.2, 6, 6, 1.2); F.Bs(o, -s * W * 0.26, s * D * 0.2, 5);
+        for (var tx = -1; tx <= 1; tx++) pillar(s * W * 0.06 + tx * 3, -s * D * 0.02, 1.8);
+      });
+      low(0, D * 0.1, 7, true); low(0, -D * 0.1, 7, true);
+      scatter(6, D * 0.26);
+    } else if (lay === 'halls') {      // the middle is split into rooms with doors
+      [-D * 0.13, D * 0.13].forEach(function (z) {
+        var door = F.te(-W * 0.2, W * 0.2), half = W / 2 - 4;
+        var segs = [[-half, door - 3], [door + 3, half]];
+        segs.forEach(function (sg) { if (sg[1] - sg[0] > 2) tall((sg[0] + sg[1]) / 2, z, sg[1] - sg[0], 1.2); });
+      });
+      [-W / 4, W / 4].forEach(function (x) { tall(x, 0, 1.2, D * 0.26 - 6); });
+      for (var k = 0; k < 4; k++) pillar((k % 2 ? 1 : -1) * W * 0.38, (k < 2 ? 1 : -1) * D * 0.22, 2);
+      scatter(10, D * 0.24);
+    }
+  };
   var now = function () { return Date.now() / 1000; };
   var rid = function () { return Math.random().toString(36).slice(2, 10); };
   var clean = function (s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, '').slice(0, n || 18); };
@@ -385,7 +472,9 @@
       }, 100);
       M.lastSent = 0;
 
-      var mm = mapById(d.map); if (mm) setTimeout(function () { mapBanner(mm); }, 600);
+      var mm = mapById(d.map);
+      window.__ovMapDef = mm ? { ovW: mm.W, ovD: mm.D, ovLay: mm.lay } : null;
+      if (mm) setTimeout(function () { mapBanner(mm); }, 600);
       toGame({ t: 'match', you: me.id, host: d.host, players: d.players, seed: d.seed, theme: d.theme, mode: d.mode, time: d.time,
                scoreTo: d.scoreTo, friendly: d.friendly, startIn: Math.max(1, M.startAt - now()) });
     }
