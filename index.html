@@ -313,50 +313,48 @@
     <div id="adm-body" hidden>
       <p class="note" id="adm-level"></p>
       <div class="stats" id="adm-stats"></div>
-      <section class="panel" id="adm-wait-wrap" hidden><h2>👪 Under-13 accounts waiting for a parent’s OK <span class="count" id="adm-wait-count"></span></h2><p class="note">They can already play. Leaderboards, online play and sending in games stay off until you approve them, after checking with their parent.</p><ul class="sub-list" id="adm-wait"></ul></section>
-      <section class="panel" id="adm-frc-wrap" hidden><h2>👥 Friends and chat switches <span class="count">level 3</span></h2><div id="adm-frc"></div></section>
-      <section class="panel" id="adm-fr-wrap" hidden><h2>🚩 Chat reports <span class="count" id="adm-fr-count"></span></h2><p class="note">Players reported these. Pause chat for a player, end a friendship, or mark a report as handled.</p><ul class="sub-list" id="adm-fr"></ul></section>
-      <section class="panel" id="adm-cmt-wrap" hidden><h2>💬 Ideas waiting for a check <span class="count" id="adm-cmt-count"></span></h2><p class="note">Ideas from players under 13 show only after you check them. Hide anything with personal details or unkind words.</p><ul class="sub-list" id="adm-cmt"></ul></section>
-      <div class="adm-cols">
-        <section class="panel"><h2>Most played games</h2><ul class="bars" id="adm-games"></ul></section>
-        <section class="panel"><h2>Ages</h2><ul class="bars" id="adm-ages"></ul></section>
-      </div>
-      <section class="panel" id="adm-react"><h2>👀 Visitors and the new-name poll</h2><div id="adm-react-body"><p class="note">Loading…</p></div></section>
-      <section class="panel" id="adm-daily-wrap">
-        <div class="adm-users-head"><h2>Play time by day <span class="count" id="adm-daily-sum"></span></h2>
-          <div class="seg" role="group" aria-label="How many days"><button class="btn ghost tiny on" data-days="14">14 days</button><button class="btn ghost tiny" data-days="30">30 days</button><button class="btn ghost tiny" data-days="90">90 days</button></div></div>
-        <div id="adm-daily" class="pt-chart"></div>
-        <ul class="daily-legend" id="adm-daily-legend"></ul>
-      </section>
-      <section class="panel" id="adm-pt"><h2>Play time by player</h2>
-        <div class="table-wrap"><table class="adm-table"><thead><tr><th>Nickname</th><th>Today</th><th>Last 7 days</th><th>All time</th><th>Last played</th></tr></thead><tbody id="adm-pt-rows"></tbody></table></div></section>
-      <section class="panel" id="adm-review-wrap">
-        <h2>Games waiting for review <span class="count" id="adm-review-count"></span></h2>
+      <section class="panel adm-card" id="adm-wait-wrap" data-auto="1" hidden><h2>👪 Under-13 accounts waiting for a parent’s OK <span class="count" id="adm-wait-count"></span></h2><p class="note">They can play; leaderboards, online and sending games wait for your OK.</p><ul class="sub-list" id="adm-wait"></ul></section>
+      <section class="panel adm-card" id="adm-review-wrap" data-auto="1">
+        <h2>🎮 Games waiting for review <span class="count" id="adm-review-count"></span></h2>
         <ul class="sub-list" id="adm-review"></ul>
-        <h3 class="hist-h">Review history <span class="count" id="adm-hist-count"></span></h3>
-        <ul class="sub-list" id="adm-history"></ul>
+        <details class="adm-sub" data-fold="hist"><summary><b>Review history</b> <span class="count" id="adm-hist-count"></span></summary>
+        <ul class="sub-list" id="adm-history"></ul></details>
       </section>
-      <section class="panel" id="adm-req-wrap">
-        <div class="adm-users-head"><h2>Game requests <span class="count" id="adm-req-count"></span></h2>
+      <section class="panel adm-card" id="adm-fr-wrap" data-auto="1" hidden><h2>🚩 Chat reports <span class="count" id="adm-fr-count"></span></h2><ul class="sub-list" id="adm-fr"></ul></section>
+      <section class="panel adm-card" id="adm-cmt-wrap" data-auto="1" hidden><h2>💬 Ideas waiting for a check <span class="count" id="adm-cmt-count"></span></h2><p class="note">Under-13 ideas show after your check. Hide personal details or unkind words.</p><ul class="sub-list" id="adm-cmt"></ul></section>
+      <section class="panel adm-card" id="adm-req-wrap">
+        <div class="adm-users-head"><h2 title="Every change to a game goes here first. The game’s Claude window marks each one and writes what it changed.">🛠 Game requests <span class="count" id="adm-req-count"></span></h2>
           <div class="req-filters"><select id="adm-req-game" aria-label="Show requests for"><option value="">All games</option></select>
             <div class="seg" role="group" aria-label="Which requests"><button class="btn ghost tiny on" data-st="open">Needs me</button><button class="btn ghost tiny" data-st="progress">In progress</button><button class="btn ghost tiny" data-st="all">All</button></div></div></div>
-        <p class="note">Every change to a game goes here first, whoever asks. The Claude window that looks after the game reads this list, marks each request, and writes what it changed.</p>
         <form class="req-form" id="adm-req-form">
           <select id="adm-req-new-game" aria-label="Game" required></select>
-          <textarea id="adm-req-text" rows="2" maxlength="2000" placeholder="What should change? e.g. Make level 3 a little easier" required></textarea>
+          <textarea id="adm-req-text" rows="1" maxlength="2000" placeholder="What should change? e.g. Make level 3 a little easier" required></textarea>
           <button class="btn primary" type="submit">Add request</button>
         </form>
         <div class="req-game" id="adm-req-info" hidden></div>
         <ul class="sub-list req-list" id="adm-req-list"></ul>
       </section>
-      <section class="panel adm-users">
-        <div class="adm-users-head"><h2>Players <span class="count" id="adm-count"></span></h2>
+      <section class="panel adm-card adm-users" id="adm-users-wrap">
+        <div class="adm-users-head"><h2>🧑 Players <span class="count" id="adm-count"></span></h2>
           <input id="adm-q" type="search" placeholder="Search ID or nickname" aria-label="Search players"></div>
         <div class="adm-folders" id="adm-folders" role="toolbar" aria-label="Player folders"></div>
         <div class="table-wrap"><table class="adm-table">
           <thead><tr><th>ID</th><th>Nickname</th><th>Age</th><th>Joined</th><th>Last played</th><th>Plays</th><th>Play time</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody id="adm-rows"></tbody>
         </table></div>
+      </section>
+      <section class="panel adm-card" id="adm-frc-wrap" hidden><h2>👥 Friends and chat switches <span class="count">level 3</span></h2><div id="adm-frc"></div></section>
+      <section class="panel adm-card" id="adm-react"><h2>👀 Visitors and the new-name poll</h2><div id="adm-react-body"><p class="note">Loading…</p></div></section>
+      <section class="panel adm-card" id="adm-daily-wrap">
+        <div class="adm-users-head"><h2>📈 Play time by day <span class="count" id="adm-daily-sum"></span></h2>
+          <div class="seg" role="group" aria-label="How many days"><button class="btn ghost tiny on" data-days="14">14 days</button><button class="btn ghost tiny" data-days="30">30 days</button><button class="btn ghost tiny" data-days="90">90 days</button></div></div>
+        <div id="adm-daily" class="pt-chart"></div>
+        <ul class="daily-legend" id="adm-daily-legend"></ul>
+      </section>
+      <section class="panel adm-card" id="adm-pt"><h2>⏱ Play time by player</h2>
+        <div class="table-wrap"><table class="adm-table"><thead><tr><th>Nickname</th><th>Today</th><th>Last 7 days</th><th>All time</th><th>Last played</th></tr></thead><tbody id="adm-pt-rows"></tbody></table></div></section>
+      <section class="panel adm-card" id="adm-top-wrap"><h2>📊 Most played games and ages</h2>
+        <div class="adm-cols"><div><h3 class="hist-h">Most played</h3><ul class="bars" id="adm-games"></ul></div><div><h3 class="hist-h">Ages</h3><ul class="bars" id="adm-ages"></ul></div></div>
       </section>
       <section class="panel" id="adm-log" hidden>
         <div class="adm-users-head"><h2>Play log · <span class="mono" id="adm-log-who"></span> <span class="count" id="adm-log-sum"></span></h2>

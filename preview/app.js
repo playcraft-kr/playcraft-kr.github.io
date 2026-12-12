@@ -1671,6 +1671,37 @@ $('#ma-delete').addEventListener('click', async () => {
 });
 $('#adm-refresh').addEventListener('click', openAdmin);
 $('#adm-log-close').addEventListener('click', () => { $('#adm-log').hidden = true; });
+/* ---------- Admin cards: each section folds to one header line; open/closed is remembered ---------- */
+const admCardState = (() => { try { return JSON.parse(localStorage.getItem('zany.adm.cards') || '{}'); } catch { return {}; } })();
+const admNeeds = sec => { const c = sec.querySelector(':scope > h2 .count, :scope > .adm-users-head h2 .count'); const t = c ? c.textContent.trim() : ''; return !!t && !/^(none|0\b|no\b)/i.test(t); };
+function admCardApply(sec) {
+  const saved = admCardState[sec.id], open = saved != null ? saved : (sec.dataset.auto === '1' && admNeeds(sec));
+  sec.classList.toggle('shut', !open); const btn = sec.querySelector('.adm-card-tog'); if (btn) btn.setAttribute('aria-expanded', String(open));
+}
+function admCardsSetup() {
+  document.querySelectorAll('#adm-body > section.adm-card').forEach(sec => {
+    if (sec.dataset.cardOk) return; sec.dataset.cardOk = '1';
+    const head = sec.querySelector(':scope > .adm-users-head') || sec.querySelector(':scope > h2'); if (!head) return;
+    head.classList.add('adm-card-head');
+    const tog = h('button', { class: 'adm-card-tog', type: 'button', 'aria-label': 'Show or hide this section', 'aria-expanded': 'true' }, '❯');
+    (head.querySelector('h2') || head).prepend(tog);
+    head.addEventListener('click', e => {
+      if (e.target.closest('input,select,textarea,a,button:not(.adm-card-tog),.seg,.req-filters')) return;
+      const open = sec.classList.contains('shut'); admCardState[sec.id] = open;
+      try { localStorage.setItem('zany.adm.cards', JSON.stringify(admCardState)); } catch {}
+      admCardApply(sec);
+    });
+    const c = head.querySelector('h2 .count'); if (c) new MutationObserver(() => admCardApply(sec)).observe(c, { childList: true, characterData: true, subtree: true });
+    admCardApply(sec);
+  });
+  document.querySelectorAll('#adm-body details.adm-sub').forEach(d => {
+    if (d.dataset.foldOk) return; d.dataset.foldOk = '1';
+    const k = 'sub:' + d.dataset.fold; d.open = !!admCardState[k];
+    d.addEventListener('toggle', () => { admCardState[k] = d.open; try { localStorage.setItem('zany.adm.cards', JSON.stringify(admCardState)); } catch {} });
+  });
+}
+admCardsSetup();
+$('#adm-q').addEventListener('input', () => { const s = $('#adm-users-wrap'); if (s && s.classList.contains('shut')) { s.classList.remove('shut'); } });
 
 document.addEventListener('click', e => {
   const a = e.target.closest('a.back'); if (!a) return;
@@ -1805,7 +1836,8 @@ async function renderHistory(list, vers) {
     : [h('li', { class: 'note', text: 'No games approved or sent back yet.' })]));
 }
 /* ---------- game requests: one inbox per game ---------- */
-let reqStatus = 'open', reqGame = '', reqShowDone = false;
+let reqStatus = 'open', reqGame = '';
+const reqFoldOpen = new Set((() => { try { return JSON.parse(localStorage.getItem('zany.adm.reqopen') || '[]'); } catch { return []; } })());
 const REQ_LABEL = { waiting: ['wait', '⏳ Waiting'], doing: ['adm', '🔧 Working on it'], done: ['ok', '✓ Done'], declined: ['bad', '✕ Declined'] };
 const when = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 const gameName = s => bySlug(s) ? bySlug(s).title : s;
@@ -1824,14 +1856,16 @@ async function renderRequests() {
   const toCheck = r => !isOpen(r) && hasTick && !r.checked_at;
   const mine = rows.filter(r => !reqGame || r.slug === reqGame), n = mine.filter(isOpen).length, c = mine.filter(toCheck).length;
   $('#adm-req-count').textContent = [n ? `${n} in progress` : '', c ? `${c} to check` : ''].filter(Boolean).join(' · ');
-  // Finished requests stay folded away under one line; open it only when you want to see them.
-  const shown = mine.filter(isOpen), fin = mine.filter(r => !isOpen(r) && (reqStatus === 'all' || (reqStatus === 'open' && toCheck(r))));
-  const items = shown.length ? shown.map(reqItem) : [h('li', { class: 'note', text: 'Nothing in progress. 🎉' })];
-  if (fin.length) {
-    const det = h('details', { class: 'req-done-fold' }, h('summary', { text: `✓ ${fin.length} finished ${reqStatus === 'open' ? 'to check' : 'requests'} (tap to show)` }), h('ul', { class: 'sub-list req-list' }, ...fin.map(reqItem)));
-    det.open = reqShowDone; det.addEventListener('toggle', () => { reqShowDone = det.open; });
-    items.push(h('li', { class: 'req-done-li' }, det));
-  }
+  // Every group stays folded behind one line; tap to open. Which ones are open is remembered.
+  const groups = [['waiting', '⏳ Waiting', mine.filter(r => r.status === 'waiting')], ['doing', '🔧 Working on it', mine.filter(r => r.status === 'doing')],
+    ['done', reqStatus === 'open' ? '✓ Finished, to check' : '✓ Finished', reqStatus === 'progress' ? [] : mine.filter(r => !isOpen(r) && (reqStatus === 'all' || toCheck(r)))]];
+  const items = groups.filter(g => g[2].length).map(([k, label, rs]) => {
+    const det = h('details', { class: 'req-fold', 'data-fold': k }, h('summary', {}, h('b', { text: label }), h('span', { class: 'count', text: ` (${rs.length})` })), h('ul', { class: 'sub-list req-list' }, ...rs.map(reqItem)));
+    det.open = reqFoldOpen.has(k);
+    det.addEventListener('toggle', () => { det.open ? reqFoldOpen.add(k) : reqFoldOpen.delete(k); try { localStorage.setItem('zany.adm.reqopen', JSON.stringify([...reqFoldOpen])); } catch {} });
+    return h('li', { class: 'req-fold-li' }, det);
+  });
+  if (!items.length) items.push(h('li', { class: 'note', text: reqStatus === 'all' ? 'No requests yet.' : 'Nothing needs you. 🎉' }));
   list.replaceChildren(...items);
   renderReqGame();
 }
@@ -1841,7 +1875,7 @@ function reqItem(r) {
   const isOpen = r.status === 'waiting' || r.status === 'doing';
   return h('li', { class: 'req-item' },
     h('span', { class: 'pill ' + cls, text: lab }),
-    h('span', { class: 't' }, h('b', { class: 'req-game-name', text: gameName(r.slug) + ' · ' }), h('span', { class: 'req-body', text: r.body }),
+    h('span', { class: 't' }, h('b', { class: 'req-game-name', text: gameName(r.slug) + ' · ' }), h('span', { class: 'req-body' + (r.body && r.body.length > 160 ? ' clip' : ''), text: r.body }), r.body && r.body.length > 160 ? h('button', { class: 'linkish req-more', type: 'button', onclick: e => { const b = e.target.previousElementSibling; const c = b.classList.toggle('clip'); e.target.textContent = c ? 'more' : 'less'; } }, 'more') : null, !/^(hugo|luke|chat)$/i.test(r.author_name || '') && isOpen ? h('span', { class: 'pill bad req-na', text: '⛔ not approved' }) : null,
       h('small', { text: `#${r.id} · asked by ${r.author_name || '—'} · ${when(r.created_at)}${r.handled_by ? ' · handled by ' + r.handled_by : ''}${r.updated_at && r.status !== 'waiting' ? (r.status === 'done' ? ' · finished ' : r.status === 'declined' ? ' · declined ' : ' · started ') + when(r.updated_at) : ''}` }),
       r.reply ? h('small', { class: 'req-reply', text: '→ ' + r.reply }) : null,
       r.checked_at ? h('small', { text: '✓ Checked ' + when(r.checked_at) }) : null),
