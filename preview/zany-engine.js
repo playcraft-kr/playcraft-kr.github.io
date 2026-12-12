@@ -41,7 +41,8 @@ function fixRecipe(x) {
   r.laps = Math.round(cl(r.laps, 1, 9)); r.rivals = Math.round(cl(r.rivals, 0, 7)); r.timer = Math.round(cl(r.timer, 0, 3600)); r.gravity = cl(r.gravity, 0.3, 2); r.size = Math.round(cl(r.size, 1, 3)); r.bossSize = Math.round(cl(r.bossSize, 1, 3));
   if (r.money != null) r.money = Math.round(cl(r.money, 50, 5000));
   if (x.extras && typeof x.extras === 'object' && !Array.isArray(x.extras)) { r.extras = {}; for (var ek in x.extras) if (EXTRAS.indexOf(ek) >= 0) { var ev = Math.round(cl(x.extras[ek], 0, 30)); if (ev) r.extras[ek] = ev; } }
-  if ((r.goal !== 'escape' && r.goal !== 'soccer') || r.genre !== 'blaster') r.goal = 'fight';
+  if (r.genre === 'obby') r.goal = r.goal === 'trial' ? 'trial' : 'fight';
+  else if ((r.goal !== 'escape' && r.goal !== 'soccer' && r.goal !== 'basketball') || r.genre !== 'blaster') r.goal = 'fight';
   if (x.myEnemy && typeof x.myEnemy === 'object') { var me = x.myEnemy, mo = { base: ENEMIES.indexOf(me.base) >= 0 && me.base !== 'mix' && me.base !== 'bots' ? me.base : 'slime' };
     if (typeof me.color === 'string' && /^#[0-9a-f]{6}$/i.test(me.color)) mo.color = me.color; mo.size = cl(+me.size || 1, 0.5, 2); mo.speed = cl(+me.speed || 1, 0.4, 2); mo.hp = cl(+me.hp || 1, 0.4, 3);
     ['jump', 'fly', 'shoot'].forEach(function (k) { if (me[k]) mo[k] = true; }); if (typeof me.name === 'string' && me.name.trim()) mo.name = me.name.replace(/[<>]/g, '').trim().slice(0, 20); r.myEnemy = mo; } else delete r.myEnemy;
@@ -80,6 +81,8 @@ var HOW = {
     ko: ['이동: WASD 또는 방향키', '조준: 마우스 드래그 또는 Shift 시점 고정', '쏘기: 클릭 또는 F', '점프: 스페이스', '무기 바꾸기: 1–5 또는 Q', '일시 정지: P'] },
   soccer: { en: ['Move: WASD or arrows', 'Camera: drag, or Shift lock', 'Run into the ⚽ ball to dribble it', 'Kick: click or F (aim with the camera)', 'Score in the red goal before the time runs out!', 'Pause: P'],
     ko: ['이동: WASD 또는 방향키', '카메라: 드래그 또는 Shift 시점 고정', '⚽ 공에 닿으면 몰고 가요', '차기: 클릭 또는 F (카메라로 방향 잡기)', '시간이 끝나기 전에 빨간 골대에 골을 넣어요!', '일시 정지: P'] },
+  basketball: { en: ['Move: WASD or arrows', 'Camera: drag, or Shift lock', 'Run into the 🏀 ball to dribble it', 'Shoot: click or F near the ball (face the red hoop). From far away it counts 3!', 'Score more points than the red team before time runs out', 'Pause: P'],
+    ko: ['이동: WASD 또는 화살표', '카메라: 드래그 또는 Shift 잠금', '🏀 공에 달려가면 드리블해요', '슛: 공 근처에서 클릭이나 F (빨간 골대를 보고). 멀리서 넣으면 3점!', '시간 안에 빨간 팀보다 점수를 많이 내요', '멈춤: P'] },
   escape: { en: ['Move: WASD or arrows', 'Camera: drag, or Shift lock', 'Find every 🔑 key in the maze', 'Then run to the 🚪 exit before the monsters catch you', 'Pause: P'],
     ko: ['이동: WASD 또는 방향키', '카메라: 드래그 또는 Shift 시점 고정', '미로에서 🔑 열쇠를 모두 찾아요', '그다음 괴물에게 잡히기 전에 🚪 출구로 달려요', '일시 정지: P'] },
   obby: { en: ['Move: WASD or arrows', 'Jump: Space', 'Camera: drag, or Shift lock', 'Reach the 🏁 flag! Checkpoints save your spot.', 'Pause: P'],
@@ -509,7 +512,7 @@ function start(THREE, recipe, mine) {
     tc.querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); AU.unlock(); AU.play('click'); lookI = (lookI + +b.dataset.pk + looks.length) % looks.length; nameIt(); }; });
     nameIt(); var cvp = tc.querySelector('.ze-pick canvas'); if (cvp) startPreview(cvp);
   }
-  function howScreen() { screen('<h2>' + L.how + '</h2><ul>' + HOW[R.goal === 'escape' || R.goal === 'soccer' ? R.goal : R.genre][R.lang].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (touch ? '<li>' + (K ? '휴대폰: 화면의 버튼과 조이스틱을 써요' : 'Phone: use the stick and buttons on screen') + '</li>' : '') + '</ul>', [{ t: L.close, f: titleScreen }]); }
+  function howScreen() { screen('<h2>' + L.how + '</h2><ul>' + HOW[R.goal === 'escape' || R.goal === 'soccer' || R.goal === 'basketball' ? R.goal : R.genre][R.lang].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (touch ? '<li>' + (K ? '휴대폰: 화면의 버튼과 조이스틱을 써요' : 'Phone: use the stick and buttons on screen') + '</li>' : '') + '</ul>', [{ t: L.close, f: titleScreen }]); }
   function setScreen(back) {
     var c = screen('<h2>' + L.settings + '</h2>' +
       '<label class="ze-set">' + L.sound + '<input type="checkbox" id="ze-s1"' + (AU.sfxOn ? ' checked' : '') + '></label>' +
@@ -690,7 +693,7 @@ function start(THREE, recipe, mine) {
   // the cover: the 3D picture (square), a dark band, the game's name in big letters and a badge for the kind
   function coverURL() {
     var mp = mode.player, sp0 = cam.position.clone(), sq0 = cam.quaternion.clone();
-    if (mp && mp.pos && mp.mesh && (R.genre === 'blaster' || R.genre === 'obby') && R.goal !== 'soccer') { var ry = mp.mesh.rotation.y + 0.6; cam.position.set(mp.pos.x + Math.sin(ry) * 6.5, mp.pos.y + 2.6, mp.pos.z + Math.cos(ry) * 6.5); cam.lookAt(mp.pos.x, mp.pos.y + 1.5, mp.pos.z); }
+    if (mp && mp.pos && mp.mesh && (R.genre === 'blaster' || R.genre === 'obby') && R.goal !== 'soccer' && R.goal !== 'basketball') { var ry = mp.mesh.rotation.y + 0.6; cam.position.set(mp.pos.x + Math.sin(ry) * 6.5, mp.pos.y + 2.6, mp.pos.z + Math.cos(ry) * 6.5); cam.lookAt(mp.pos.x, mp.pos.y + 1.5, mp.pos.z); }
     ren.render(scene, cam); cam.position.copy(sp0); cam.quaternion.copy(sq0); var S0 = 512, o = document.createElement('canvas'); o.width = o.height = S0; var g = o.getContext('2d'), w = cv.width, h = cv.height, sq = Math.min(w, h);
     g.drawImage(cv, (w - sq) / 2, (h - sq) / 2, sq, sq, 0, 0, S0, S0);
     var gr = g.createLinearGradient(0, S0 * 0.55, 0, S0); gr.addColorStop(0, 'rgba(10,8,30,0)'); gr.addColorStop(1, 'rgba(10,8,30,0.85)'); g.fillStyle = gr; g.fillRect(0, S0 * 0.5, S0, S0 * 0.5);
@@ -698,7 +701,7 @@ function start(THREE, recipe, mine) {
     var words = t.split(' '), lines = [t]; do { g.font = '900 ' + fs + 'px system-ui, sans-serif'; lines = []; var ln = ''; words.forEach(function (wd) { var tr = ln ? ln + ' ' + wd : wd; if (g.measureText(tr).width > S0 - 50 && ln) { lines.push(ln); ln = wd; } else ln = tr; }); lines.push(ln); fs -= 4; } while ((lines.length > 2 || lines.some(function (l) { return g.measureText(l).width > S0 - 40; })) && fs > 26);
     var y = S0 - 34 - (lines.length - 1) * (fs + 6);
     lines.forEach(function (l, i) { g.lineWidth = 8; g.strokeStyle = '#1a1033'; g.strokeText(l, S0 / 2, y + i * (fs + 6)); var tg = g.createLinearGradient(0, y - fs, 0, y + i * (fs + 6)); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#ffd84d'); g.fillStyle = tg; g.fillText(l, S0 / 2, y + i * (fs + 6)); });
-    var badge = R.goal === 'soccer' ? '⚽' : R.goal === 'escape' ? '🗝️' : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
+    var badge = R.goal === 'trial' ? '⏱️' : R.goal === 'soccer' ? '⚽' : R.goal === 'basketball' ? '🏀' : R.goal === 'escape' ? '🗝️' : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
     g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(52, 52, 36, 0, 7); g.fill(); g.font = '44px serif'; g.textBaseline = 'middle'; g.fillText(badge, 52, 55);
     return o.toDataURL('image/jpeg', 0.86);
   }
@@ -835,7 +838,7 @@ MODES.obby = function (c) { return heroMode(c, 'obby'); };
 
 function heroMode(c, kind) {
   var THREE = c.THREE, G = c.G, R = c.R, L = c.L, K = c.K, scene = c.scene, cam = c.cam;
-  var BL = kind === 'blaster', ESC = BL && R.goal === 'escape', SOC = BL && R.goal === 'soccer', armed = SOC ? false : BL ? (!ESC || R.armed || R.weapons.length > 1 || R.weapons[0] !== 'blaster') : R.armed;
+  var BL = kind === 'blaster', ESC = BL && R.goal === 'escape', SOC = BL && (R.goal === 'soccer' || R.goal === 'basketball'), BB = BL && R.goal === 'basketball', TRIAL = !BL && R.goal === 'trial', trialCD = 0, trialPar = 0, trialBest = c.store ? 0 : 0, armed = SOC ? false : BL ? (!ESC || R.armed || R.weapons.length > 1 || R.weapons[0] !== 'blaster') : R.armed;
   var maze = null, keysGot = 0, keysAll = 0, escT = 0, escSpawnT = 0;
   var M = { view: BL ? R.view : 'third', shiftLock: true, player: null };
   var objs = [], enemies = [], bullets = [], ebullets = [], pickups = [], bots = [], timers = [], extraPicks = [];
@@ -851,7 +854,7 @@ function heroMode(c, kind) {
   var grav = 30 * R.gravity;
   function track(o) { objs.push(o); return o; }
   // touch buttons
-  if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } if (SOC) c.touchBtn('fire', '⚽', 120, 40, 92); }
+  if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } if (SOC) c.touchBtn('fire', BB ? '🏀' : '⚽', 120, 40, 92); }
 
   // ---------- the world ----------
   function buildArena() {
@@ -917,7 +920,7 @@ function heroMode(c, kind) {
       if (rnd() < [0, 0.3, 0.55, 0.9][R.coins == null ? 2 : R.coins]) { var cn = c.mesh(c.CYL, c.mat('#ffd84d', { glow: 1, gi: 0.5, metal: 0.6, rough: 0.3 }), x, y + 1.6, z, 0.9, 0.15, 0.9); cn.rotation.x = Math.PI / 2; track(cn); coinsL.push(cn); }
       if (R.enemyCount > 0 && i > 3 && rnd() < 0.18 * R.enemyCount && w > 3.5) course.patrol.push({ x: x, y: y, z: z, w: w });
     }
-    z -= 9; plat(x, y, z, 12, 12, '#ffd84d'); var fin = spawnFlag(new THREE.Vector3(x, y, z), '#ff4d6d'); course.finish = new THREE.Vector3(x, y + 0.5, z);
+    z -= 9; plat(x, y, z, 12, 12, '#ffd84d'); var fin = spawnFlag(new THREE.Vector3(x, y, z), '#ff4d6d'); course.finish = new THREE.Vector3(x, y + 0.5, z); trialPar += segs * (1.05 - (R.difficulty - 2) * 0.08) + 4;
     var arch = new THREE.Group(); arch.position.set(x, y, z - 3); scene.add(arch); track(arch);
     c.mesh(c.BOX, c.mat('#ffffff'), -4, 3, 0, 0.8, 6, 0.8, arch); c.mesh(c.BOX, c.mat('#ffffff'), 4, 3, 0, 0.8, 6, 0.8, arch);
     for (var ch = 0; ch < 8; ch++) c.mesh(c.BOX, c.mat(ch % 2 ? '#1d1b26' : '#ffffff'), -3.5 + ch, 6.2, 0, 1, 0.8, 0.8, arch);
@@ -1220,6 +1223,7 @@ function heroMode(c, kind) {
   // ---------- soccer: a ball, two goals, teams of bots ----------
   var fld = null, ball = null, team = [], goalsUs = 0, goalsThem = 0, matchT = 0, kickoffT = 0, lastTouch = null;
   function buildField() {
+    if (BB) return buildCourt();
     var FW = Math.round(arena * 0.45), FL = Math.round(arena * 0.7), GW = 7 + R.size, GH = 3.6;
     fld = { W: FW, L: FL, GW: GW, GH: GH };
     var cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; var g = cv.getContext('2d');
@@ -1244,6 +1248,40 @@ function heroMode(c, kind) {
     var bmesh = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshStandardMaterial({ map: btex, roughness: 0.5 })); bmesh.castShadow = true; scene.add(bmesh); track(bmesh);
     ball = { mesh: bmesh, pos: new THREE.Vector3(0, 0.75, 0), vel: new THREE.Vector3(), r: 0.75 };
   }
+  // basketball: a wooden court with a hoop at each end
+  function buildCourt() {
+    var FW = Math.round(8 + R.size * 2.5), FL = Math.round(13 + R.size * 3.5), RY = 3.6;
+    fld = { W: FW, L: FL, GW: 3, GH: RY, three: FL * 0.62, hoops: [] };
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; var g = cv.getContext('2d');
+    for (var i = 0; i < 32; i++) { g.fillStyle = i % 2 ? '#d9a066' : '#cf955a'; g.fillRect(i * 8, 0, 8, 512); }
+    for (var k = 0; k < 120; k++) { g.fillStyle = 'rgba(80,40,10,.12)'; g.fillRect((Math.random() * 32 | 0) * 8, Math.random() * 512, 8, 1 + Math.random() * 2); }
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; g.strokeRect(4, 4, 248, 504); g.beginPath(); g.moveTo(4, 256); g.lineTo(252, 256); g.stroke(); g.beginPath(); g.arc(128, 256, 34, 0, 7); g.stroke();
+    var kc = R.color; [0, 1].forEach(function (e) { var y0 = e ? 508 : 4, dir = e ? -1 : 1; g.fillStyle = e ? 'rgba(230,57,70,.55)' : kc; g.globalAlpha = 0.55; g.fillRect(128 - 30, e ? 508 - 110 : 4, 60, 110); g.globalAlpha = 1; g.strokeRect(128 - 30, e ? 508 - 110 : 4, 60, 110);
+      g.beginPath(); g.arc(128, y0 + dir * 18, 512 / 2 * 0.62 * 0.98, e ? Math.PI * 1.08 : Math.PI * 0.08, e ? Math.PI * 1.92 : Math.PI * 0.92); g.stroke(); });
+    var tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    var fl = new THREE.Mesh(new THREE.PlaneGeometry(FW * 2, FL * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.09; fl.receiveShadow = true; scene.add(fl); track(fl);
+    var bm = c.mat('#ffffff');
+    [[-FW - 0.6, 0, 1.2, FL * 2 + 2.4], [FW + 0.6, 0, 1.2, FL * 2 + 2.4], [0, -FL - 0.6, FW * 2 + 2.4, 1.2], [0, FL + 0.6, FW * 2 + 2.4, 1.2]].forEach(function (w, i) { track(c.mesh(c.BOX, i < 2 ? bm : c.mat(i === 2 ? R.color : '#e63946'), w[0], 0.6, w[1], w[2], 1.2, w[3])); });
+    [-1, 1].forEach(function (sd) { var col = sd < 0 ? R.color : '#e63946', hz = sd * (FL - 1.6);
+      track(c.mesh(c.BOX, c.mat('#2a2d3a'), 0, 2.6, sd * (FL + 0.2), 0.35, 5.2, 0.35)); track(c.mesh(c.BOX, c.mat('#2a2d3a'), 0, 5.0, sd * (FL - 0.3), 0.3, 0.3, 1.0));
+      var bb = c.mesh(c.BOX, c.mat('#ffffff', { opacity: 0.85 }), 0, RY + 0.9, sd * (FL - 0.8), 3.2, 2, 0.12); track(bb); track(c.mesh(c.BOX, c.mat(col), 0, RY + 0.6, sd * (FL - 0.86), 1.1, 0.8, 0.02));
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 8, 24), c.mat('#ff6a00', { glow: 1, gi: 0.3 })); rim.rotation.x = Math.PI / 2; rim.position.set(0, RY, hz); scene.add(rim); track(rim);
+      var net = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.45, 0.9, 12, 1, true), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true })); net.position.set(0, RY - 0.45, hz); scene.add(net); track(net);
+      fld.hoops.push({ side: sd, x: 0, y: RY, z: hz, net: net }); });
+    var bc = document.createElement('canvas'); bc.width = 128; bc.height = 64; var b2 = bc.getContext('2d'); b2.fillStyle = '#e8772e'; b2.fillRect(0, 0, 128, 64); b2.strokeStyle = '#1d1b26'; b2.lineWidth = 2.5;
+    b2.beginPath(); b2.moveTo(0, 32); b2.lineTo(128, 32); b2.moveTo(32, 0); b2.lineTo(32, 64); b2.moveTo(96, 0); b2.lineTo(96, 64); b2.stroke(); b2.beginPath(); b2.ellipse(64, 32, 18, 32, 0, 0, 7); b2.stroke();
+    var btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
+    var bmesh = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 14), new THREE.MeshStandardMaterial({ map: btex, roughness: 0.6 })); bmesh.castShadow = true; scene.add(bmesh); track(bmesh);
+    ball = { mesh: bmesh, pos: new THREE.Vector3(0, 0.6, 0), vel: new THREE.Vector3(), r: 0.6 };
+  }
+  // a throw that lands in the hoop: time to get there, then the speed needed; err makes it miss sometimes
+  function shootAt(hoop, who, err) {
+    var dx = hoop.x - ball.pos.x, dz = hoop.z - ball.pos.z, d = Math.hypot(dx, dz), T = 0.55 + d * 0.045, gB = 22;
+    var ex = (Math.random() - 0.5) * err, ez = (Math.random() - 0.5) * err;
+    ball.vel.set((dx + ex) / T, (hoop.y + 0.25 - ball.pos.y + 0.5 * gB * T * T) / T, (dz + ez) / T); ball.pos.y = Math.max(ball.pos.y, 2.2);
+    shotFrom = d; lastTouch = who; shotT = T + 0.6; if (who === 'me') c.count.kick++; c.AU.play('jump');
+  }
+  var shotFrom = 0, shotT = 0;
   // a simple robot with few parts (low picture quality: many bots, fast)
   function liteBot(col) {
     var g = new THREE.Group(), grey = c.mat('#d9dde3'), dark = c.mat('#2a2d3a');
@@ -1267,10 +1305,10 @@ function heroMode(c, kind) {
       var t = { mesh: holder, body: g, pos: home.clone(), vel: new THREE.Vector3(), side: side, home: home, keeper: keeper, t: Math.random() * 5, cool: 0, spd: (side > 0 ? 7.2 + R.difficulty * 1.1 : 8.4) * (keeper ? 0.85 : 1) * (0.92 + Math.random() * 0.16) };
       team.push(t); return t; };
     for (var i = 0; i < nUs; i++) mk(-1, i, nUs, false);
-    for (var j = 0; j < nThem; j++) mk(1, j, nThem, j === 0 && nThem >= 2);
+    for (var j = 0; j < nThem; j++) mk(1, j, nThem, !BB && j === 0 && nThem >= 2);
   }
   function kickoff(toThem) {
-    ball.pos.set(0, 0.75, 0); ball.vel.set(0, 0, 0); kickoffT = 1.2;
+    ball.pos.set(0, ball.r, 0); ball.vel.set(0, 0, 0); kickoffT = 1.2;
     P.pos.set(0, 0.1, -fld.L * 0.15); P.vel.set(0, 0, 0); yaw = Math.PI; // face the red goal
     team.forEach(function (t) { t.pos.copy(t.home); if (!t.keeper && t.side > 0) t.pos.z = Math.max(t.pos.z, 6); t.vel.set(0, 0, 0); });
     if (toThem) { var tk = team.find(function (t) { return t.side > 0 && !t.keeper; }); if (tk) tk.pos.set(0, 0, 2); } else P.pos.set(0, 0.1, -2.2);
@@ -1283,7 +1321,9 @@ function heroMode(c, kind) {
     var px = P.pos.x - ball.pos.x, pz = P.pos.z - ball.pos.z, pd = Math.hypot(px, pz), kick = c.keys().KeyF || c.tbtns.fire || (c.mouse.down && c.mouse.btn === 0 && c.mouse.moved < 6) || c.isLocked() && c.mouse.down;
     P.cool = Math.max(0, P.cool - dt);
     if (pd < 1.7 && kickoffT <= 0) {
-      if (kick && P.cool <= 0) { var aimD = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); kickBall(aimD, 26 + R.difficulty, 'me'); P.cool = 0.4; kickT = 0.25; c.shake(0.12); }
+      if (kick && P.cool <= 0 && BB) { var hp = fld.hoops[1], aimD0 = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), toH = new THREE.Vector3(hp.x - P.pos.x, 0, hp.z - P.pos.z), dH = toH.length(); toH.normalize();
+          if (aimD0.dot(toH) > 0.5 || dH < 6) shootAt(hp, 'me', 0.25 + dH * 0.06); else { kickBall(aimD0, 15, 'me'); ball.vel.y = 5; } P.cool = 0.5; kickT = 0.25; }
+      else if (kick && P.cool <= 0) { var aimD = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); kickBall(aimD, 26 + R.difficulty, 'me'); P.cool = 0.4; kickT = 0.25; c.shake(0.12); }
       else { var mv = Math.hypot(P.vel.x, P.vel.z); if (mv > 1) { var nd = new THREE.Vector3(P.vel.x, 0, P.vel.z).normalize(); ball.vel.x = c.lerp(ball.vel.x, P.vel.x * 1.25, 0.5); ball.vel.z = c.lerp(ball.vel.z, P.vel.z * 1.25, 0.5); ball.pos.x = P.pos.x + nd.x * 1.3; ball.pos.z = P.pos.z + nd.z * 1.3; lastTouch = 'me'; }
         else { ball.vel.x -= px / pd * 2; ball.vel.z -= pz / pd * 2; } } }
     // bots: the closest on each team runs for the ball, the others hold their spots, keepers guard
@@ -1296,11 +1336,15 @@ function heroMode(c, kind) {
         else if (t === chaser) { var goalZ = -side * fld.L, toGoal = new THREE.Vector3(-ball.pos.x * 0.6, 0, goalZ - ball.pos.z).normalize(); tgt = ball.pos.clone().addScaledVector(toGoal, -1.0); tgt.y = 0; }
         else { tgt = t.home.clone(); tgt.z = c.clamp(t.home.z + (ball.pos.z - t.home.z) * 0.45, -fld.L + 4, fld.L - 4); tgt.x = c.lerp(t.home.x, ball.pos.x, 0.25); }
         var dx = tgt.x - t.pos.x, dz = tgt.z - t.pos.z, dd = Math.hypot(dx, dz), sp = dd > 0.4 ? t.spd * Math.min(1, dd / 2) : 0;
-        if (kickoffT > 0) sp = 0;
+        if (kickoffT > 0) sp = 0; if (BB && side > 0 && level === 1) sp *= 0.8;
         t.vel.x = c.damp(t.vel.x, dd ? dx / dd * sp : 0, 8, dt); t.vel.z = c.damp(t.vel.z, dd ? dz / dd * sp : 0, 8, dt);
         t.pos.x = c.clamp(t.pos.x + t.vel.x * dt, -fld.W + 0.5, fld.W - 0.5); t.pos.z = c.clamp(t.pos.z + t.vel.z * dt, -fld.L + 0.5, fld.L - 0.5);
         t.cool -= dt; var bd = Math.hypot(t.pos.x - ball.pos.x, t.pos.z - ball.pos.z);
-        if (bd < 1.6 && t.cool <= 0 && kickoffT <= 0) { var gz = -side * fld.L, aim = new THREE.Vector3((Math.random() - 0.5) * fld.GW * 0.9 - ball.pos.x, 0, gz - ball.pos.z), dist2 = aim.length(); aim.normalize();
+        if (BB && bd < 1.6 && t.cool <= 0 && kickoffT <= 0 && ball.pos.y < 2) { var hpB = fld.hoops[side < 0 ? 1 : 0], dB = Math.hypot(hpB.x - t.pos.x, hpB.z - t.pos.z);
+          if (dB < 10 + R.difficulty) shootAt(hpB, t, 0.4 + dB * (side > 0 ? 0.11 - R.difficulty * 0.02 : 0.09));
+          else { var fw = new THREE.Vector3(hpB.x - ball.pos.x + (Math.random() - 0.5) * 4, 0, hpB.z - ball.pos.z).normalize(); kickBall(fw, 9, t); ball.vel.y = 3; }
+          t.cool = 0.7 - (side > 0 ? R.difficulty * 0.08 : 0); }
+        else if (!BB && bd < 1.6 && t.cool <= 0 && kickoffT <= 0) { var gz = -side * fld.L, aim = new THREE.Vector3((Math.random() - 0.5) * fld.GW * 0.9 - ball.pos.x, 0, gz - ball.pos.z), dist2 = aim.length(); aim.normalize();
           // pass to a teammate (or you) who is further up, sometimes
           var up = (side < 0 ? team.filter(function (o) { return o.side < 0 && o !== t; }).concat([P]) : team.filter(function (o) { return o.side > 0 && o !== t && !o.keeper; })).filter(function (o) { return (o.pos.z - t.pos.z) * -side > 4; });
           if (dist2 > 26 && up.length && Math.random() < 0.5) { var mate = up[(Math.random() * up.length) | 0]; aim.set(mate.pos.x - ball.pos.x, 0, mate.pos.z - ball.pos.z).normalize(); kickBall(aim, 17, t); }
@@ -1312,11 +1356,17 @@ function heroMode(c, kind) {
     // players bump each other a little
     for (var i = 0; i < team.length; i++) { var a = team[i], ox = a.pos.x - P.pos.x, oz = a.pos.z - P.pos.z, od = Math.hypot(ox, oz); if (od < 1.1 && od > 0.01) { a.pos.x += ox / od * (1.1 - od) * 0.5; a.pos.z += oz / od * (1.1 - od) * 0.5; } }
     // ball physics
-    ball.vel.y -= 26 * dt; ball.pos.addScaledVector(ball.vel, dt);
-    if (ball.pos.y < ball.r) { ball.pos.y = ball.r; if (ball.vel.y < -3) { ball.vel.y *= -0.45; } else ball.vel.y = 0; }
+    var by0 = ball.pos.y; ball.vel.y -= (BB ? 22 : 26) * dt; ball.pos.addScaledVector(ball.vel, dt);
+    if (ball.pos.y < ball.r) { ball.pos.y = ball.r; if (ball.vel.y < -3) { ball.vel.y *= BB ? -0.68 : -0.45; if (BB && ball.vel.y > 3) c.AU.play('land'); } else ball.vel.y = BB && Math.hypot(ball.vel.x, ball.vel.z) > 2 ? 4 : 0; }
+    if (BB) { if (shotT > 0) shotT -= dt;
+      for (var hi = 0; hi < 2; hi++) { var H = fld.hoops[hi], hx = ball.pos.x - H.x, hz2 = ball.pos.z - H.z, hd = Math.hypot(hx, hz2);
+        if (by0 > H.y && ball.pos.y <= H.y && hd < 0.62) { ball.vel.x *= 0.2; ball.vel.z *= 0.2; ball.vel.y = Math.min(ball.vel.y, -2); H.net.scale.y = 1.5; basket(H.side > 0, shotFrom); return; }
+        if (Math.abs(ball.pos.y - H.y) < 0.35 && hd > 0.55 && hd < 1.0 && ball.vel.y < 4) { ball.vel.x += hx / hd * 3; ball.vel.z += hz2 / hd * 3; ball.vel.y = Math.abs(ball.vel.y) * 0.5 + 1.5; c.AU.play('hit'); }
+        if (H.net.scale.y > 1) H.net.scale.y = Math.max(1, H.net.scale.y - dt * 2);
+        if (Math.abs(ball.pos.z - H.side * (fld.L - 0.8)) < ball.r && ball.pos.y > H.y - 0.2 && ball.pos.y < H.y + 2 && Math.abs(ball.pos.x) < 1.7 && ball.vel.z * H.side > 0) { ball.vel.z *= -0.55; c.AU.play('land'); } } }
     var fr = Math.pow(ball.pos.y <= ball.r + 0.01 ? 0.55 : 0.92, dt); ball.vel.x *= fr; ball.vel.z *= fr;
     if (Math.abs(ball.pos.x) > fld.W - ball.r) { ball.pos.x = Math.sign(ball.pos.x) * (fld.W - ball.r); ball.vel.x *= -0.7; c.AU.play('land'); }
-    var inMouth = Math.abs(ball.pos.x) < fld.GW / 2 - ball.r * 0.5 && ball.pos.y < fld.GH;
+    var inMouth = !BB && Math.abs(ball.pos.x) < fld.GW / 2 - ball.r * 0.5 && ball.pos.y < fld.GH;
     if (Math.abs(ball.pos.z) > fld.L - ball.r && !inMouth) { ball.pos.z = Math.sign(ball.pos.z) * (fld.L - ball.r); ball.vel.z *= -0.7; c.AU.play('land'); }
     if (inMouth && Math.abs(ball.pos.z) > fld.L + 1) { var weScored = ball.pos.z > 0; goalScored(weScored); return; }
     ball.mesh.position.copy(ball.pos); var spd = Math.hypot(ball.vel.x, ball.vel.z); if (spd > 0.05) { var ax = new THREE.Vector3(ball.vel.z, 0, -ball.vel.x).normalize(); ball.mesh.rotateOnWorldAxis(ax, spd * dt / ball.r); }
@@ -1325,6 +1375,11 @@ function heroMode(c, kind) {
     if (matchT <= 0 && G.state === 'play') endMatch();
   }
   var kickT = 0;
+  function basket(us, from) {
+    var pts = from > fld.three ? 3 : 2; if (us) { goalsUs += pts; G.score += 50 * pts * level; c.say('🏀 ' + (pts === 3 ? (K ? '3점슛!!' : '3 POINTER!') : (K ? '골인! 2점' : 'Swish! 2 points')), (lastTouch === 'me' ? (K ? '내가 넣었어요!' : 'You scored!') : '') + '  ' + goalsUs + ' : ' + goalsThem, 2.2); c.AU.play('win'); c.burst({ x: ball.pos.x, y: 3.6, z: ball.pos.z }, [R.color, '#ffd84d', '#ffffff'], 70, 12, 0.25, 1.1); c.shake(0.4); }
+    else { goalsThem += pts; c.say('😮 ' + (K ? '상대 ' + pts + '점' : 'They scored ' + pts), goalsUs + ' : ' + goalsThem, 2); c.AU.play('lose'); }
+    G.emit('goal', us); kickoff(us);
+  }
   function goalScored(us) {
     if (us) { goalsUs++; G.score += 100 * level; c.say('⚽ ' + (K ? '골!!' : 'GOAL!'), (lastTouch === 'me' ? (K ? '내가 넣었어요!' : 'You scored!') : '') + '  ' + goalsUs + ' : ' + goalsThem, 2.4); c.AU.play('win'); c.burst({ x: ball.pos.x, y: 2, z: ball.pos.z }, [R.color, '#ffd84d', '#ffffff'], 90, 16, 0.3, 1.2); c.shake(0.6); }
     else { goalsThem++; c.say('😮 ' + (K ? '실점!' : 'They scored!'), goalsUs + ' : ' + goalsThem, 2.2); c.AU.play('lose'); }
@@ -1336,7 +1391,7 @@ function heroMode(c, kind) {
       level++; G.level = level; c.say('🏆 ' + (K ? '이겼어요!' : 'You won!'), L.level + ' ' + level + (K ? ': 상대가 더 빨라져요' : ': faster rivals'), 3); team.forEach(function (t) { if (t.side > 0) t.spd *= 1.08; }); }
     else if (goalsUs === goalsThem) { c.say('🤝 ' + (K ? '비겼어요! 다시 해요' : 'A draw! Play again'), goalsUs + ' : ' + goalsThem, 2.6); }
     else { c.endScreen(false, { stats: st }); return; }
-    goalsUs = 0; goalsThem = 0; matchT = R.timer || 150; kickoff(false);
+    goalsUs = 0; goalsThem = 0; matchT = R.timer || (BB ? 120 : 150); kickoff(false);
   }
   // ---------- escape: a maze with keys and an exit ----------
   function buildMaze(rnd) {
@@ -1420,6 +1475,7 @@ function heroMode(c, kind) {
     G.emit('level', level);
   }
   function statsList() { return BL ? [[L.score, G.score], [L.best, Math.max(G.score, c.G.best || 0)], [L.kills, G.kills], [L.level, level + (R.levels ? ' / ' + R.levels : '')]] : [[L.time, fmtT(runT)], [L.deaths, deaths], ['🪙', coins], [L.score, G.score]]; }
+  function fmtT2(s) { var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); }
   function fmtT(s) { var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
 
   // ---------- obby rules ----------
@@ -1438,10 +1494,12 @@ function heroMode(c, kind) {
     for (var q = 0; q < course.checks.length; q++) if (q > (course.check || 0) && P.pos.distanceTo(course.checks[q]) < 4.5) { course.check = q; c.say('🚩 ' + L.checkpoint, '', 1.2); c.AU.play('power'); c.burst(course.checks[q], ['#3fc6d9', '#ffffff'], 30, 10, 0.2, 0.8); G.emit('checkpoint', q); }
     if (P.pos.distanceTo(course.finish) < 5 && G.state === 'play') {
       c.AU.play('win'); G.score += Math.max(0, 500 - Math.round(runT * 3)) + coins * 10;
+      if (TRIAL && level >= Math.max(1, R.levels)) { var med = runT <= trialPar ? 3 : runT <= trialPar * 1.35 ? 2 : 1, key = 'zany.trial.' + R.title, old = 0; try { old = +localStorage.getItem(key) || 0; } catch (e) {} var rec = !old || runT < old; if (rec) try { localStorage.setItem(key, String(runT)); } catch (e) {}
+        c.endScreen(true, { stars: med, line: ['', '🥉 ', '🥈 ', '🥇 '][med] + (K ? ['', '동메달', '은메달', '금메달'][med] : ['', 'Bronze', 'Silver', 'Gold'][med]) + ' · ' + fmtT2(runT) + (rec ? (K ? ' · 🏆 새 기록!' : ' · 🏆 New record!') : ''), stats: [[L.time, fmtT2(runT)], [K ? '최고 기록' : 'Best', fmtT2(rec ? runT : old)], [K ? '🥇 목표' : '🥇 Target', fmtT2(trialPar)], [L.deaths, deaths]] }); return; }
       if (level >= Math.max(1, R.levels)) { c.endScreen(true, { stars: deaths === 0 ? 3 : deaths < 4 ? 2 : 1, stats: statsList() }); return; }
       level++; G.level = level; c.say('🏁 ' + L.levelClear, L.level + ' ' + level, 2.2); clearWorld(); course = { spinners: [], patrol: [] }; buildCourse(); course.check = 0; scene.add(P.mesh); bots.forEach(function (b) { scene.add(b.mesh); }); spawnPatrols(); respawn(); G.emit('level', level);
     }
-    if (P.pos.y < -5 && P.alive) { deaths++; c.AU.play('hurt'); c.burst({ x: P.pos.x, y: -4, z: P.pos.z }, ['#ffffff', R.color], 20, 8, 0.2, 0.6); respawn(); c.say('💫', '', 0.6); }
+    if (P.pos.y < -5 && P.alive) { if (TRIAL) { runT += 3; c.feedMsg('⏱ +3s'); } deaths++; c.AU.play('hurt'); c.burst({ x: P.pos.x, y: -4, z: P.pos.z }, ['#ffffff', R.color], 20, 8, 0.2, 0.6); respawn(); c.say('💫', '', 0.6); }
   }
   function spawnPatrols() { if (!course) return; course.patrol.forEach(function (p) { spawnEnemy({ patrol: p, pos: new THREE.Vector3(p.x, p.y, p.z) }); }); }
 
@@ -1459,6 +1517,7 @@ function heroMode(c, kind) {
     if (SOC) { stepSoccer(dt); drawMap(); }
     else if (ESC) { stepEscape(dt); stepEnemies(dt); stepBots(dt); if (armed) stepBullets(dt); stepPickups(dt); drawMap(); }
     else if (BL) { stepEnemies(dt); stepBots(dt); stepBullets(dt); stepPickups(dt); stepWaves(dt); drawMap(); }
+    else if (TRIAL && trialCD > 0) { var n0 = Math.ceil(trialCD); trialCD -= dt; P.pos.copy(course.checks[0]); P.vel.set(0, 0, 0); var n1 = Math.ceil(trialCD); if (n1 !== n0) { if (n1 > 0) { c.say(String(n1), '', 0.8); c.AU.play('beep'); } else { c.say(K ? '출발!' : 'GO!', '', 0.9); c.AU.play('go'); } } }
     else { stepCourse(dt); runT += dt; if (enemies.length) stepEnemies(dt); if (armed) stepBullets(dt); }
     if (R.timer && G.state === 'play' && !SOC) { timeLeft -= dt; if (timeLeft <= 0) { if (BL) c.endScreen(true, { stars: 2, stats: statsList(), line: K ? '시간 끝! 살아남았어요!' : 'Time! You survived!' }); else c.endScreen(false, { stats: statsList() }); } }
     placeCamera(dt);
@@ -1522,10 +1581,11 @@ function heroMode(c, kind) {
     if (SOC) parts.push('<span class="ze-pill" style="font-size:20px">🔵 ' + goalsUs + ' : ' + goalsThem + ' 🔴</span>', '<span class="ze-pill">⏱ ' + fmtT(Math.max(0, matchT)) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
     else if (ESC) parts.push('<span class="ze-pill">🔑 ' + keysGot + ' / ' + keysAll + '</span>', '<span class="ze-pill">⏱ ' + fmtT(escT) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
     else if (BL) { parts.push('<span class="ze-pill">⭐ ' + G.score + '</span>', '<span class="ze-pill">' + L.wave + ' ' + Math.max(1, wave) + (R.levels ? ' · ' + L.level + ' ' + level + '/' + R.levels : '') + '</span>'); }
+    else if (TRIAL) { parts.push('<span class="ze-pill" style="font-size:1.25em">⏱ ' + fmtT2(runT) + '</span>', '<span class="ze-pill">🥇 ' + fmtT2(trialPar) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     else { parts.push('<span class="ze-pill">⏱ ' + fmtT(runT) + '</span>', '<span class="ze-pill">🪙 ' + coins + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     if (R.timer) parts.push('<span class="ze-pill">⏳ ' + fmtT(Math.max(0, timeLeft)) + '</span>');
     var h = parts.join(''); if (hudRow._h !== h) { hudRow.innerHTML = h; hudRow._h = h; }
-    var w = WEAPONS[P.weapon], ws = (armed ? '<span class="ze-pill">' + w.icon + ' ' + w[R.lang] + (w.ammo !== Infinity ? ' · ' + (P.ammo[P.weapon] || 0) : '') + '</span>' : '') + (P.shield > 0 ? '<span class="ze-pill">🛡️ ' + Math.ceil(P.shield) + '</span>' : '') + (P.fast > 0 ? '<span class="ze-pill">👟 ' + Math.ceil(P.fast) + '</span>' : '') + (P.dbl > 0 ? '<span class="ze-pill">💪 ' + Math.ceil(P.dbl) + '</span>' : '') + '<span class="ze-pill">❤️ ' + lives + '</span>' + (R.jetpack ? '<span class="ze-pill">🎒 ' + Math.round(P.fuel * 100) + '%</span>' : '');
+    var w = WEAPONS[P.weapon], ws = (armed ? '<span class="ze-pill">' + w.icon + ' ' + w[R.lang] + (w.ammo !== Infinity ? ' · ' + (P.ammo[P.weapon] || 0) : '') + '</span>' : '') + (P.shield > 0 ? '<span class="ze-pill">🛡️ ' + Math.ceil(P.shield) + '</span>' : '') + (P.fast > 0 ? '<span class="ze-pill">👟 ' + Math.ceil(P.fast) + '</span>' : '') + (P.dbl > 0 ? '<span class="ze-pill">💪 ' + Math.ceil(P.dbl) + '</span>' : '') + (TRIAL ? '' : '<span class="ze-pill">❤️ ' + lives + '</span>') + (R.jetpack ? '<span class="ze-pill">🎒 ' + Math.round(P.fuel * 100) + '%</span>' : '');
     if (hudW._h !== ws) { hudW.innerHTML = ws; hudW._h = ws; }
     cross.style.display = armed && G.state === 'play' && (c.isShift() || c.isLocked() || c.touch || M.view === 'first' || BL) ? 'block' : 'none';
     hint.style.display = BL && M.view === 'first' && !c.isLocked() && !c.touch && G.state === 'play' ? 'block' : 'none';
@@ -1555,6 +1615,8 @@ function heroMode(c, kind) {
   M.clear = function () { clearWorld(); bots.forEach(function (b) { b.tag.remove(); }); bots = []; timers = []; };
   M.coach = function () {
     var T = c.touch, en = (NAMES_EN[R.enemy] || R.enemy), mv = function (k, e) { return { t: '🕹️ ' + (K ? k : e), done: function () { return P && Math.hypot(P.pos.x - P.start0.x, P.pos.z - P.start0.z) > 4; } }; };
+    if (BB) return { goal: K ? '빨간 팀보다 점수를 많이 내요! (멀리서 넣으면 3점)' : 'Score more points than the red team! (From far away it counts 3)',
+      steps: [mv(T ? '왼쪽 조이스틱으로 공에게 달려가요' : 'WASD로 공에게 달려가요', T ? 'Run to the ball with the left stick' : 'Run to the ball with WASD'), { t: '🏀 ' + (K ? (T ? '빨간 골대를 보고 🏀 버튼으로 슛!' : '빨간 골대를 보고 F나 클릭으로 슛!') : (T ? 'Face the red hoop and shoot with 🏀' : 'Face the red hoop, shoot with F or click')), done: function () { return c.count.kick > 0; } }, { t: '🎯 ' + (K ? '가까울수록 잘 들어가요' : 'Closer shots go in more often'), max: 7 }] };
     if (SOC) return { goal: K ? '빨간 팀보다 골을 많이 넣어요! (⏱ 시간 안에)' : 'Score more goals than the red team before time runs out!',
       steps: [mv(T ? '왼쪽 조이스틱으로 공에게 달려가요' : 'WASD로 공에게 달려가요', T ? 'Run to the ball with the left stick' : 'Run to the ball with WASD'), { t: '⚽ ' + (K ? (T ? '⚽ 버튼으로 차요' : 'F나 클릭으로 차요') : (T ? 'Kick with the ⚽ button' : 'Kick with F or click')), done: function () { return c.count.kick > 0; } }, { t: '🥅 ' + (K ? '빨간 골대 쪽으로 차서 골!' : 'Kick it into the red goal!'), max: 8 }] };
     if (ESC) return { goal: K ? '🔑 열쇠를 다 모으고 문으로 탈출해요! 잡히지 마요' : 'Find every 🔑 key, then escape through the door. Don’t get caught!',
@@ -1564,17 +1626,19 @@ function heroMode(c, kind) {
         steps: [mv(T ? '왼쪽 조이스틱으로 움직여요' : 'Move with WASD', T ? 'Move with the left stick' : 'Move with WASD'),
           armed ? { t: (sw ? '🗡️ ' : '🔫 ') + (K ? (T ? (sw ? '🗡️' : '🔫') + ' 버튼으로 공격해요' : '클릭해서 ' + (sw ? '휘둘러요' : '쏴요')) : (T ? 'Attack with the ' + (sw ? '🗡️' : '🔫') + ' button' : 'Click to ' + (sw ? 'swing' : 'shoot'))), done: function () { return c.count.shoot > 0; } } : null,
           { t: '⬆️ ' + (K ? (T ? '⬆ 버튼으로 점프' : '스페이스로 점프') : (T ? 'Jump with the ⬆ button' : 'Jump with Space')), done: function () { return c.count.jump > 0; } }].filter(Boolean) }; }
+    if (TRIAL) return { goal: K ? '⏱ 최대한 빨리 결승선까지! 떨어지면 +3초' : '⏱ Reach the finish as fast as you can! Falling adds 3 seconds',
+      steps: [mv(T ? '왼쪽 조이스틱으로 달려요' : 'Run with WASD', T ? 'Run with the left stick' : 'Run with WASD'), { t: '⬆️ ' + (K ? (T ? '⬆ 버튼으로 점프' : '스페이스로 점프') : (T ? 'Jump with the ⬆ button' : 'Jump with Space')), done: function () { return c.count.jump > 0; } }, { t: '🥇 ' + (K ? '목표 시간보다 빨리 들어오면 금메달!' : 'Beat the target time for gold!'), max: 6 }] };
     return { goal: K ? '🏁 끝까지 점프해서 가요!' + (R.coins ? ' 🪙 동전도 모아요' : '') : 'Jump all the way to the 🏁 finish!' + (R.coins ? ' Grab 🪙 coins too' : ''),
       steps: [mv(T ? '왼쪽 조이스틱으로 움직여요' : 'Move with WASD', T ? 'Move with the left stick' : 'Move with WASD'), { t: '⬆️ ' + (K ? (T ? '⬆ 버튼으로 점프' : '스페이스로 점프') : (T ? 'Jump with the ⬆ button' : 'Jump with Space')), done: function () { return c.count.jump > 0; } }, { t: '🚩 ' + (K ? '깃발에 닿으면 거기서 다시 시작해요' : 'Touch a flag to save your spot'), max: 6 }] };
   };
   M.begin = function () {
-    level = 1; wave = 0; lives = R.lives; deaths = 0; coins = 0; runT = 0; G.level = 1; timeLeft = R.timer;
+    level = 1; wave = 0; lives = R.lives; deaths = 0; coins = 0; runT = 0; G.level = 1; timeLeft = R.timer; trialPar = 0; trialCD = TRIAL ? 3.2 : 0;
     if (BL) buildArena(); else { course = { spinners: [], patrol: [] }; buildCourse(); course.check = 0; }
     P = makePlayer(); M.player = P; if (ESC) P.pos.copy(maze.start); P.mesh.position.copy(P.pos); P.start0 = P.pos.clone(); yaw = 0; pitch = M.view === 'first' ? 0 : ESC ? 0.7 : 0.25; escT = 0; escSpawnT = 2;
     if (!BL) { P.pos.set(0, 0.5, 0); }
     camPos.set(0, 6, 9);
     if (!SOC) makeBots(); spawnPatrols();
-    if (SOC) { between = 0; goalsUs = 0; goalsThem = 0; matchT = R.timer || 150; makeTeam(); kickoff(false); camD = 10; pitch = 0.42; c.say('⚽ ' + (K ? '킥오프!' : 'Kick off!'), K ? '빨간 골대에 골을 넣어요' : 'Score in the red goal', 2.2); }
+    if (SOC) { between = 0; goalsUs = 0; goalsThem = 0; matchT = R.timer || (BB ? 120 : 150); makeTeam(); kickoff(false); camD = 10; pitch = 0.42; c.say((BB ? '🏀 ' : '⚽ ') + (K ? (BB ? '점프볼!' : '킥오프!') : (BB ? 'Tip off!' : 'Kick off!')), BB ? (K ? '빨간 골대에 넣어요' : 'Shoot at the red hoop') : K ? '빨간 골대에 골을 넣어요' : 'Score in the red goal', 2.2); }
     else if (ESC) { between = 0; c.say('🔑 ' + (K ? '열쇠 ' + keysAll + '개를 찾아요!' : 'Find ' + keysAll + ' keys!'), R.title, 2.4); }
     else if (BL) { between = 2.2; c.say(L.ready, R.title, 2); } else c.say('🏁 ' + L.go, L.level + ' 1', 1.4);
   };
@@ -1604,7 +1668,7 @@ function heroMode(c, kind) {
   G.addPickup = function (k, x, z) { k = { speed: 'fast', double: 'dbl', health: 'heart' }[k] || k; if (!PK[k]) return null; var pk = dropPickup({ x: x != null ? x : P.pos.x, z: z != null ? z : P.pos.z - 4 }, k); return pk; };
   // @api game.enemies() | A list of the enemies now. Each has .pos, .hp, .type, .boss. | game.on('update', () => { game.enemies().forEach(e => { if (e.pos.y < 0) e.hp = 0; }); });
   G.enemies = function () { return enemies; };
-  G.soccer = function () { return ball && { ball: ball.pos.clone(), us: goalsUs, them: goalsThem, time: matchT, team: team.map(function (t) { return { side: t.side, x: t.pos.x, z: t.pos.z }; }), kick: function (x, z, p) { kickBall(new THREE.Vector3(x, 0, z).normalize(), p || 25, 'me'); }, place: function (x, z) { ball.pos.set(x, 0.75, z); ball.vel.set(0, 0, 0); } }; };
+  G.soccer = function () { return ball && { ball: ball.pos.clone(), us: goalsUs, them: goalsThem, time: matchT, team: team.map(function (t) { return { side: t.side, x: t.pos.x, z: t.pos.z }; }), kick: function (x, z, p) { kickBall(new THREE.Vector3(x, 0, z).normalize(), p || 25, 'me'); }, place: function (x, z) { ball.pos.set(x, ball.r, z); ball.vel.set(0, 0, 0); }, shoot: BB ? function (err) { shootAt(fld.hoops[1], 'me', err || 0); } : null, three: BB ? fld.three : null }; };
   G.maze = function () { return maze && { keys: maze.keys.map(function (k) { return k.p.clone(); }), exit: maze.exit.clone(), start: maze.start.clone(), got: keysGot, all: keysAll }; };
   return M;
 }
