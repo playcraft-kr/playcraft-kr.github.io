@@ -138,7 +138,7 @@ window.ZanyStudio = (function () {
     if (ren) return;
     const cv = $('#st-canvas');
     ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
-    ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true;
+    ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
     cam = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
     gscene = new THREE.Scene(); makeGizmo();
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -250,9 +250,10 @@ window.ZanyStudio = (function () {
   }
   function resetScene() {
     scene = new THREE.Scene(); meshes = new Map(); P().useGame(world.game);
-    P().lights(THREE, scene, world.sky);
+    P().lights(THREE, scene, world.sky, { fog: world.fog == null ? 1 : world.fog });
+    const wx = P().weather(THREE, world.weather); if (wx) { scene.add(wx.obj); scene.userData.weather = wx; }
     const g = new THREE.PlaneGeometry(400, 400); g.rotateX(-Math.PI / 2);
-    ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: world.sky === 'night' ? '#2b2950' : '#dfe9d6', roughness: 1 }));
+    ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: (P().SKY[world.sky] || P().SKY.day).ground, roughness: 1 }));
     ground.position.y = -0.001; ground.receiveShadow = true; scene.add(ground);
     grid = new THREE.GridHelper(80, 80, 0x8890aa, 0xaab0c0); grid.position.set(0.5, 0.002, 0.5); grid.material.transparent = true; grid.material.opacity = 0.4; grid.visible = st.grid; scene.add(grid);
     ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }));
@@ -426,9 +427,13 @@ window.ZanyStudio = (function () {
   function count() { const c = $('#st-count'); if (c) c.textContent = String(world.blocks.length); const u = $('#st-undo'), r = $('#st-redo'); if (u) u.disabled = !undo.length; if (r) r.disabled = !redo.length; }
   function loop() {
     cancelAnimationFrame(raf);
+    let tPrev = performance.now(), tAll = 0;
     const step = () => {
       if ($('#v-studio').hidden) { raf = 0; return; }
+      const now = performance.now(), dt = Math.min(0.05, (now - tPrev) / 1000); tPrev = now;
       if (!player && !$('#st-edit').hidden && scene) {
+        tAll += dt; const fxs = []; for (const me of meshes.values()) if (me.userData.fxs) fxs.push(...me.userData.fxs);
+        P().tick(dt, tAll, scene, cache, fxs, { position: { x: view.tx, y: view.ty + 8, z: view.tz } });
         const cv = ren.domElement, w = cv.clientWidth, h = cv.clientHeight;
         if (w && h && (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio()))) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
         const { yaw, pitch, dist, tx, ty, tz } = view;
@@ -488,8 +493,8 @@ window.ZanyStudio = (function () {
       const keys = Object.keys(T());
       for (let n = 0; n < keys.length; n++) {
         const k = keys[n]; if (thumbs.has(k)) continue;
-        const sc = new THREE.Scene(); P().lights(THREE, sc, 'day'); sc.background = null; sc.fog = null;
-        const TT = T()[k], me = P().makeBlock(THREE, [0, 0, 0, k, defColor(k), 0, k === 'bot' ? 'Hi!' : null, TT.def || null], tc, tg); sc.add(me);
+        const sc = new THREE.Scene(); P().lights(THREE, sc, 'day', { dome: false }); sc.background = null; sc.fog = null;
+        const TT = T()[k], me = P().makeBlock(THREE, [0, 0, 0, k, defColor(k), 0, k === 'bot' ? 'Hi!' : null, TT.def || null], tc, tg, !!TT.fx); sc.add(me);
         const bb = new THREE.Box3().setFromObject(me), ctr = bb.getCenter(new THREE.Vector3()), rad = Math.max(0.3, bb.getSize(new THREE.Vector3()).length() / 2);
         camT.position.copy(ctr).addScaledVector(dir, rad / Math.sin(15 * Math.PI / 180) * 0.92); camT.lookAt(ctr);
         r.render(sc, camT); thumbs.set(k, cv.toDataURL('image/png'));
@@ -504,7 +509,7 @@ window.ZanyStudio = (function () {
     thumbsBusy = false;
   }
   // ---- properties (inspector) ----
-  const MATS = [['', 'Normal'], ['shiny', 'Shiny'], ['metal', 'Metal'], ['glow', 'Glow']];
+  const MATS = [['', 'Normal'], ['shiny', 'Shiny'], ['metal', 'Metal'], ['matte', 'Matte'], ['glass', 'Glass'], ['glow', 'Glow'], ['neon', 'Neon']];
   function insp() {
     const box = $('#st-insp'); if (!box || !world) return;
     const b = selBlock(), TT = T();
@@ -531,6 +536,7 @@ window.ZanyStudio = (function () {
         sec(t.char ? 'Size' : 'Size (blocks)', h('div', { class: 'st-xyz' }, ...(t.char ? [num('Size', sz[1], 1, P().MAXS, n => edit(nb => { nb[7] = [n, n, n]; }, 'Resized'), 'st-sh')] : [num('W', sz[0], 1, P().MAXS, n => edit(nb => { nb[7] = [n, sz[1], sz[2]]; }, 'Resized'), 'st-sw-w'), num('H', sz[1], 1, P().MAXS, n => edit(nb => { nb[7] = [sz[0], n, sz[2]]; }, 'Resized'), 'st-sh'), num('D', sz[2], 1, P().MAXS, n => edit(nb => { nb[7] = [sz[0], sz[1], n]; }, 'Resized'), 'st-sd')]))),
         sec('Color', swatches(b[4], i => edit(nb => { nb[4] = i; }, 'Painted'), 'st-icol')),
         sec('Material', h('div', { class: 'st-seg', id: 'st-imat' }, ...MATS.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((pr.mat || '') === k), onclick: () => setPr('mat', k || undefined, 'Material:') }, n)))),
+        ...(t.fx ? [] : [sec('Pattern', h('div', { class: 'st-seg', id: 'st-itex' }, ...[['', 'None'], ...Object.entries(P().PATTERNS)].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((pr.tex || '') === k), onclick: () => setPr('tex', k || undefined, 'Pattern:') }, n))))]),
       ];
       const op = h('input', { type: 'range', min: '10', max: '100', step: '5', id: 'st-iop', 'aria-label': 'How solid it looks' }); op.value = String(pr.op || 100);
       const opv = h('b', { text: (pr.op || 100) + '%' }); op.addEventListener('input', () => { opv.textContent = op.value + '%'; }); op.addEventListener('change', () => { const v = +op.value; setPr('op', v >= 100 ? undefined : v, 'See-through:'); });
@@ -556,7 +562,10 @@ window.ZanyStudio = (function () {
         sec('Size', h('div', { class: 'st-size', id: 'st-size' }, stepper(0, '↔ Wide'), stepper(1, '↕ Tall'), stepper(2, '⤢ Deep'), h('button', { class: 'st-tb', type: 'button', onclick: () => { st.size = (t.def || [1, 1, 1]).slice(); ghostKey = ''; insp(); } }, '↺ Normal size'))));
       rows.push(sec(st.tool === 'paint' ? 'Paint color' : 'Color', swatches(st.color, i => { st.color = i; ghostKey = ''; insp(); }, 'st-colors')));
     } else rows.push(h('p', { class: 'st-tip', text: st.tool === 'erase' ? 'Click things to erase them. Undo brings them back.' : 'Click a thing in the world or in the list below to change it. Pick something in the library to build.' }));
-    rows.push(sec('Sky', h('div', { class: 'st-seg', id: 'st-sky' }, ...Object.keys(P().SKIES).map(k => h('button', { type: 'button', 'aria-pressed': String(world.sky === k), onclick: () => { world.sky = k; dirty = true; autosave(); resetScene(); insp(); log('Sky: ' + k); } }, { day: '☀️ Day', sunset: '🌅 Sunset', night: '🌙 Night' }[k])))));
+    const look = (k, v, what) => { world[k] = v; dirty = true; autosave(); resetScene(); insp(); log(what); };
+    rows.push(sec('Sky', h('div', { class: 'st-seg', id: 'st-sky' }, ...Object.keys(P().SKY).map(k => h('button', { type: 'button', 'aria-pressed': String(world.sky === k), onclick: () => look('sky', k, 'Sky: ' + k) }, P().SKY_NAMES[k])))),
+      sec('Fog', h('div', { class: 'st-seg', id: 'st-fog' }, ...P().FOG_NAMES.map((n, i) => h('button', { type: 'button', 'aria-pressed': String((world.fog == null ? 1 : world.fog) === i), onclick: () => look('fog', i === 1 ? undefined : i, 'Fog: ' + n) }, n)))),
+      sec('Weather', h('div', { class: 'st-seg', id: 'st-weather' }, ...Object.entries(P().WEATHER).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((world.weather || 'none') === k), onclick: () => look('weather', k === 'none' ? undefined : k, 'Weather: ' + k) }, n)))));
     const G = P().GAME_TYPES[world.game.type];
     rows.push(sec('Game', h('p', { class: 'st-tip', text: `${G.icon} ${G.name}: ${G.blurb}` }), h('button', { class: 'st-tb', type: 'button', onclick: settings }, '⚙️ Game settings')));
     box.replaceChildren(...rows);
@@ -690,7 +699,7 @@ window.ZanyStudio = (function () {
     const preview = () => {
       if (!THREE) return;
       if (!pr) { pr = { ren: new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }), cam: new THREE.PerspectiveCamera(35, 1, 0.1, 50), raf: 0, t0: performance.now() }; pr.ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); pr.ren.setSize(240, 240, false); }
-      const sc = new THREE.Scene(); P().lights(THREE, sc, 'day'); sc.background = null;
+      const sc = new THREE.Scene(); P().lights(THREE, sc, 'day', { dome: false }); sc.background = null;
       const grp = new THREE.Group(); sc.add(grp);
       if (tab === 'weapon') {
         if (g.weapon !== 'none') {
