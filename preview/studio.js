@@ -1047,21 +1047,52 @@ window.ZanyStudio = (function () {
   }
 
   // ---------- my games (projects) ----------
+  // a 3D game Echo made (a recipe played by the Zany Engine) gets its own card: a little scene banner in the map's colors
+  const E3_MAP = { city: ['#6aa9ff', '#cfe6ff', '🏙️'], forest: ['#1f9d5a', '#a6e3a1', '🌲'], desert: ['#e0a548', '#f8e2b0', '🌵'], snow: ['#8fc4ff', '#ffffff', '❄️'], moon: ['#1b1f3a', '#5a5f8a', '🌙'], castle: ['#6a5a8a', '#c9b6e4', '🏰'], beach: ['#2fb3d0', '#ffe6a8', '🏖️'], lava: ['#6a1a0c', '#f26b3a', '🌋'], candy: ['#ff8ec0', '#ffe0f2', '🍭'] };
+  const E3_GEN = { blaster: ['💥', 'Blaster'], obby: ['🧗', 'Obby'], racer: ['🏎️', 'Kart race'], defense: ['🛡️', 'Tower defense'], space: ['🚀', 'Space shooter'] };
+  function echo3dCard(p, d) {
+    const f = p && p.files && p.files.find(x => x.n === 'recipe.json');
+    if (!f || !p.files.some(x => x.n === 'engine.js')) return null;
+    let r = {}; try { r = JSON.parse(f.c) || {}; } catch {}
+    const m = E3_MAP[r.genre === 'space' ? 'moon' : r.map] || E3_MAP.city, g = E3_GEN[r.genre] || ['🎮', '3D game'], night = r.time === 'night' || r.genre === 'space';
+    const bg = (night ? 'linear-gradient(rgba(8,12,40,.45), rgba(8,12,40,.45)), ' : '') + `linear-gradient(160deg, ${m[0]}, ${m[1]})`;
+    const ban = h('div', { class: 'st-e3-ban' + (night ? ' night' : ''), style: `background:${bg}` }, h('span', { class: 'st-e3-gen', text: g[0] }), h('span', { class: 'st-e3-map', text: m[2] }), h('span', { class: 'st-e3-tag', text: '3D · Echo' }));
+    return h('div', { class: 'st-card st-card-e3', 'data-genre': r.genre || '' }, ban,
+      h('b', { text: p.name }), h('small', { text: `${g[1]}${r.map && r.genre !== 'space' ? ' · ' + r.map[0].toUpperCase() + r.map.slice(1) : ''} · ${d(p.updated || Date.now())}` }),
+      h('div', { class: 'st-card-acts' },
+        h('button', { class: 'btn primary small', onclick: () => C().open(p) }, '✏️ Change'),
+        h('button', { class: 'btn ghost small', onclick: () => C().open(p, true), disabled: !p.code }, '▶ Play'),
+        h('button', { class: 'btn ghost small', title: 'Make a copy', onclick: () => { C().copy(p); home(); } }, '⧉'),
+        h('button', { class: 'btn ghost small', title: 'Delete', onclick: async () => { if (await ctx.ask(`Delete “${p.name}”? This can’t be undone.`)) { await C().del(p); home(); } } }, '🗑')));
+  }
+  // pictures of your worlds on the My games cards (drawn once per change, kept while the page is open)
+  const cardPics = new Map(); let picsBusy = false;
+  const picKey = w => w.id + ':' + (w.updated || 0) + ':' + w.blocks.length + ':' + w.sky;
+  async function drawCardPics() {
+    if (picsBusy) return; const todo = worlds.filter(w => !cardPics.has(picKey(w)) && w.blocks.some(b => b[3] !== 'spawn')).slice(0, 24);
+    if (!todo.length) return; picsBusy = true;
+    try {
+      await worldShots(todo.map(w => [picKey(w), w]), (k, url) => {
+        cardPics.set(k, url); const w = worlds.find(x => picKey(x) === k), el = w && document.querySelector(`.st-card-w[data-id="${CSS.escape(w.id)}"] .st-wban`);
+        if (el) { el.querySelector('img').src = url; el.classList.add('on'); }
+      }, 400, 170);
+    } catch {} finally { picsBusy = false; }
+  }
   function home() {
     stopTest(); if (C()) C().close(); closeEcho(); $('#st-edit').hidden = true; $('#st-home').hidden = false; sel = null;
     try { localStorage.removeItem(OKEY); } catch {}
     const G = P().GAME_TYPES, d = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     $('#st-cards').replaceChildren(
       h('button', { class: 'st-card st-new', onclick: newGame }, h('span', { class: 'st-big', text: '＋' }), h('b', { text: 'New game' }), h('small', { text: worlds.length >= MAXW ? `Up to ${MAXW} games. Delete one first.` : 'Describe it, or pick a template' })),
-      ...worlds.map(w => { const g = G[w.game.type]; return h('div', { class: 'st-card' },
-        h('span', { class: 'st-big', text: g.icon }), h('b', { text: w.name }), h('small', { text: `${g.name} · ${w.blocks.length} things · ${d(w.updated || Date.now())}` }),
+      ...worlds.map(w => { const g = G[w.game.type], pk = picKey(w), pic = cardPics.get(pk); return h('div', { class: 'st-card st-card-w', 'data-id': w.id },
+        h('div', { class: 'st-wban' + (pic ? ' on' : '') }, h('img', { class: 'st-wpic', alt: '', src: pic || '' }), h('span', { class: 'st-big', text: g.icon })), h('b', { text: w.name }), h('small', { text: `${g.name} · ${w.blocks.length} ${w.blocks.length === 1 ? 'thing' : 'things'} · ${d(w.updated || Date.now())}` }),
         h('div', { class: 'st-card-acts' },
           h('button', { class: 'btn primary small', onclick: () => open(w) }, '✏️ Build'),
           h('button', { class: 'btn ghost small', onclick: () => { open(w); test(); } }, '▶ Play'),
           h('button', { class: 'btn ghost small', title: 'Make a copy', onclick: () => copyGame(w) }, '⧉'),
           h('button', { class: 'btn ghost small', title: 'Delete', onclick: () => delGame(w) }, '🗑'))); }),
-      ...(C() ? C().list() : []).map(p => h('div', { class: 'st-card st-card-code' },
-        h('span', { class: 'st-big', text: '💻' }), h('b', { text: p.name }), h('small', { text: `Code game · ${p.code ? Math.max(1, Math.round(new Blob([p.code]).size / 1024)) + ' KB' : 'empty'} · ${d(p.updated || Date.now())}` }),
+      ...(C() ? C().list() : []).map(p => echo3dCard(p, d) || h('div', { class: 'st-card st-card-code' },
+        h('div', { class: 'st-cban' }, h('span', { class: 'st-big', text: '💻' }), h('code', { text: '</>' })), h('b', { text: p.name }), h('small', { text: `Code game · ${p.code ? Math.max(1, Math.round(new Blob([p.code]).size / 1024)) + ' KB' : 'empty'} · ${d(p.updated || Date.now())}` }),
         h('div', { class: 'st-card-acts' },
           h('button', { class: 'btn primary small', onclick: () => C().open(p) }, '✏️ Code'),
           h('button', { class: 'btn ghost small', onclick: () => C().open(p, true), disabled: !p.code }, '▶ Play'),
@@ -1072,6 +1103,7 @@ window.ZanyStudio = (function () {
       h('small', { text: 'Build a 3D world with blocks and play it as your avatar, or make any game with code together with Echo, the AI helper.' }),
       h('div', { class: 'st-card-acts' }, h('button', { class: 'btn primary small', onclick: newGame }, '🧱 Make a 3D game'), h('button', { class: 'btn ghost small', onclick: () => codeGame('') }, '💻 Code with Echo'))));
     $('#st-where').textContent = ctx.signedIn() ? 'Your games save to your account.' : 'Your games save on this computer. Sign in to keep them everywhere.';
+    setTimeout(drawCardPics, 300);
   }
   function newGame() {
     if (worlds.length >= MAXW) { ctx.toast(`You can keep up to ${MAXW} games. Delete one first.`); return; }
