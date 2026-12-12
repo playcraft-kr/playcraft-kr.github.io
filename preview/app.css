@@ -809,6 +809,14 @@ button.st-card{cursor:pointer}button.st-card:hover{border-color:var(--violet)}
 .st-pick{max-width:720px;width:calc(100% - 24px)}.st-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:10px 0}
 .st-setd{width:calc(100% - 24px)}.st-set{display:grid;gap:8px}.st-set h4{margin:6px 0 0}.st-set .chip{cursor:pointer}.st-set .chip[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:#fff}
 .st-knob{display:grid;grid-template-columns:150px 1fr 28px;gap:8px;align-items:center;font-weight:700;font-size:14px}.st-knob input{width:100%}
+.st-bh{border:1px solid var(--ln);border-radius:12px;padding:8px;margin:0 0 8px;background:var(--s2);display:grid;gap:6px}
+.st-bhh{display:flex;align-items:center;justify-content:space-between;gap:6px}.st-bhh b{font-size:14px}
+.st-bhb{color:var(--mu);font-size:12px;line-height:1.3}
+.st-bhp{display:grid;gap:3px;font-size:12px;font-weight:700}.st-bhp>span{color:var(--mu)}
+.st-bhrow{display:flex;gap:6px}.st-bhrow select{flex:1;min-height:30px;border-radius:8px;border:1px solid var(--ln);background:var(--s2);color:inherit;font-weight:700}
+.st-bhadd{width:100%;min-height:34px;border-radius:10px;border:1px dashed var(--vi);background:transparent;font-weight:800;color:inherit;padding:0 8px;cursor:pointer}
+.st-chs button[style*="--ch"]{border-left:6px solid var(--ch)}
+.st-rule{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;font-weight:700;font-size:14px;margin:4px 0}
 .st-desc{width:100%;box-sizing:border-box;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;margin-top:6px}
 .st-ex{margin:8px 0}.st-ex .chip{cursor:pointer;font-size:13px;text-align:left}
 .st-tabs{margin-bottom:8px}.st-tabs .chip{cursor:pointer}.st-tabs .chip[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:#fff}

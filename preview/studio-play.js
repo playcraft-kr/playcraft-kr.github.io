@@ -127,6 +127,135 @@
     snowfall: { name: 'Snow cloud', icon: '🌨️', solid: false, group: 'fx', fx: 'snowfall', c: 13, tags: 'effect snow winter weather' },
   };
   const GROUPS = [['blocks', '🧱 Blocks'], ['build', '🏠 Buildings'], ['house', '🛋️ House'], ['garden', '🌳 Nature'], ['props', '🏙️ Town'], ['vehicles', '🚗 Vehicles'], ['animals', '🐶 Animals'], ['items', '🪙 Pick-ups'], ['chars', '🧟 Characters'], ['fx', '✨ Effects']];
+  // ---------- sounds and music: all made right here with Web Audio (no sound files to download) ----------
+  const SKEY = 'zany.sound';
+  const SOUNDS = { pop: '🫧 Pop', coin: '🪙 Coin', jump: '🦘 Boing', bell: '🔔 Bell', power: '⭐ Power-up', win: '🏆 Win', lose: '💀 Lose', hurt: '💢 Ouch', boom: '💥 Boom', laser: '🔫 Laser', door: '🚪 Door', teleport: '🌀 Teleport', magic: '✨ Magic', click: '🔘 Click', splash: '💦 Splash', horn: '📯 Horn' };
+  const MUSIC = { none: '🔇 None', happy: '😊 Happy', adventure: '🗺️ Adventure', spooky: '👻 Spooky', race: '🏎️ Racing', chill: '🌙 Chill', space: '🚀 Space', battle: '⚔️ Battle' };
+  const Sound = (() => {
+    let ac = null, out = null, mus = null, noiseBuf = null, muted = false;
+    try { muted = localStorage.getItem(SKEY) === 'off'; } catch {}
+    const ctx = () => {
+      if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+      try { ac = new A(); } catch { return null; }
+      out = ac.createGain(); out.gain.value = muted ? 0 : 0.5; out.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return ac;
+    };
+    // one note: wave type, start/end pitch, length, loudness, when (seconds from now)
+    const tone = (type, f0, f1, len, vol = 0.3, at = 0, dest) => {
+      const a = ac, t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(dest || out); o.start(t); o.stop(t + len + 0.02);
+    };
+    const noise = (len, vol = 0.3, at = 0, lo = 200, hi = 4000) => {
+      const a = ac, t = a.currentTime + at, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.setValueAtTime(hi, t); f.frequency.exponentialRampToValueAtTime(lo, t + len); f.Q.value = 0.7;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + len + 0.02);
+    };
+    const SFX = {
+      pop: () => tone('sine', 500, 900, 0.09, 0.3),
+      coin: () => { tone('square', 988, 988, 0.07, 0.12); tone('square', 1319, 1319, 0.22, 0.12, 0.07); },
+      jump: () => tone('sine', 260, 620, 0.18, 0.22),
+      bell: () => { for (const [f, v] of [[880, 0.2], [1760, 0.07], [2640, 0.04]]) tone('sine', f, f, 0.9, v); },
+      power: () => [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.12, 0.1, i * 0.07)),
+      win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone('triangle', f, f, i === 5 ? 0.6 : 0.16, 0.22, i * 0.12)),
+      lose: () => [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * 0.97, 0.3, 0.22, i * 0.22)),
+      hurt: () => { tone('sawtooth', 300, 120, 0.22, 0.16); noise(0.12, 0.15, 0, 300, 1500); },
+      boom: () => { noise(0.55, 0.5, 0, 60, 900); tone('sine', 140, 40, 0.4, 0.35); },
+      laser: () => tone('square', 1400, 220, 0.16, 0.09),
+      door: () => { tone('sawtooth', 90, 60, 0.5, 0.1); noise(0.5, 0.12, 0, 150, 500); },
+      teleport: () => { tone('sine', 300, 1600, 0.35, 0.2); tone('triangle', 600, 2400, 0.35, 0.08, 0.05); },
+      magic: () => [1568, 2093, 1760, 2637, 2349].forEach((f, i) => tone('sine', f, f, 0.25, 0.08, i * 0.05)),
+      click: () => tone('square', 1200, 800, 0.04, 0.12),
+      splash: () => noise(0.4, 0.3, 0, 400, 3000),
+      horn: () => { tone('sawtooth', 392, 392, 0.25, 0.1); tone('sawtooth', 523, 523, 0.45, 0.1, 0.25); },
+    };
+    // music: a small loop of chords, bass and a tune, played a little ahead of time
+    const N = n => 440 * Math.pow(2, (n - 69) / 12);
+    const TRACKS = {
+      happy: { bpm: 120, wave: 'square', root: 60, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]], tune: [12, 14, 16, 19, 16, 14, 12, -1, 17, 16, 14, 12, 14, -1, 12, -1] },
+      adventure: { bpm: 104, wave: 'triangle', root: 57, prog: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], tune: [12, -1, 15, 17, 19, -1, 17, 15, 20, 19, 17, -1, 15, 14, 12, -1] },
+      spooky: { bpm: 80, wave: 'sine', root: 50, prog: [[0, 3, 6], [1, 4, 8], [0, 3, 7], [-1, 3, 6]], tune: [12, -1, 13, -1, 15, 13, 12, -1, 18, -1, 17, -1, 15, -1, 12, -1] },
+      race: { bpm: 152, wave: 'sawtooth', root: 62, prog: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [7, 11, 14]], tune: [12, 16, 19, 16, 12, 16, 19, 24, 17, 21, 24, 21, 19, 23, 26, 23] },
+      chill: { bpm: 76, wave: 'sine', root: 57, prog: [[0, 4, 7, 11], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]], tune: [16, -1, -1, 19, -1, 17, -1, -1, 16, -1, 14, -1, 12, -1, -1, -1] },
+      space: { bpm: 110, wave: 'triangle', root: 55, prog: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-2, 2, 5]], tune: [12, 15, 19, 24, 19, 15, 12, 15, 10, 14, 17, 22, 17, 14, 10, 14] },
+      battle: { bpm: 138, wave: 'sawtooth', root: 52, prog: [[0, 3, 7], [0, 3, 7], [-4, 0, 3], [-2, 2, 5]], tune: [12, 12, 15, 12, 17, 12, 18, 17, 15, 15, 19, 15, 20, 19, 17, 15] },
+    };
+    const stopMusic = () => { if (mus) { clearInterval(mus.timer); try { mus.g.gain.setTargetAtTime(0, ac.currentTime, 0.1); setTimeout(() => mus && mus.g && mus.g.disconnect && 0, 400); } catch {} mus = null; } };
+    function music(name) {
+      stopMusic(); const T = TRACKS[name]; if (!T || !ctx()) return;
+      const g = ac.createGain(); g.gain.value = 0.55; g.connect(out);
+      const st = 60 / T.bpm / 2; let step = 0, next = ac.currentTime + 0.1;
+      mus = { g, timer: setInterval(() => {
+        while (next < ac.currentTime + 0.25) {
+          const at = next - ac.currentTime, bar = Math.floor(step / 16) % T.prog.length, ch = T.prog[bar], i = step % 16;
+          if (i % 8 === 0) for (const n of ch) tone('triangle', N(T.root + n), 0, st * 7.5, 0.035, at, g);
+          if (i % 2 === 0) tone(T.bpm > 130 ? 'square' : 'triangle', N(T.root - 12 + ch[0] + (i % 4 === 2 ? 7 : 0)), 0, st * 1.6, 0.07, at, g);
+          const m = T.tune[i]; if (m >= 0 && Math.floor(step / 16) % 2 === 0) tone(T.wave, N(T.root + m + (bar === 1 ? ch[0] % 12 : 0)), 0, st * 1.8, T.wave === 'sawtooth' || T.wave === 'square' ? 0.03 : 0.06, at, g);
+          if (T.bpm > 115 && i % 4 === 0) noise(0.05, 0.05, at, 2000, 8000);
+          step++; next += st;
+        }
+      }, 80) };
+    }
+    return {
+      played: [],
+      play(name) { this.played.push(name); if (this.played.length > 30) this.played.shift(); if (muted || !SFX[name] || !ctx()) return; try { SFX[name](); } catch {} },
+      music, stopMusic,
+      unlock() { ctx(); },
+      get muted() { return muted; },
+      setMuted(v) { muted = !!v; try { localStorage.setItem(SKEY, muted ? 'off' : 'on'); } catch {} if (out) out.gain.value = muted ? 0 : 0.5; },
+    };
+  })();
+  // ---------- behaviors: what a thing does in the game (Properties → Behaviors), up to 4 per thing ----------
+  // each setting: [key, label, min, max, default] for numbers, [key, label, [choices], default] for choices, [key, label, 'text', default]
+  const CH_NAMES = ['None', '🔴 Red', '🔵 Blue', '🟢 Green', '🟡 Yellow', '🟣 Purple', '🟠 Orange'], CH_COLORS = ['#9aa3b5', '#e63946', '#3b82f6', '#2fbf71', '#ffd84d', '#7a4fd0', '#f26b3a'];
+  const CHS = [0, 1, 2, 3, 4, 5, 6], CHS1 = [1, 2, 3, 4, 5, 6];
+  const BEHAVIORS = {
+    spin: { name: 'Spin', icon: '🔄', blurb: 'Turns around and around.', move: 1, p: [['s', 'Speed', 1, 10, 3], ['ax', 'Around', ['y', 'x', 'z'], 'y']] },
+    float: { name: 'Float', icon: '🎈', blurb: 'Bobs gently up and down.', move: 1, p: [['h', 'Height', 1, 8, 2], ['s', 'Speed', 1, 10, 3]] },
+    slide: { name: 'Move back and forth', icon: '↔️', blurb: 'Goes one way and comes back. You can ride it.', move: 1, p: [['ax', 'Way', ['x', 'z', 'y'], 'x'], ['d', 'Distance', 1, 20, 4], ['s', 'Speed', 1, 10, 3]] },
+    orbit: { name: 'Go in circles', icon: '⭕', blurb: 'Moves around a circle. You can ride it.', move: 1, p: [['r', 'Circle size', 1, 12, 3], ['s', 'Speed', 1, 10, 3]] },
+    follow: { name: 'Follow me', icon: '🐾', blurb: 'Walks after the player when they come close (like a pet).', move: 1, walk: 1, p: [['r', 'Notices from', 2, 30, 10], ['s', 'Speed', 1, 10, 4]] },
+    chase: { name: 'Enemy', icon: '👾', blurb: 'Chases the player and hurts them. Jump on it or hit it to beat it.', move: 1, walk: 1, p: [['r', 'Notices from', 2, 30, 12], ['s', 'Speed', 1, 10, 3], ['n', 'Damage', 1, 5, 1], ['hp', 'Health', 1, 20, 3]] },
+    collect: { name: 'Collectible', icon: '⭐', blurb: 'Touch it to get points; then it’s gone. Can unlock doors of a color.', p: [['pts', 'Points', 1, 100, 1], ['ch', 'Unlocks', CHS, 0]] },
+    hurt: { name: 'Hurts', icon: '💢', blurb: 'Hurts the player who touches it.', p: [['n', 'Damage', 1, 5, 1]] },
+    heal: { name: 'Heals', icon: '💖', blurb: 'Gives health back, then it’s gone.', p: [['n', 'Health', 1, 10, 2]] },
+    bounce: { name: 'Bounce', icon: '🦘', blurb: 'Bounces players up high.', p: [['p', 'Power', 1, 10, 5]] },
+    speed: { name: 'Speed boost', icon: '⚡', blurb: 'Makes players fast for a moment.', p: [['p', 'Power', 1, 10, 5]] },
+    teleport: { name: 'Teleporter', icon: '🌀', blurb: 'Sends players to the next teleporter of the same color.', p: [['ch', 'Color', CHS1, 1]] },
+    button: { name: 'Button', icon: '🔘', blurb: 'Touch it to open doors of the same color.', p: [['ch', 'Color', CHS1, 1]] },
+    door: { name: 'Door', icon: '🚪', blurb: 'Opens when a button or key of its color is used.', p: [['ch', 'Color', CHS1, 1], ['how', 'Then it', ['slides up', 'disappears', 'appears'], 'slides up']] },
+    checkpoint: { name: 'Checkpoint', icon: '🚩', blurb: 'Players come back here after falling.', p: [] },
+    win: { name: 'Win zone', icon: '🏆', blurb: 'Touch it to win.', p: [] },
+    lose: { name: 'Danger zone', icon: '☠️', blurb: 'Touching it costs a life and sends you back.', p: [] },
+    say: { name: 'Talk', icon: '💬', blurb: 'Shows words when the player is close.', p: [['text', 'Words', 'text', 'Hello!']] },
+    sound: { name: 'Sound', icon: '🔊', blurb: 'Plays a sound when touched.', p: [['snd', 'Sound', Object.keys(SOUNDS), 'pop']] },
+  };
+  const BH_MAX = 4;
+  // characters already walk and talk by themselves, effects are only for looks
+  const canBh = t => !TYPES[t] || (!TYPES[t].char && !TYPES[t].fx && t !== 'spawn');
+  const canMoveBh = t => !TYPES[t] || (!TYPES[t].ramp && !['water', 'move', 'spawn', 'goal', 'check'].includes(t));
+  // only known behaviors with allowed settings survive; characters can't use moving behaviors (they walk by themselves)
+  function cleanBh(list, t) {
+    if (!Array.isArray(list) || !canBh(t)) return null;
+    const out = [], seen = new Set();
+    for (const x of list) {
+      if (out.length >= BH_MAX || !x || typeof x !== 'object' || !BEHAVIORS[x.k] || seen.has(x.k)) continue;
+      const B = BEHAVIORS[x.k]; if (B.move && !canMoveBh(t)) continue;
+      seen.add(x.k); const o = { k: x.k };
+      for (const [key, , a, b, d] of B.p) {
+        if (Array.isArray(a)) o[key] = a.includes(x[key]) ? x[key] : b;
+        else if (a === 'text') o[key] = sayText(x[key]) || b;
+        else o[key] = Number.isInteger(x[key]) && x[key] >= a && x[key] <= b ? x[key] : d;
+      }
+      out.push(o);
+    }
+    return out.length ? out : null;
+  }
+  const bhDefault = k => { const o = { k }; for (const [key, , a, b, d] of BEHAVIORS[k].p) o[key] = Array.isArray(a) || a === 'text' ? b : d; return o; };
   // what each thing's extra settings can change (Studio inspector): see-through/material/shadow for all;
   // hiding only for things that don't come and go; collision only for plain solid things
   const canHide = t => !!TYPES[t] && !TYPES[t].char && !TYPES[t].fx && !['coin', 'heart', 'chest', 'vanish', 'spawner', 'spawn', 'goal', 'check'].includes(t);
@@ -136,7 +265,7 @@
   // turn (b[5]) is in quarter turns: 0-3 are the old 90° steps; any angle is allowed, kept to whole degrees
   const cleanTurn = r => { if (typeof r !== 'number' || !isFinite(r)) return 0; const d = ((Math.round(r * 90) % 360) + 360) % 360; return d / 90; };
   const cleanTilt = v => { if (!Number.isInteger(v)) return 0; const d = ((v % 360) + 540) % 360 - 180; return d === -180 ? 180 : d; };
-  function cleanProps(p) {
+  function cleanProps(p, t) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
     const o = {};
     const tx = cleanTilt(p.tx), tz = cleanTilt(p.tz); if (tx) o.tx = tx; if (tz) o.tz = tz;
@@ -146,6 +275,7 @@
     if (p.nc === true) o.nc = true;
     if (p.hide === true) o.hide = true;
     if (p.ns === true) o.ns = true;
+    const bh = cleanBh(p.bh, t); if (bh) o.bh = bh;
     return Object.keys(o).length ? o : null;
   }
   const GAME_TYPES = {
@@ -179,6 +309,12 @@
     if (Number.isInteger(g.wcolor2) && g.wcolor2 >= 0 && g.wcolor2 < COLORS.length) o.wcolor2 = g.wcolor2;
     if (g.wglow === true) o.wglow = true;
     if (FWEAPONS.includes(g.fweapon)) o.fweapon = g.fweapon;
+    // rules (stored only when set): lives, score to win, time limit (lose or survive), music
+    if (Number.isInteger(g.lives) && g.lives >= 1 && g.lives <= 9) o.lives = g.lives;
+    if (Number.isInteger(g.sgoal) && g.sgoal >= 1 && g.sgoal <= 999) o.sgoal = g.sgoal;
+    if (Number.isInteger(g.tlimit) && g.tlimit >= 10 && g.tlimit <= 600) o.tlimit = g.tlimit;
+    if (g.tmode === 'win') o.tmode = 'win';
+    if (MUSIC[g.music] && g.music !== 'none') o.music = g.music;
     const z = cleanLook(g.zlook), f = cleanLook(g.flook); if (z) o.zlook = z; if (f) o.flook = f;
     return o;
   }
@@ -207,7 +343,7 @@
       const sz = Array.isArray(b[7]) && b[7].length === 3 && b[7].every(n => Number.isInteger(n) && n >= 1 && n <= MAXS) ? b[7] : null;
       if (sz && sz.some(n => n > 1)) nb.push(sz.slice()); else if (t !== 'bot') nb.pop();
       // [8]: extra settings from the Studio inspector (see-through, material, no collision, hidden, no shadow)
-      const pr = cleanProps(b[8]);
+      const pr = cleanProps(b[8], t);
       if (pr) { if (pr.hide && !canHide(t)) delete pr.hide; if (pr.nc && !canPass(t)) delete pr.nc; if (!canTilt(t)) { delete pr.tx; delete pr.tz; } }
       if (pr && Object.keys(pr).length) { while (nb.length < 8) nb.push(null); nb.push(pr); }
       o.blocks.push(nb);
@@ -1165,9 +1301,9 @@ void main(){
 .zp-atk{right:126px;bottom:60px;width:74px;height:74px;background:#e63946cc;color:#fff;font-size:26px}
 @media (pointer:coarse){.zp-joy,.zp-jump{display:block}.zp-atk.on{display:block}.zp-help{display:none}}`;
     host.append(css);
-    hud.innerHTML = `<div class="zp-hurt"></div><div class="zp-top"><span class="zp-name"></span><span class="zp-hp"></span><span class="zp-coins"></span><span class="zp-goal"></span><span class="zp-time"></span></div><div class="zp-msg"></div>
+    hud.innerHTML = `<div class="zp-hurt"></div><div class="zp-top"><span class="zp-name"></span><span class="zp-hp"></span><span class="zp-lives"></span><span class="zp-coins"></span><span class="zp-goal"></span><span class="zp-time"></span></div><div class="zp-msg"></div>
 <div class="zp-help"></div>
-<div class="zp-tools"><button class="zp-lock" aria-pressed="false" title="Shift lock (Shift)">🔒 Shift lock</button><button class="zp-gear" aria-expanded="false" title="Camera settings">⚙️</button>
+<div class="zp-tools"><button class="zp-snd" aria-pressed="true" title="Sound on or off">🔊</button><button class="zp-lock" aria-pressed="false" title="Shift lock (Shift)">🔒 Shift lock</button><button class="zp-gear" aria-expanded="false" title="Camera settings">⚙️</button>
 <div class="zp-set" hidden><label>Camera sensitivity <b class="zp-sv"></b><input type="range" class="zp-sens" min="0.2" max="3" step="0.1"></label><div class="zp-q">Graphics <span class="zp-qb"><button data-q="auto">Auto</button><button data-q="high">High</button><button data-q="low">Fast</button></span></div></div></div><div class="zp-joy"><i></i></div><button class="zp-atk" aria-label="Attack">⚔</button><button class="zp-jump">JUMP</button>`;
     const $h = s => hud.querySelector(s);
     $h('.zp-name').textContent = W.name;
@@ -1188,6 +1324,10 @@ void main(){
     const bk = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
     const addBox = bx => { boxes.push(bx); for (let i = Math.floor(bx.x0 / 4); i <= Math.floor(bx.x1 / 4); i++) for (let j = Math.floor(bx.z0 / 4); j <= Math.floor(bx.z1 / 4); j++) { const k = i + ',' + j; (buckets.get(k) || buckets.set(k, []).get(k)).push(bx); } };
     let spawn = [0, 1, 0], checksTotal = 0;
+    const actors = [], dyn = [], chOn = new Set();
+    // hearts are used in fighting games and whenever something can hurt or heal you
+    const hpOn = combat || W.blocks.some(b => b[8] && b[8].bh && b[8].bh.some(x => x.k === 'hurt' || x.k === 'chase' || x.k === 'heal'));
+    const scoreOn = !!GM.sgoal || W.blocks.some(b => b[8] && b[8].bh && b[8].bh.some(x => x.k === 'collect'));
     for (const b of W.blocks) {
       const me = makeBlock(THREE, b, cache, geo); scene.add(me);
       const [, y, , t] = b, E = ext(b), T = TYPES[t], s = { b, me, t, y, E, on: true, timer: 0 };
@@ -1202,7 +1342,8 @@ void main(){
       if (t === 'coin' || t === 'heart' || t === 'chest') pickups.push(s);
       if (t === 'spawner') portals.push({ s, x: E.cx, y, z: E.cz, k: E.sy, timer: 2 + Math.random() * 2, alive: 0 });
       if (T.char) chars.push(newChar(t, me, b, E));
-      if (!T.solid || pr.nc) continue;
+      if (pr.bh) actors.push(newActor(s, pr.bh, T.solid && !pr.nc));
+      if (!T.solid || pr.nc || s.walk) continue;
       if (t === 'vanish') vanishers.push(s);
       let [wx, hy, wz] = T.box || [1, 1, 1]; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
       if (pr.tx || pr.tz) {
@@ -1222,7 +1363,9 @@ void main(){
         const rx = Math.abs(o.c) * o.hx + Math.abs(o.s) * o.hz, rz = Math.abs(o.s) * o.hx + Math.abs(o.c) * o.hz;
         bx = { s, o, x0: E.cx - rx, x1: E.cx + rx, y0: y, y1: y + E.ey * hy, z0: E.cz - rz, z1: E.cz + rz };
       }
-      if (t === 'move') { s.ox = E.cx; s.bx = bx; movers.push(s); } else addBox(bx);
+      if (t === 'move') { s.ox = E.cx; s.bx = bx; movers.push(s); }
+      else if (s.dyn) { s.bx = bx; s.b0 = { x0: bx.x0, x1: bx.x1, y0: bx.y0, y1: bx.y1, z0: bx.z0, z1: bx.z1, ocx: bx.o && bx.o.cx, ocz: bx.o && bx.o.cz }; dyn.push(bx); }
+      else addBox(bx);
     }
     function newChar(t, me, b, E) {
       const k = E.sy, hp = t === 'bot' ? 0 : EHP * k;
@@ -1231,23 +1374,108 @@ void main(){
       return c;
     }
     function G2(k, f) { return geo[k] || (geo[k] = f()); }
+    // ---------- behaviors (set in Studio: Properties → Behaviors) ----------
+    function newActor(s, list, solid) {
+      const E = s.E, a = { s, me: s.me, E, y: s.y, k: {}, solid, home: s.me.position.clone(), rot: s.me.rotation.clone(), vis0: s.me.visible, ox: 0, oy: 0, oz: 0, tch: false, gone: false, open: false, doorT: 0, pressed: false, cx: E.cx, cz: E.cz, y0: s.y, y1: s.y + E.ey };
+      for (const x of list) a.k[x.k] = x;
+      const K = a.k;
+      if (K.slide || K.float || K.orbit) s.dyn = true;
+      if (K.chase || K.follow) {
+        s.walk = true; const hp = K.chase ? K.chase.hp * 10 : 0;
+        a.w = { t: 'thing', bh: a, me: s.me, b: s.b, k: Math.max(1, E.sy), x: E.cx, y: s.y, z: E.cz, hx: E.cx, hz: E.cz, on: true, hp, max: hp, cd: 0, swing: 0, hitT: 0 };
+        if (K.chase) chars.push(a.w);
+      }
+      if (K.door && K.door.how === 'appears') { s.on = false; s.me.visible = false; }
+      return a;
+    }
+    function resetActors() {
+      for (const a of actors) {
+        a.gone = false; a.tch = false; a.pressed = false; a.open = false; a.doorT = 0;
+        const ap = a.k.door && a.k.door.how === 'appears'; a.s.on = !ap; a.me.visible = ap ? false : a.vis0;
+        if (a.w) { a.w.x = a.w.hx; a.w.z = a.w.hz; a.w.on = true; a.w.hp = a.w.max; }
+      }
+    }
+    function updActor(a, dt, aTalk) {
+      const K = a.k, me = a.me, s = a.s, E = a.E; let ox = 0, oy = 0, oz = 0;
+      if (K.float) { const w = K.float.s * 0.4; oy += (1 - Math.cos(t * w)) / 2 * K.float.h * 0.5; }
+      if (K.slide) { const S = K.slide, w = Math.PI * S.s * 0.6 / S.d, v = (1 - Math.cos(t * w)) / 2 * S.d; if (S.ax === 'x') ox += v; else if (S.ax === 'z') oz += v; else oy += v; }
+      if (K.orbit) { const O = K.orbit, w = O.s * 0.6 / O.r; ox += Math.sin(t * w) * O.r; oz += (Math.cos(t * w) - 1) * O.r; }
+      if (K.door && a.open && K.door.how === 'slides up') { a.doorT = Math.min(1, a.doorT + dt * 1.5); oy += a.doorT * (E.ey + 0.05); }
+      if (K.button && a.pressed) oy -= Math.min(0.15, E.ey * 0.3);
+      let face = null;
+      const ended = P.won || P.over;
+      if (a.w) {
+        const Wk = a.w, B = K.chase || K.follow;
+        if (Wk.on) {
+          const dx = P.x - Wk.x, dz = P.z - Wk.z, d = Math.hypot(dx, dz), stop = K.chase ? 0.3 : 2;
+          let mv = 0;
+          if (!ended && d < B.r && d > stop && Math.abs(P.y - Wk.y) < 4 && Wk.hitT <= 0) {
+            const sp = B.s * 0.8, nx = Wk.x + dx / d * sp * dt, nz = Wk.z + dz / d * sp * dt;
+            if (floorAt(nx, nz, Wk.y) && !near(nx - 0.2, Wk.y + 0.1, nz - 0.2, nx + 0.2, Wk.y + 1, nz + 0.2).some(b => b.y0 < Wk.y + 0.9)) { Wk.x = nx; Wk.z = nz; mv = 1; }
+          }
+          if (d < B.r) face = Math.atan2(dx, dz);
+          if (mv) oy += Math.abs(Math.sin(t * 9)) * 0.08;
+          if (Wk.hitT > 0) Wk.hitT -= dt; if (Wk.cd > 0) Wk.cd -= dt;
+          if (K.chase && !ended) {
+            const hw = Math.max(E.ex, E.ez) / 2;
+            if (d < hw + HW + 0.15 && P.y < Wk.y + E.ey + 0.1 && P.y + HH > Wk.y) {
+              if (P.vy < 0 && P.y > Wk.y + E.ey * 0.6) { damage(Wk, PDMG * 2, 0, 0); P.vy = 9; }
+              else if (Wk.cd <= 0) { Wk.cd = 0.9; hurt(K.chase.n, Wk.x, Wk.z); }
+            }
+          }
+        }
+        ox += Wk.x - E.cx; oz += Wk.z - E.cz;
+        if (!Wk.on) a.gone = true;
+      }
+      s.dx = ox - a.ox; s.dy = oy - a.oy; s.dz = oz - a.oz; a.ox = ox; a.oy = oy; a.oz = oz;
+      me.position.set(a.home.x + ox, a.home.y + oy, a.home.z + oz);
+      if (a.w && a.w.hitT > 0) { const B0 = me.userData.base, f = 1 + a.w.hitT; me.scale.set(B0[0] * f, B0[1] / f, B0[2] * f); } else if (a.w) { const B0 = me.userData.base; me.scale.set(B0[0], B0[1], B0[2]); }
+      if (K.spin) { const S = K.spin, r = t * S.s * 0.6; me.rotation.set(a.rot.x + (S.ax === 'x' ? r : 0), a.rot.y + (S.ax === 'y' ? r : 0), a.rot.z + (S.ax === 'z' ? r : 0)); }
+      else if (face != null) me.rotation.y = face;
+      if (s.dyn && s.bx) { const b = s.bx, b0 = s.b0; b.x0 = b0.x0 + ox; b.x1 = b0.x1 + ox; b.y0 = b0.y0 + oy; b.y1 = b0.y1 + oy; b.z0 = b0.z0 + oz; b.z1 = b0.z1 + oz; if (b.o) { b.o.cx = b0.ocx + ox; b.o.cz = b0.ocz + oz; } }
+      a.cx = E.cx + ox; a.cz = E.cz + oz; a.y0 = a.y + oy; a.y1 = a.y0 + E.ey;
+      if (ended || a.gone || !me.visible) { a.tch = false; return; }
+      if (K.say) { const d = Math.hypot(P.x - a.cx, P.z - a.cz); if (d < Math.max(E.ex, E.ez) / 2 + 3 && Math.abs(P.y - a.y0) < 3 && d < aTalk.d) { aTalk.d = d; aTalk.c = { say: K.say.text, x: a.cx, y: a.y1 - 1.9, z: a.cz, k: 1 }; } }
+      // touching: your body overlaps the thing (standing on it counts)
+      const tch = Math.abs(P.x - a.cx) < E.ex / 2 + HW + 0.1 && Math.abs(P.z - a.cz) < E.ez / 2 + HW + 0.1 && P.y < a.y1 + 0.12 && P.y + HH > a.y0 - 0.05;
+      const enter = tch && !a.tch; a.tch = tch;
+      if (K.bounce && (P.ground === s || (!a.solid && tch && P.vy <= 0 && P.y > a.y0))) { P.vy = 8 + K.bounce.p * 1.8; P.ground = null; Sound.play('jump'); fxb.fire(P.x, P.y + 0.1, P.z, '#ffd84d', 12, 3, 0.2, 6); const B0 = me.userData.base; me.scale.set(B0[0] * 1.1, B0[1] * 0.8, B0[2] * 1.1); setTimeout(() => { if (!a.w) me.scale.set(B0[0], B0[1], B0[2]); }, 150); }
+      if (!tch) return;
+      if (K.hurt) hurt(K.hurt.n, a.cx, a.cz);
+      if (!enter) return;
+      const mid = a.y0 + E.ey / 2;
+      if (K.collect) { a.gone = true; me.visible = false; s.on = false; addScore(K.collect.pts); Sound.play('coin'); fxb.fire(a.cx, mid, a.cz, '#ffd84d', 18, 3.2, 0.22, 6); flash(`+${K.collect.pts} ⭐`); if (K.collect.ch) openCh(K.collect.ch); }
+      if (K.heal && hpOn && P.hp < GM.hp) { a.gone = true; me.visible = false; s.on = false; P.hp = Math.min(GM.hp, P.hp + K.heal.n); Sound.play('power'); flash(`+${K.heal.n} ❤️`); fxb.fire(a.cx, mid, a.cz, '#ff6fae', 18, 3, 0.24, 4); }
+      if (K.speed) { P.boost = 0.6 + K.speed.p * 0.3; Sound.play('power'); flash('Speed boost! ⚡'); fxb.fire(P.x, P.y + 0.5, P.z, '#3fc6d9', 14, 3, 0.2, 2); }
+      if (K.checkpoint) { const c = [a.cx, a.solid ? a.y1 : a.y0, a.cz]; if (P.check.join() !== c.join()) { P.check = c; flash('Checkpoint! 🚩'); Sound.play('bell'); fxb.fire(c[0], c[1] + 0.5, c[2], '#2fbf71', 22, 4, 0.22, 7); } }
+      if (K.button) { if (!a.pressed) { a.pressed = true; Sound.play('click'); } openCh(K.button.ch); }
+      if (K.sound) Sound.play(K.sound.snd);
+      if (K.teleport && P.tp <= 0) {
+        const all = actors.filter(o => o.k.teleport && o.k.teleport.ch === K.teleport.ch && !o.gone);
+        if (all.length < 2) flash('This teleporter needs a partner of the same color');
+        else { const dst = all[(all.indexOf(a) + 1) % all.length]; fxb.fire(P.x, P.y + 1, P.z, CH_COLORS[K.teleport.ch], 20, 4, 0.22, 2); P.x = dst.cx; P.z = dst.cz; P.y = (dst.solid ? dst.y1 : dst.y0) + 0.02; P.vx = P.vy = P.vz = 0; dst.tch = true; P.tp = 1; Sound.play('teleport'); fxb.fire(P.x, P.y + 1, P.z, CH_COLORS[K.teleport.ch], 20, 4, 0.22, 2); }
+      }
+      if (K.lose) die('Oh no! ☠️');
+      if (K.win) win();
+    }
+
     const enemiesAtStart = chars.filter(c => c.t !== 'bot').length;
     // player
     const look = Z.normalize(opts.look || Z.local()), av = Z.build(THREE, look); av.scale.setScalar(0.74); scene.add(av);
     let weapon = null; if (armed) { weapon = weaponModel(THREE, GM.weapon, COLORS[GM.wcolor], GM); av.getObjectByName('armR').add(weapon); }
-    const P = { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, ground: null, face: 0, check: spawn.slice(), coins: 0, t0: performance.now(), won: false, dead: 0, hp: GM.hp, hurt: 0, cd: 0, swing: 0, boost: 0, swim: false, passed: new Set(), kos: 0 };
+    const P = { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, ground: null, face: 0, check: spawn.slice(), coins: 0, t0: performance.now(), won: false, dead: 0, hp: GM.hp, hurt: 0, cd: 0, swing: 0, boost: 0, swim: false, passed: new Set(), kos: 0, score: 0, lives: GM.lives || 0, over: false, tp: 0, wasSwim: false };
     const HW = 0.3, HH = 1.7;
     let yaw = Math.PI, pitch = 0.35, dist = 7, sens = getSens(), lock = false;
     const keys = {}, joy = { x: 0, y: 0 }; let jumpQ = false, atkQ = false;
     const kd = e => {
       if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) setLock(!lock);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-      keys[e.code] = true; if (e.code === 'Space') jumpQ = true; if (e.code === 'KeyF' || e.code === 'KeyE') atkQ = true;
+      gesture(); keys[e.code] = true; if (e.code === 'Space') jumpQ = true; if (e.code === 'KeyF' || e.code === 'KeyE') atkQ = true;
     };
     const ku = e => { keys[e.code] = false; };
     addEventListener('keydown', kd); addEventListener('keyup', ku);
     let drag = null;
-    cv.addEventListener('pointerdown', e => { cv.focus(); if (lock) { atkQ = true; return; } drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointerdown', e => { cv.focus(); gesture(); if (lock) { atkQ = true; return; } drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: 0 }; cv.setPointerCapture(e.pointerId); });
     const turn = (mx, my) => { yaw -= mx * 0.008 * sens; pitch = Math.max(-0.2, Math.min(1.2, pitch + my * 0.006 * sens)); };
     cv.addEventListener('pointermove', e => { if (lock || !drag || drag.id !== e.pointerId) return; drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); turn(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; });
     cv.addEventListener('pointerup', () => { if (drag && drag.moved < 6) atkQ = true; drag = null; }); cv.addEventListener('pointercancel', () => { drag = null; });
@@ -1288,11 +1516,16 @@ void main(){
     lb.addEventListener('click', () => setLock(!lock));
     gb.addEventListener('click', () => { const p = $h('.zp-set'); p.hidden = !p.hidden; gb.setAttribute('aria-expanded', String(!p.hidden)); });
     sb.addEventListener('input', () => { sens = +sb.value; sv.textContent = sens.toFixed(1) + '×'; try { localStorage.setItem(SENS_KEY, String(sens)); } catch {} });
-    $h('.zp-jump').addEventListener('pointerdown', e => { e.preventDefault(); jumpQ = true; });
+    $h('.zp-jump').addEventListener('pointerdown', e => { e.preventDefault(); gesture(); jumpQ = true; });
+    // sound: on unless the player turned it off (saved for every game); music starts after the first key or tap
+    const snb = $h('.zp-snd'); let musicOn = false;
+    const showSnd = () => { snb.textContent = Sound.muted ? '🔇' : '🔊'; snb.setAttribute('aria-pressed', String(!Sound.muted)); };
+    function gesture() { Sound.unlock(); if (!musicOn && GM.music && !P.won && !P.over) { musicOn = true; Sound.music(GM.music); } }
+    snb.addEventListener('click', () => { Sound.setMuted(!Sound.muted); showSnd(); gesture(); }); showSnd();
     $h('.zp-atk').addEventListener('pointerdown', e => { e.preventDefault(); atkQ = true; });
     const jy = $h('.zp-joy'), knob = jy.querySelector('i'); let jid = null; const jr = 60;
     const jmove = e => { const r = jy.getBoundingClientRect(); let dx = e.clientX - r.left - jr, dy = e.clientY - r.top - jr; const l = Math.hypot(dx, dy); if (l > jr) { dx *= jr / l; dy *= jr / l; } joy.x = dx / jr; joy.y = dy / jr; knob.style.transform = `translate(${dx}px,${dy}px)`; };
-    jy.addEventListener('pointerdown', e => { jid = e.pointerId; jy.setPointerCapture(jid); jmove(e); });
+    jy.addEventListener('pointerdown', e => { gesture(); jid = e.pointerId; jy.setPointerCapture(jid); jmove(e); });
     jy.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
     const jend = () => { jid = null; joy.x = joy.y = 0; knob.style.transform = ''; };
     jy.addEventListener('pointerup', jend); jy.addEventListener('pointercancel', jend);
@@ -1302,11 +1535,28 @@ void main(){
     let flashT = 0, flashTxt = ''; const flash = t => { flashTxt = t; flashT = 1.4; };
     const respawn = () => { [P.x, P.y, P.z] = P.check; P.vx = P.vy = P.vz = 0; P.dead = 0.6; P.hp = GM.hp; };
     function hurt(n, fromX, fromZ) {
-      if (P.dead > 0 || P.hurt > 0 || P.won) return;
-      if (!combat) return respawn();
-      P.hp -= n; P.hurt = 0.7; $h('.zp-hurt').style.opacity = '1'; setTimeout(() => { $h('.zp-hurt').style.opacity = '0'; }, 250);
+      if (P.dead > 0 || P.hurt > 0 || P.won || P.over) return;
+      if (!hpOn) return die();
+      P.hp -= n; Sound.play('hurt'); P.hurt = 0.7; $h('.zp-hurt').style.opacity = '1'; setTimeout(() => { $h('.zp-hurt').style.opacity = '0'; }, 250);
       const dx = P.x - fromX, dz = P.z - fromZ, d = Math.hypot(dx, dz) || 1; P.vx = dx / d * 9; P.vz = dz / d * 9; P.vy = 6;
-      if (P.hp <= 0) { flash('Knocked out! Back to the checkpoint'); respawn(); }
+      if (P.hp <= 0) die('Knocked out! Back to the checkpoint');
+    }
+    // falling, lava, danger zones and running out of hearts: lose a life (if the game counts lives) and go back
+    function die(txt) {
+      if (P.dead > 0 || P.won || P.over) return;
+      Sound.play('hurt');
+      if (GM.lives) { P.lives--; if (P.lives <= 0) { respawn(); return gameOver('No lives left'); } txt = (txt ? txt + ' · ' : '') + `${P.lives} ${P.lives === 1 ? 'life' : 'lives'} left`; }
+      if (txt) flash(txt); respawn();
+    }
+    function gameOver(why) {
+      P.over = true; Sound.stopMusic(); musicOn = false; Sound.play('lose');
+      msg(`💀 Game over<br><small>${why}</small><br>`, [['Try again', restart]].concat(opts.onExit ? [['Back to building', () => opts.onExit()]] : []));
+    }
+    function addScore(n) { P.score += n; if (GM.sgoal && P.score >= GM.sgoal && !P.won && !P.over) win(); }
+    function openCh(ch) {
+      if (!ch || chOn.has(ch)) return; chOn.add(ch); let any = false;
+      for (const a of actors) if (a.k.door && a.k.door.ch === ch) { any = true; a.open = true; if (a.k.door.how === 'appears') { a.s.on = true; a.me.visible = true; } else { a.s.on = false; if (a.k.door.how === 'disappears') a.me.visible = false; } fxb.fire(a.cx, a.y0 + a.E.ey / 2, a.cz, CH_COLORS[ch], 18, 3, 0.22, 3); }
+      if (any) { Sound.play('door'); flash(`${CH_NAMES[ch].split(' ')[0]} door opened!`); }
     }
     // waves of enemies from portals (Action)
     const W8 = { n: 0, left: 0, wait: 2, on: GM.type === 'action' && portals.length > 0 };
@@ -1315,7 +1565,7 @@ void main(){
       const me = makeBlock(THREE, b, cache, geo); scene.add(me); const c = newChar(t, me, b, E); c.portal = p; p.alive++; chars.push(c); return c;
     }
     const restart = () => {
-      msg(''); P.check = spawn.slice(); respawn(); P.coins = 0; P.won = false; P.t0 = performance.now(); P.passed.clear(); P.kos = 0;
+      msg(''); P.check = spawn.slice(); respawn(); P.coins = 0; P.won = false; P.over = false; P.score = 0; P.lives = GM.lives || 0; P.tp = 0; chOn.clear(); resetActors(); musicOn = false; gesture(); P.t0 = performance.now(); P.passed.clear(); P.kos = 0;
       for (const s of pickups) { s.on = true; s.me.visible = true; if (s.me.userData.lid) s.me.userData.lid.rotation.x = 0; }
       for (const s of vanishers) { s.on = true; s.me.visible = true; s.timer = 0; }
       for (let i = chars.length - 1; i >= 0; i--) { const c = chars[i]; if (c.portal) { scene.remove(c.me); chars.splice(i, 1); continue; } c.on = true; c.me.visible = true; c.x = c.hx; c.z = c.hz; c.hp = c.max; }
@@ -1324,6 +1574,7 @@ void main(){
 
     function near(x0, y0, z0, x1, y1, z1) {
       const out = [], seen = new Set();
+      for (const b of dyn) if (b.s.on && b.x1 > x0 && b.x0 < x1 && b.y1 > y0 && b.y0 < y1 && b.z1 > z0 && b.z0 < z1) out.push(b);
       for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) for (const b of buckets.get(i + ',' + j) || []) {
         if (seen.has(b) || !b.s.on) continue; seen.add(b);
         if (b.x1 > x0 && b.x0 < x1 && b.y1 > y0 && b.y0 < y1 && b.z1 > z0 && b.z0 < z1) out.push(b);
@@ -1354,10 +1605,10 @@ void main(){
     }
     function touch(s, fromTop) {
       const t = s.t;
-      if (t === 'lava') return combat ? (hurt(1, P.x - P.vx, P.z - P.vz), P.vy = 9) : respawn();
-      if ((t === 'jump' || t === 'mushroom') && fromTop) { if (P.vy < 5) fxb.fire(P.x, P.y + 0.1, P.z, t === 'jump' ? '#ffd84d' : '#ff6fae', 12, 3, 0.2, 6); P.vy = t === 'jump' ? 17 : 14; if (t === 'mushroom') { const B = s.me.userData.base; s.me.scale.set(B[0] * 1.1, B[1] * 0.8, B[2] * 1.1); s.squash = 0.2; } }
+      if (t === 'lava') return combat ? (hurt(1, P.x - P.vx, P.z - P.vz), P.vy = 9) : die();
+      if ((t === 'jump' || t === 'mushroom') && fromTop) { if (P.vy < 5) { fxb.fire(P.x, P.y + 0.1, P.z, t === 'jump' ? '#ffd84d' : '#ff6fae', 12, 3, 0.2, 6); Sound.play('jump'); } P.vy = t === 'jump' ? 17 : 14; if (t === 'mushroom') { const B = s.me.userData.base; s.me.scale.set(B[0] * 1.1, B[1] * 0.8, B[2] * 1.1); s.squash = 0.2; } }
       if (t === 'boost' && fromTop) P.boost = 1.2;
-      if (t === 'check') { const k = s.b.slice(0, 3).join(','); if (!P.passed.has(k)) { P.passed.add(k); } const c = [s.E.cx, s.y + s.E.ey, s.E.cz]; if (P.check.join() !== c.join()) { P.check = c; flash('Checkpoint! 🚩'); fxb.fire(c[0], c[1] + 0.5, c[2], '#2fbf71', 22, 4, 0.22, 7); } }
+      if (t === 'check') { const k = s.b.slice(0, 3).join(','); if (!P.passed.has(k)) { P.passed.add(k); } const c = [s.E.cx, s.y + s.E.ey, s.E.cz]; if (P.check.join() !== c.join()) { P.check = c; flash('Checkpoint! 🚩'); Sound.play('bell'); fxb.fire(c[0], c[1] + 0.5, c[2], '#2fbf71', 22, 4, 0.22, 7); } }
       if (t === 'vanish' && s.timer <= 0) s.timer = 0.8;
       if (t === 'goal' && !P.won) tryFinish();
     }
@@ -1369,16 +1620,17 @@ void main(){
     }
     const enemiesLeft = () => chars.filter(c => c.t !== 'bot' && c.on).length;
     function win() {
-      P.won = true; const secs = (performance.now() - P.t0) / 1000;
+      if (P.won || P.over) return;
+      P.won = true; const secs = (performance.now() - P.t0) / 1000; Sound.stopMusic(); musicOn = false; Sound.play('win');
       for (const cl of ['#ff6fae', '#ffd84d', '#3fc6d9', '#8ee05a', '#b28bff']) fxb.fire(P.x, P.y + 2, P.z, cl, 16, 7, 0.24, 6);
       const coinsTotal = pickups.filter(s => s.t === 'coin').length;
-      msg(`🏆 You won!<br><small>${secs.toFixed(1)} s${coinsTotal ? ` · 🪙 ${P.coins}` : ''}${P.kos ? ` · 💥 ${P.kos}` : ''}</small><br>`, [['Play again', restart]].concat(opts.onExit ? [['Back to building', () => opts.onExit()]] : []));
+      msg(`🏆 You won!<br><small>${secs.toFixed(1)} s${scoreOn ? ` · ⭐ ${P.score}` : coinsTotal ? ` · 🪙 ${P.coins}` : ''}${P.kos ? ` · 💥 ${P.kos}` : ''}</small><br>`, [['Play again', restart]].concat(opts.onExit ? [['Back to building', () => opts.onExit()]] : []));
       if (opts.onWin) opts.onWin({ secs, coins: P.coins });
     }
     // attacking
     const shots = [];
     function attack() {
-      if (!armed || P.cd > 0 || P.won) return;
+      if (!armed || P.cd > 0 || P.won || P.over) return;
       P.cd = COOL; P.swing = 0.3;
       const fx = Math.sin(P.face), fz = Math.cos(P.face);
       if (GM.weapon === 'blaster' || GM.weapon === 'staff') {
@@ -1386,7 +1638,7 @@ void main(){
         let best = null, bd = SHOT; for (const c of chars) { if (c.t === 'bot' || !c.on) continue; const ex = c.x - P.x, ez = c.z - P.z, d = Math.hypot(ex, ez); if (d < bd && (ex * fx + ez * fz) / (d || 1) > 0.85) { bd = d; best = c; } }
         if (best) { const ex = best.x - P.x, ey = best.y + 0.8 * best.k - (P.y + 1.1), ez = best.z - P.z, d = Math.hypot(ex, ey, ez) || 1; dx = ex / d; dy = ey / d; dz = ez / d; }
         const me = new THREE.Mesh(G2('shot', () => new THREE.SphereGeometry(0.13, 10, 8)), new THREE.MeshBasicMaterial({ color: GM.weapon === 'staff' ? COLORS[GM.wcolor] : '#3fc6d9' }));
-        me.position.set(P.x + fx * 0.6, P.y + 1.1, P.z + fz * 0.6); scene.add(me); shots.push({ me, vx: dx * 20, vy: dy * 20, vz: dz * 20, life: SHOT / 20 });
+        me.position.set(P.x + fx * 0.6, P.y + 1.1, P.z + fz * 0.6); scene.add(me); Sound.play('laser'); shots.push({ me, vx: dx * 20, vy: dy * 20, vz: dz * 20, life: SHOT / 20 });
       } else {
         for (const c of chars) {
           if (c.t === 'bot' || !c.on) continue;
@@ -1397,7 +1649,8 @@ void main(){
     }
     function damage(c, n, kx, kz) {
       c.hp -= n; c.hitT = 0.15; c.x += kx * 0.6 / c.k; c.z += kz * 0.6 / c.k;
-      if (c.hp <= 0) { c.on = false; c.me.visible = false; P.kos++; fxb.fire(c.x, c.y + 0.8 * c.k, c.z, c.t === 'zombie' ? '#8ee05a' : '#ffffff', 26, 5, 0.26, 7); fxb.fire(c.x, c.y + 0.8 * c.k, c.z, '#ffd84d', 12, 3, 0.2, 4); flash(c.k > 1.5 ? 'Boss down! 🏆' : c.t === 'zombie' ? 'Zombie down! 💥' : 'Knocked out! 💥'); if (c.portal) c.portal.alive--; if (c.portal && W8.on) W8.left--; }
+      if (c.hp > 0) Sound.play('pop');
+      if (c.hp <= 0) { c.on = false; c.me.visible = false; P.kos++; Sound.play('boom'); if (c.bh) addScore(c.bh.k.chase ? 5 : 0); fxb.fire(c.x, c.y + 0.8 * c.k, c.z, c.t === 'zombie' ? '#8ee05a' : '#ffffff', 26, 5, 0.26, 7); fxb.fire(c.x, c.y + 0.8 * c.k, c.z, '#ffd84d', 12, 3, 0.2, 4); flash(c.k > 1.5 ? 'Boss down! 🏆' : c.t === 'zombie' ? 'Zombie down! 💥' : 'Knocked out! 💥'); if (c.portal) c.portal.alive--; if (c.portal && W8.on) W8.left--; }
     }
     // friends playing with you (Studio "Play with friends")
     const peers = new Map();
@@ -1420,12 +1673,14 @@ void main(){
       for (const sp of spinners) sp.rotation.y += dt * 2.5;
       for (const tw of turners) tw.rotation.z += dt * 1.2;
       for (const s of movers) { const nx = s.ox + Math.sin(t * 1.2) * 2; s.dx = nx - s.me.position.x; s.me.position.x = nx; const hw = (s.bx.x1 - s.bx.x0) / 2; s.bx.x0 = nx - hw; s.bx.x1 = nx + hw; if (s.bx.o) s.bx.o.cx = nx; }
+      const aTalk = { c: null, d: 9 };
+      for (const a of actors) updActor(a, dt, aTalk);
       for (const s of vanishers) {
         const B = s.me.userData.base;
         if (s.timer > 0) { s.timer -= dt; const f = 0.85 + 0.15 * Math.max(0, s.timer / 0.8); s.me.scale.set(B[0] * f, B[1] * f, B[2] * f); if (s.timer <= 0) { s.on = false; s.me.visible = false; s.timer = -3; } }
         else if (!s.on) { s.timer += dt; if (s.timer >= 0) { s.on = true; s.me.visible = true; s.me.scale.set(B[0], B[1], B[2]); s.timer = 0; } }
       }
-      if (!P.won) {
+      if (!P.won && !P.over) {
         // input relative to the camera
         let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
         let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y;
@@ -1441,7 +1696,8 @@ void main(){
         jumpQ = false;
         if (atkQ) attack(); atkQ = false;
         P.vy -= (P.swim ? 9 : 30) * dt; if (P.vy < (P.swim ? -3 : -40)) P.vy = P.swim ? -3 : -40;
-        if (P.ground && P.ground.t === 'move' && P.ground.dx) P.x += P.ground.dx;
+        // ride moving things
+        if (P.ground && P.ground.dx) P.x += P.ground.dx; if (P.ground && P.ground.dz) P.z += P.ground.dz; if (P.ground && P.ground.dy) P.y += P.ground.dy;
         // move one axis at a time and stop at things
         const list = near(P.x - 2, P.y - 2, P.z - 2, P.x + 2, P.y + 3, P.z + 2);
         P.x += P.vx * dt; for (const b of list) if (P.vx && !b.o && side(b, P.x, P.y, P.z) && !stepUp(b, list)) { P.x = P.vx > 0 ? b.x0 - HW - 1e-4 : b.x1 + HW + 1e-4; P.vx = 0; touch(b.s, false); }
@@ -1459,15 +1715,16 @@ void main(){
           if (P.vy <= 0) { P.y = b.y1; P.vy = 0; P.ground = b.s; touch(b.s, true); } else { P.y = b.y0 - HH - 1e-4; P.vy = 0; touch(b.s, false); }
         }
         if (P.vy <= 0 && ramps.length) { const rh = rampFloor(P.x, P.z, P.y); if (rh != null) { P.y = rh; P.vy = 0; P.ground = { t: 'wedge' }; } }
-        if (P.y < -25) { if (combat) { flash('Ouch! Back to the checkpoint'); } respawn(); }
+        if (P.y < -25) die(combat ? 'Ouch! Back to the checkpoint' : '');
+        if (P.swim && !P.wasSwim && P.vy < -2) Sound.play('splash'); P.wasSwim = P.swim; if (P.tp > 0) P.tp -= dt;
         if (P.boost > 0) P.boost -= dt; if (P.hurt > 0) P.hurt -= dt; if (P.cd > 0) P.cd -= dt;
         // pick-ups
         for (const s of pickups) {
           if (!s.on) continue; const E = s.E;
           if (Math.abs(P.x - E.cx) < E.ex / 2 + 0.25 && Math.abs(P.z - E.cz) < E.ez / 2 + 0.25 && P.y < s.y + E.ey && P.y + HH > s.y) {
-            if (s.t === 'coin') { s.on = false; s.me.visible = false; P.coins++; fxb.fire(E.cx, s.y + E.ey / 2, E.cz, '#ffd84d', 16, 3.2, 0.2, 6); }
-            if (s.t === 'heart' && (P.hp < GM.hp || !combat)) { s.on = false; s.me.visible = false; P.hp = Math.min(GM.hp, P.hp + 2); flash('+2 ❤️'); fxb.fire(E.cx, s.y + E.ey / 2, E.cz, '#ff6fae', 18, 3, 0.24, 4); }
-            if (s.t === 'chest') { s.on = false; s.me.userData.lid.rotation.x = -1.1; P.coins += 5; flash('Treasure! +5 🪙'); fxb.fire(E.cx, s.y + E.ey, E.cz, '#ffd84d', 34, 5, 0.24, 8); }
+            if (s.t === 'coin') { s.on = false; s.me.visible = false; P.coins++; addScore(1); Sound.play('coin'); fxb.fire(E.cx, s.y + E.ey / 2, E.cz, '#ffd84d', 16, 3.2, 0.2, 6); }
+            if (s.t === 'heart' && (P.hp < GM.hp || !hpOn)) { s.on = false; s.me.visible = false; Sound.play('power'); P.hp = Math.min(GM.hp, P.hp + 2); flash('+2 ❤️'); fxb.fire(E.cx, s.y + E.ey / 2, E.cz, '#ff6fae', 18, 3, 0.24, 4); }
+            if (s.t === 'chest') { s.on = false; s.me.userData.lid.rotation.x = -1.1; P.coins += 5; addScore(5); Sound.play('magic'); flash('Treasure! +5 🪙'); fxb.fire(E.cx, s.y + E.ey, E.cz, '#ffd84d', 34, 5, 0.24, 8); }
           }
         }
         // shots
@@ -1488,7 +1745,7 @@ void main(){
         // characters: zombies chase you, fighters swing, bots turn to you and talk
         let talk = null, nd = 3.5;
         for (const c of chars) {
-          if (!c.on) continue;
+          if (!c.on || c.bh) continue;
           const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), dy = P.y - c.y, g = c.me.userData.char;
           if (c.t === 'bot') {
             if (d < 6) { let a = Math.atan2(dx, dz) - c.me.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); c.me.rotation.y += a * Math.min(1, dt * 6); }
@@ -1517,9 +1774,12 @@ void main(){
           }
           if (c.bar) { c.bar.scale.x = Math.max(0.02, c.hp / c.max); c.bar.position.x = -(1 - c.bar.scale.x) * 0.45; c.bar.quaternion.copy(cam.quaternion); c.bar.material.color.set(c.hitT > 0 ? '#ffffff' : c.hp / c.max > 0.4 ? '#2fbf71' : '#e63946'); }
         }
+        if (aTalk.c && aTalk.d < nd) talk = aTalk.c;
         if (talk) { bubble.textContent = talk.say; onScreen(talk.x, talk.y + 2.4 * talk.k, talk.z, bubble); } else bubble.style.display = 'none';
         if (combat && GM.type === 'fight' && enemiesAtStart && !enemiesLeft() && !P.won) win();
         if (GM.type === 'action' && !W8.on && enemiesAtStart && !enemiesLeft() && !P.won) win();
+        // time limit: run out of time (or survive it, if the maker chose that)
+        if (GM.tlimit && !P.won && (performance.now() - P.t0) / 1000 >= GM.tlimit) { if (GM.tmode === 'win') win(); else gameOver('Time is up! ⏰'); }
       }
       // you
       av.position.set(P.x, P.y, P.z);
@@ -1542,18 +1802,19 @@ void main(){
       const sd = sun.userData.dir; sun.position.set(P.x + sd.x * 50, P.y + sd.y * 50, P.z + sd.z * 50); sun.target.position.set(P.x, P.y, P.z);
       // hud
       const coinsTotal = pickups.filter(s => s.t === 'coin').length + pickups.filter(s => s.t === 'chest').length * 5;
-      $h('.zp-hp').textContent = combat ? '❤️'.repeat(Math.max(0, Math.min(P.hp, 10))) + (P.hp > 10 ? ` ${P.hp}` : '') : '';
-      $h('.zp-coins').textContent = coinsTotal ? `🪙 ${P.coins}` : '';
+      $h('.zp-hp').textContent = hpOn ? '❤️'.repeat(Math.max(0, Math.min(P.hp, 10))) + (P.hp > 10 ? ` ${P.hp}` : '') : '';
+      $h('.zp-coins').textContent = scoreOn ? `⭐ ${P.score}${GM.sgoal ? ' / ' + GM.sgoal : ''}` : coinsTotal ? `🪙 ${P.coins}` : '';
+      $h('.zp-lives').textContent = GM.lives ? `🧡 ×${Math.max(0, P.lives)}` : '';
       $h('.zp-goal').textContent = GM.type === 'race' && checksTotal ? `🚩 ${P.passed.size}/${checksTotal}` : W8.on ? `🌀 Wave ${W8.n}/${GM.waves}${W8.left > 0 ? ` · ${W8.left} left` : ''}` : combat && enemiesAtStart ? `💥 ${enemiesLeft()} left` : '';
-      $h('.zp-time').textContent = flashT > 0 ? flashTxt : P.won || GM.type === 'hangout' ? '' : `⏱ ${((performance.now() - P.t0) / 1000).toFixed(0)} s`;
+      $h('.zp-time').textContent = flashT > 0 ? flashTxt : P.won || P.over ? '' : GM.tlimit ? `⏳ ${Math.max(0, Math.ceil(GM.tlimit - (performance.now() - P.t0) / 1000))} s` : GM.type === 'hangout' ? '' : `⏱ ${((performance.now() - P.t0) / 1000).toFixed(0)} s`;
       if (flashT > 0) flashT -= dt;
       ren.render(scene, cam); raf = requestAnimationFrame(step);
     }
     cam.position.set(P.x, P.y + 4, P.z - 8);
     raf = requestAnimationFrame(step); setTimeout(() => cv.focus(), 50);
     return {
-      stop() { alive = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); document.removeEventListener('pointerlockchange', plc); if (document.pointerLockElement === cv) document.exitPointerLock(); ren.dispose(); host.replaceChildren(); host.classList.remove('zp-host'); },
-      state: () => ({ x: P.x, y: P.y, z: P.z, coins: P.coins, won: P.won, ground: !!P.ground, hp: P.hp, kos: P.kos, wave: W8.n, swim: P.swim }),
+      stop() { alive = false; Sound.stopMusic(); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); document.removeEventListener('pointerlockchange', plc); if (document.pointerLockElement === cv) document.exitPointerLock(); ren.dispose(); host.replaceChildren(); host.classList.remove('zp-host'); },
+      state: () => ({ x: P.x, y: P.y, z: P.z, coins: P.coins, won: P.won, over: P.over, score: P.score, lives: P.lives, open: [...chOn], ground: !!P.ground, hp: P.hp, kos: P.kos, wave: W8.n, swim: P.swim }),
       lock: on => { if (on !== undefined) setLock(on); return { lock, sens, face: P.face, yaw }; },
       chars: () => chars.map(c => ({ t: c.t, on: c.on, x: +c.x.toFixed(2), z: +c.z.toFixed(2), hp: c.hp })),
       press: (code, on) => { keys[code] = on; if (code === 'Space' && on) jumpQ = true; if (code === 'KeyF' && on) atkQ = true; },
@@ -1561,7 +1822,9 @@ void main(){
       angles: () => scene.children.filter(o => o.userData.block).map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
       net: () => ({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), face: +av.rotation.y.toFixed(2), spd: +Math.min(1, Math.hypot(P.vx, P.vz) / SPD).toFixed(2) }),
       peer, peerGone,
+      actors: () => actors.map(a => ({ k: Object.keys(a.k), x: +a.cx.toFixed(2), y: +a.y0.toFixed(2), z: +a.cz.toFixed(2), gone: a.gone, on: a.s.on, vis: a.me.visible, ry: +a.me.rotation.y.toFixed(3) })),
+      warp: (x, y, z) => { P.x = x; P.y = y; P.z = z; P.vx = P.vy = P.vz = 0; },
     };
   }
-  window.ZanyPlay = { SKY, SKY_NAMES, FOGS, FOG_NAMES, WEATHER, PATTERNS, QKEY, quality, tick, weather, emitter, ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { BEHAVIORS, BH_MAX, CH_NAMES, CH_COLORS, cleanBh, bhDefault, canBh, canMoveBh, SOUNDS, MUSIC, Sound, SKY, SKY_NAMES, FOGS, FOG_NAMES, WEATHER, PATTERNS, QKEY, quality, tick, weather, emitter, ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();

@@ -508,6 +508,39 @@ window.ZanyStudio = (function () {
     } catch (e) { log('Couldn’t draw the library pictures: ' + (e && e.message || e), 'warn'); }
     thumbsBusy = false;
   }
+  // ---- behaviors: what a thing does in the game, no code needed ----
+  const BHL = { spin: { y: '↻ Like a top', x: '⤵ Flip over', z: '↺ Cartwheel' }, slide: { x: '↔ Sideways', z: '↕ Forward', y: '⬆ Up and down' }, door: { 'slides up': '⬆ Slides up', disappears: '💨 Disappears', appears: '✨ Appears' } };
+  function behaviorsSec(b, pr, setPr, sec) {
+    const Z = P(), BH = Z.BEHAVIORS, list = Array.isArray(pr.bh) ? pr.bh : [];
+    const setBh = (nl, what) => setPr('bh', nl.length ? nl : undefined, what);
+    const cards = list.filter(x => BH[x.k]).map((x, i) => {
+      const B = BH[x.k];
+      const upd = (key, v, label) => { const nl = list.map(o => ({ ...o })); nl[i][key] = v; setBh(nl, `${B.name} (${label}):`); };
+      const ctrls = B.p.map(([key, label, a, b2, d]) => {
+        let c;
+        if (Array.isArray(a) && key === 'ch') c = h('div', { class: 'st-seg st-chs' }, ...a.map(v => h('button', { type: 'button', 'aria-pressed': String(x[key] === v), title: Z.CH_NAMES[v], style: v ? `--ch:${Z.CH_COLORS[v]}` : '', onclick: () => upd(key, v, label) }, v ? Z.CH_NAMES[v].split(' ')[0] : 'None')));
+        else if (Array.isArray(a) && key === 'snd') {
+          const s = h('select', { 'aria-label': label }, ...a.map(v => { const o = h('option', { value: v, text: Z.SOUNDS[v] }); if (v === x[key]) o.selected = true; return o; }));
+          s.addEventListener('change', () => { Z.Sound.play(s.value); upd(key, s.value, label); });
+          c = h('div', { class: 'st-bhrow' }, s, h('button', { class: 'st-tb', type: 'button', 'aria-label': 'Hear it', onclick: () => Z.Sound.play(s.value) }, '▶'));
+        } else if (Array.isArray(a)) c = h('div', { class: 'st-seg' }, ...a.map(v => h('button', { type: 'button', 'aria-pressed': String(x[key] === v), onclick: () => upd(key, v, label) }, (BHL[x.k] && BHL[x.k][v]) || String(v))));
+        else if (a === 'text') { const ti = h('input', { type: 'text', maxlength: '80', class: 'st-text', 'aria-label': label }); ti.value = x[key] || ''; ti.addEventListener('change', () => upd(key, Z.sayText(ti.value) || b2, label)); c = ti; }
+        else {
+          const r = h('input', { type: 'range', min: String(a), max: String(b2), step: '1', 'aria-label': label }), v = h('b', { text: String(x[key]) }); r.value = String(x[key]);
+          r.addEventListener('input', () => { v.textContent = r.value; }); r.addEventListener('change', () => upd(key, +r.value, label));
+          c = h('div', { class: 'st-range' }, r, v);
+        }
+        return h('label', { class: 'st-bhp' }, h('span', { text: label }), c);
+      });
+      return h('div', { class: 'st-bh', 'data-k': x.k },
+        h('div', { class: 'st-bhh' }, h('b', { text: `${B.icon} ${B.name}` }), h('button', { class: 'st-tb cd-sm', type: 'button', 'aria-label': 'Remove ' + B.name, title: 'Remove', onclick: () => setBh(list.filter((_, j) => j !== i), 'Removed a behavior from') }, '✕')),
+        h('small', { class: 'st-bhb', text: B.blurb }), ...ctrls);
+    });
+    const avail = Object.keys(BH).filter(k => !list.some(o => o.k === k) && (!BH[k].move || Z.canMoveBh(b[3])));
+    const add = h('select', { id: 'st-bhadd', class: 'st-bhadd', 'aria-label': 'Add a behavior' }, h('option', { value: '', text: '＋ Add a behavior…' }), ...avail.map(k => h('option', { value: k, text: `${BH[k].icon} ${BH[k].name}` })));
+    add.addEventListener('change', () => { if (add.value) setBh([...list, Z.bhDefault(add.value)], `Added “${BH[add.value].name}” to`); });
+    return sec('Behaviors', ...(list.length ? [] : [h('p', { class: 'st-tip', text: 'Make it do something when you play: spin, float, chase, give points, open doors, talk…' })]), ...cards, list.length < Z.BH_MAX ? add : h('small', { class: 'st-tip', text: 'Up to 4 behaviors on one thing.' }));
+  }
   // ---- properties (inspector) ----
   const MATS = [['', 'Normal'], ['shiny', 'Shiny'], ['metal', 'Metal'], ['matte', 'Matte'], ['glass', 'Glass'], ['glow', 'Glow'], ['neon', 'Neon']];
   function insp() {
@@ -546,6 +579,8 @@ window.ZanyStudio = (function () {
       if (P().canHide(b[3])) opts.push(tog('Shows in the game', !pr.hide, on => setPr('hide', on ? undefined : true, on ? 'Visible:' : 'Hidden in game:'), 'st-ivis'));
       opts.push(tog('Casts a shadow', !pr.ns, on => setPr('ns', on ? undefined : true, 'Shadow:'), 'st-ishadow'));
       rows.push(sec('In the game', ...opts));
+
+      if (P().canBh(b[3])) rows.splice(5, 0, behaviorsSec(b, pr, setPr, sec));
       if (b[3] === 'bot') { const ti = h('input', { type: 'text', maxlength: '80', class: 'st-text', 'aria-label': 'What the bot says' }); ti.value = b[6] || ''; ti.addEventListener('change', () => edit(nb => { nb[6] = P().sayText(ti.value) || 'Hi!'; }, 'Bot words:')); rows.push(sec('Bot says', ti)); }
       rows.push(h('div', { class: 'st-iacts' }, h('button', { class: 'st-tb', type: 'button', onclick: dupSel, title: 'Ctrl+D' }, '⧉ Duplicate'), h('button', { class: 'st-tb', type: 'button', onclick: focusSel, title: 'F' }, '◎ Focus'), h('button', { class: 'st-tb st-danger', type: 'button', onclick: delSel, title: 'Delete' }, '🗑 Delete')));
       box.replaceChildren(h('h3', { class: 'st-ph', text: 'Properties' }), ...rows);
@@ -727,7 +762,8 @@ window.ZanyStudio = (function () {
         rows.push(h('h4', { text: 'Game type' }), chips(Object.keys(G), g.type, k => { g.type = k; }, k => `${G[k].icon} ${G[k].name}`), h('p', { class: 'note', text: G[g.type].blurb }));
         if (combat()) rows.push(h('h4', { text: 'Weapon' }), chips(Object.keys(P().WEAPONS), g.weapon, k => { g.weapon = k; }, k => P().WEAPONS[k]));
         rows.push(h('h4', { text: 'Balance' }));
-        const show = ['speed', 'jump'].concat(combat() ? ['hp', 'dmg', 'rate', 'range', 'ehp', 'edmg', 'espeed'] : []).concat(g.type === 'action' ? ['waves'] : []);
+        const hpBh = world.blocks.some(b => b[8] && b[8].bh && b[8].bh.some(x => x.k === 'hurt' || x.k === 'chase' || x.k === 'heal'));
+        const show = ['speed', 'jump'].concat(combat() ? ['hp', 'dmg', 'rate', 'range', 'ehp', 'edmg', 'espeed'] : hpBh ? ['hp'] : []).concat(g.type === 'action' ? ['waves'] : []);
         for (const k of show) {
           const [, lo, hi] = P().KNOBS[k], v = h('b', { text: String(g[k]) });
           const r = h('input', { type: 'range', min: String(lo), max: String(hi), step: '1', 'aria-label': KN[k] }); r.value = String(g[k]);
@@ -735,6 +771,14 @@ window.ZanyStudio = (function () {
           rows.push(h('label', { class: 'st-knob' }, h('span', { text: KN[k] }), r, v));
         }
         rows.push(h('button', { class: 'chip', onclick: () => { const d = P().cleanGame(null), t = TEMPLATES[g.type]().game; for (const k in P().KNOBS) g[k] = k in t ? t[k] : d[k]; draw(); } }, '↺ Normal balance'));
+        rows.push(h('h4', { text: 'Rules' }));
+        const rule = (label, list, cur, set, name) => rows.push(h('div', { class: 'st-rule' }, h('span', { text: label }), chips(list, cur, set, name)));
+        rule('🧡 Lives', [0, 1, 3, 5, 9], g.lives || 0, k => { if (k) g.lives = k; else delete g.lives; }, k => k ? String(k) : '∞ Endless');
+        rule('⭐ Score to win', [0, 5, 10, 20, 50, 100], g.sgoal || 0, k => { if (k) g.sgoal = k; else delete g.sgoal; }, k => k ? String(k) : 'Off');
+        rule('⏳ Time limit', [0, 30, 60, 120, 180, 300], g.tlimit || 0, k => { if (k) g.tlimit = k; else delete g.tlimit; }, k => !k ? 'Off' : k < 60 ? k + ' s' : k / 60 + ' min');
+        if (g.tlimit) rule('When time runs out', ['lose', 'win'], g.tmode === 'win' ? 'win' : 'lose', k => { if (k === 'win') g.tmode = 'win'; else delete g.tmode; }, k => k === 'win' ? '🏆 You win (survive!)' : '💀 Game over');
+        rows.push(h('p', { class: 'note', text: 'Score: coins give 1, chests 5, and things with the ⭐ Collectible behavior give their points.' }));
+        rows.push(h('h4', { text: 'Music' }), chips(Object.keys(P().MUSIC), g.music || 'none', k => { if (k === 'none') { delete g.music; P().Sound.stopMusic(); } else { g.music = k; P().Sound.unlock(); P().Sound.music(k); } }, k => P().MUSIC[k]));
       } else if (tab === 'weapon') {
         rows.push(h('h4', { text: 'Weapon' }), chips(Object.keys(P().WEAPONS), g.weapon, k => { g.weapon = k; }, k => P().WEAPONS[k]));
         if (g.weapon !== 'none') {
@@ -761,6 +805,7 @@ window.ZanyStudio = (function () {
     const dl = h('dialog', { class: 'confirm st-setd' }, h('h3', { text: '⚙️ Game settings' }), tabs, h('div', { class: 'st-setwrap' }, cv, body), h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
     dl.addEventListener('close', () => {
       if (pr) { cancelAnimationFrame(pr.raf); pr.ren.dispose(); }
+      P().Sound.stopMusic();
       world.game = P().cleanGame(g); dirty = true; autosave(); resetScene(); tools(); insp(); log('Game settings changed.'); setTimeout(() => dl.remove(), 0);
     });
     document.body.append(dl); dl.showModal(); draw();
