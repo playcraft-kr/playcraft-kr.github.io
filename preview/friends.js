@@ -332,7 +332,7 @@ async function renderSwitches(site) {
     sw('Chat', 'Sending messages. Off = friends stay friends and can read old messages, but nobody can send.', site.chat_on, v => ACC.adminSetFriendsSite(null, v)),
     d ? h('p', { class: 'note', text: `Last changed ${d}${site.updated_by ? ' by ' + site.updated_by : ''}.` }) : '',
     h('h3', { class: 'hist-h', text: 'One player' }),
-    h('p', { class: 'note', text: 'Allow or deny friends for one player, or pause their chat. Deny always wins. Allow lets a 13+ player in even if a parent turned it off; for under 13 the parent’s switch must still be on.' }),
+    h('p', { class: 'note', text: 'Allow or deny friends for one player, or pause their chat. Deny always wins. Allow opens friends and chat for that player even if the parent switch is off (under 13 too: only press it when you have the parent’s OK).' }),
     inp, list);
   drawPlayers(list);
 }
@@ -343,7 +343,7 @@ async function drawPlayers(list) {
   const seg = (r, label, cur, opts, act) => h('span', { class: 'seg', role: 'group', 'aria-label': `${label} for ${r.nickname}` }, h('small', { class: 'note', text: label + ' ' }),
     ...opts.map(([v, t]) => h('button', { class: 'btn ghost tiny' + (cur === v ? ' on' : ''), 'aria-pressed': String(cur === v), onclick: async () => {
       if (cur === v) return;
-      if (!(await ask(`${label} for ${r.nickname}: ${t}?`))) return;
+      if (!(await ask(`${label} for ${r.nickname}: ${t}?${label === 'Friends' && v === 'allow' && r.age != null && r.age < 13 ? `\n\n${r.nickname} is under 13. Only allow if you have the parent’s OK.` : ''}`))) return;
       try { await act(v); toast('Done.'); } catch { toast('Couldn’t change it.'); }
       drawPlayers(list);
     } }, t)));
