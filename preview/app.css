@@ -948,7 +948,7 @@ body.st-linking #st-canvas,body.st-linking #st-canvas canvas{cursor:crosshair}.s
 @media (max-width:1180px){.st-cd{grid-template-columns:260px minmax(0,1fr) minmax(0,1fr)}}
 @media (max-width:980px){
   .st-cd{display:flex;flex-direction:column;height:auto}
-  .cd-run{order:1;height:60vh;min-height:340px;border-left:0}.cd-echo{order:2;height:420px;border-right:0;border-top:1px solid var(--ln)}.cd-code{order:3;height:420px;border-top:1px solid var(--ln)}
+  .cd-run{order:1;height:74vh;min-height:380px;border-left:0}.cd-run .cd-con{height:80px}.cd-echo{order:2;height:420px;border-right:0;border-top:1px solid var(--ln)}.cd-code{order:3;height:420px;border-top:1px solid var(--ln)}
   .cd-keys{display:none}
   .cd-code{height:480px}.cd-meter small{display:none}
 }

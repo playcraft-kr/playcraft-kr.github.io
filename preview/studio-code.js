@@ -480,7 +480,7 @@ function myCode(game) {
   function drawChat(extra) {
     const box = $('#cd-msgs'); if (!box || !cur) return;
     const items = cur.chat.map(m => h('div', { class: 'cd-msg cd-' + (m.who === 'me' ? 'me' : 'bot') }, m.who === 'echo' ? h('span', { class: 'cd-av', 'aria-hidden': 'true', text: '🤖' }) : null, h('p', { text: m.text })));
-    if (!cur.chat.length) items.push(h('div', { class: 'cd-msg cd-bot' }, h('span', { class: 'cd-av', 'aria-hidden': 'true', text: '🤖' }), h('p', { text: E().helpText(false) })));
+    if (!cur.chat.length) items.push(h('div', { class: 'cd-msg cd-bot' }, h('span', { class: 'cd-av', 'aria-hidden': 'true', text: '🤖' }), h('p', { text: (E().welcome || E().helpText)(/^ko/i.test(navigator.language || '')) })));
     if (extra && extra.gallery || !cur.code && !(extra && extra.chips)) items.push(h('div', { class: 'cd-gal' }, ...E().GAL.map(([ic, ko, en, q]) => h('button', { type: 'button', class: 'cd-gi', title: 'Make a ' + en + ' game', onclick: () => send(extra && extra.K ? ko + ' 만들어줘' : 'make a ' + q + ' game') }, h('span', { text: ic }), h('small', { text: extra && extra.K ? ko : en })))));
     const rec = isEngine(cur) ? recipeOf(cur) : null;
     const ch = (extra && extra.chips) || (rec ? E().chips3(rec, false) : cur.code ? E().editChips(false) : null);
@@ -513,6 +513,7 @@ function myCode(game) {
       if (eng) setFile('recipe.json', rj, text.slice(0, 40));
       else { setProject({ code: shell(r.recipe.title, r.recipe.lang), files: [{ n: 'recipe.json', c: rj }, { n: 'my-code.js', c: MYCODE(K) }, { n: 'engine.js', lib: 'engine.js' }, { n: 'avatar.js', lib: 'avatar.js' }] }, text.slice(0, 40)); showTab('recipe.json'); }
       cur.params = null; nameFrom(r.recipe.title); run();
+      if (r.newGame && innerWidth <= 760) setTimeout(() => { const g = $('.cd-run'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 900); // phone: show the new game; the reply is just below
     } else if (r.code) {
       if (eng) setProject({ code: r.code, files: null }, text.slice(0, 40)); else setFile('index.html', r.code, text.slice(0, 40));
       if (tab !== 'index.html') showTab('index.html');

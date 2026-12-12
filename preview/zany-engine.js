@@ -480,7 +480,7 @@ function start(THREE, recipe, mine) {
   function screen(html, buttons) {
     if (scr) scr.remove(); scr = el('div', 'ze-scr'); var card = el('div', 'ze-card', html); scr.appendChild(card);
     (buttons || []).forEach(function (b) { var x = el('button', 'ze-big' + (b.alt ? ' alt' : ''), esc(b.t)); x.onclick = function (e) { e.stopPropagation(); AU.unlock(); AU.play('click'); b.f(); }; card.appendChild(x); });
-    ui.appendChild(scr); var f = card.querySelector('.ze-big') || card.querySelector('button'); if (f && !touch) setTimeout(function () { try { f.focus(); } catch (e) {} }, 50);
+    ui.appendChild(scr); var f = card.querySelector('.ze-big') || card.querySelector('button'); if (f && !touch) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 50);
     return card;
   }
   function closeScreen() { if (scr) { scr.remove(); scr = null; } }

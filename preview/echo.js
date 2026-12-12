@@ -635,6 +635,11 @@ function clean(s) { return String(s || '').replace(/https?:\/\/\S+/g, '(link rem
 
 function chips(K) { return K ? ['밤의 도시 좀비 총 게임 만들어줘', '사탕 나라 장애물 점프 게임 만들어줘', '카트 레이싱 게임 만들어줘', '우주 뱀 게임 만들어줘'] : ['make a zombie gun game in a city at night', 'make a candy obby game', 'make a kart racing game', 'make a space snake game']; }
 function editChips(K) { return K ? ['더 빠르게', '더 느리게', '빨간색으로 바꿔', '우주 테마로 바꿔'] : ['make it faster', 'make it slower', 'make it red', 'make it a space theme']; }
+// the first thing a kid sees: short, friendly, points at the cards
+function welcome(K) {
+  return SAY(K, '안녕, 나는 에코야! 아래에서 게임을 하나 고르거나, 만들고 싶은 게임을 말해 줘.\n예: "밤의 좀비 게임", "레벨 5개짜리 사탕 장애물 점프", "농구 게임"\n다 만들면 "보스 넣어줘", "더 어렵게"처럼 말로 바꿀 수 있어!',
+    'Hi, I\'m Echo! Tap a game below, or tell me what to make.\nLike: "a zombie game at night", "a candy obby with 5 levels", "basketball"\nThen just say what to change: "add a boss", "make it harder"!');
+}
 function helpText(K) {
   return SAY(K,
     '저는 에코예요! 같이 게임을 만들어요. 🎮\n• 3D 게임: "밤의 도시 좀비 총 게임", "사탕 나라 장애물 점프", "카트 레이싱", "타워 디펜스", "우주선 슈팅"\n• 그다음 "보스 추가해", "더블 점프", "레벨 5개", "팀원 봇 3명", "네온 모습으로"처럼 말하면 바꿔요.\n• 2D 게임: "우주 뱀 게임 만들어줘"처럼 말해도 돼요.\n• 만든 뒤에는 "더 빠르게", "더 느리게", "파란색으로", "바다 테마로", "이름을 별똥별로 바꿔" 같은 말로 고칠 수 있어요.\n• 코드는 가운데에서 직접 고쳐도 돼요. ▶ 실행을 누르면 바로 반영돼요.\n• 더 어려운 부탁은 "똑똑한 에코"를 켜면 할 수 있어요(이 컴퓨터에 한 번 내려받아요).',
@@ -684,7 +689,7 @@ function describe3(r, K) {
   out.push((K ? '종류: ' : 'Kind: ') + (r.goal === 'adventure' ? (K ? '보석 모험 (보스 있음)' : 'platform adventure with a boss') : r.goal === 'wall' ? (K ? '벽 쌓고 지키기' : 'build walls and defend') : r.goal === 'trial' ? (K ? '파쿠르 타임 어택' : 'parkour time trial') : r.goal === 'soccer' ? (K ? '축구' : 'soccer') : r.goal === 'basketball' ? (K ? '농구' : 'basketball') : r.goal === 'escape' ? (K ? '미로 탈출' : 'maze escape') : N('genre', r.genre)));
   out.push((K ? '맵: ' : 'Map: ') + N('map', r.map) + (r.time !== 'day' ? ' · ' + (K ? { night: '밤', sunset: '노을' }[r.time] : r.time) : '') + (r.look !== 'normal' ? ' · ' + r.look : ''));
   if (r.genre === 'blaster' && r.goal !== 'soccer' && r.goal !== 'basketball' || r.genre === 'defense') out.push((K ? '적: ' : 'Enemies: ') + N('enemy', r.enemy) + (r.boss ? (K ? ' + 보스' : ' + boss') : ''));
-  if (r.genre === 'blaster' && r.goal !== 'soccer' && r.goal !== 'basketball') out.push((K ? '무기: ' : 'Weapons: ') + (r.goal === 'escape' && !r.armed && r.weapons.join() === 'blaster' ? (K ? '없음 (도망쳐요!)' : 'none (run!)') : r.weapons.join(', ')));
+  if (r.genre === 'blaster' && r.goal !== 'soccer' && r.goal !== 'basketball') out.push((K ? '무기: ' : 'Weapons: ') + (r.goal === 'escape' && !r.armed && r.weapons.join() === 'blaster' ? (K ? '없음 (도망쳐요!)' : 'none (run!)') : r.weapons.map(w => K ? ({ blaster: '블래스터', shotgun: '산탄총', laser: '레이저', rocket: '로켓', freeze: '얼음 광선', sword: '검' }[w] || w) : w).join(', ')));
   if (r.bots) out.push((K ? '팀원 ' : 'Teammates: ') + r.bots);
   if (r.goal === 'soccer' || r.goal === 'basketball' || r.genre === 'racer') out.push((K ? '상대 ' : 'Rivals: ') + r.rivals);
   out.push(r.levels ? (K ? '레벨 ' + r.levels + '개' : r.levels + ' levels') : (K ? '끝없는 모드' : 'endless'));
@@ -706,7 +711,7 @@ function reply(text, st) {
   if (/^(?:thanks?|thank you|thx|ty|고마워|감사|땡큐)/i.test(t)) return { say: SAY(K, '천만에요! 또 바꾸고 싶은 게 있으면 말해 줘요. 🙌', 'You\'re welcome! Tell me if you want to change anything else. 🙌'), chips: st.code ? editChips(K) : chips(K) };
   // ---- 3D games (Zany Engine) ----
   if (st.recipe && /\b(?:name ideas?|ideas? for (?:a|the) name|suggest (?:a )?names?|what should i call it|good names?|description|describe it for|help me publish|publish)\b|이름\s*(?:추천|지어|뭐로|아이디어)|설명\s*(?:써|만들|추천)|올리고\s*싶|출시|발표/i.test(t) && !/\b(?:call it|name it)\b/i.test(t)) {
-    const pb = pub3(st.recipe); return { say: (K ? '📝 이름 아이디어: ' : '📝 Name ideas: ') + pb.names.map(n => '“' + n + '”').join(', ') + '\n' + (K ? '설명: ' : 'Description: ') + pb.desc + '\n' + (K ? '마음에 드는 이름을 누르면 바꿔요. 📤 올리기를 누르면 표지 그림과 이 설명이 같이 가요.' : 'Tap a name to use it. Press 📤 Publish and the cover picture and this description go with it.'), chips: pb.names.map(n => (K ? '이름을 "' + n + '"로 바꿔' : 'call it ' + n)), K }; }
+    const pb = pub3(st.recipe); return { say: (K ? '📝 이름 아이디어: ' : '📝 Name ideas: ') + pb.names.map(n => '“' + n + '”').join(', ') + '\n' + (K ? '설명: ' : 'Description: ') + pb.desc + '\n' + (K ? '마음에 드는 이름을 누르면 바꿔요. 📤 올리기를 누르면 표지 그림과 이 설명이 같이 가요.' : 'Tap a name to use it. Press 📤 Publish and the cover picture and this description go with it.'), chips: pb.names.map(n => (K ? '이름을 "' + n + '"' + (((c0 => c0 >= 0xAC00 && c0 <= 0xD7A3 && (c0 - 0xAC00) % 28 && (c0 - 0xAC00) % 28 !== 8)(n.charCodeAt(n.length - 1))) ? '으로' : '로') + ' 바꿔' : 'call it ' + n)), K }; }
   // "make my own enemy: a purple slime that jumps" → recipe.myEnemy
   const me3 = /\b(?:my own|custom|new|design (?:a|my)|make (?:a|my) (?:own )?)\s*(?:enemy|enemies|monster|monsters|bad ?guys?|baddies?|villain)\b|내\s*(?:가\s*만든\s*)?(?:적|몬스터)|(?:적|몬스터)\s*(?:을|를)?\s*(?:직접\s*)?만들/i.test(t);
   if (me3 && st.recipe) {
@@ -1233,11 +1238,11 @@ function say3new(p) {
   const what = r.goal === 'adventure' ? (K ? '3D 보석 대모험' : 'a 3D platform adventure') : r.goal === 'wall' ? (K ? '3D 벽 쌓기 생존 게임' : 'a 3D build-a-wall survival game') : r.goal === 'trial' ? (K ? '3D 파쿠르 타임 어택' : 'a 3D parkour time trial') : r.goal === 'basketball' ? (K ? '3D 농구 게임' : 'a 3D basketball game') : r.goal === 'soccer' ? (K ? '3D 축구 게임' : 'a 3D soccer game') : r.goal === 'escape' ? (K ? '3D 미로 탈출 게임' : 'a 3D maze escape game') : { blaster: K ? '3D 블래스터 게임' : 'a 3D blaster game', obby: K ? '3D 장애물 점프 게임' : 'a 3D obby (jump course)', racer: K ? '3D 카트 레이싱' : 'a 3D kart race', defense: K ? '3D 타워 디펜스' : 'a 3D tower defense game', space: K ? '3D 우주선 슈팅' : 'a 3D space shooter' }[r.genre];
   const how = r.goal === 'adventure' ? (K ? ' 💎 보석을 모으고, 옆에 반투명한 발판에 숨은 ⭐ 비밀 별을 찾아요. 끝에는 👑 보스가 기다려요. 쏘기는 클릭이나 F!' : ' Grab 💎 gems and look for secret ⭐ stars on the see-through side platforms. A 👑 boss waits at the end. Shoot with click or F!') : r.goal === 'wall' ? (K ? ' 가운데 💎 크리스탈을 지켜요. 웨이브 사이 쌓기 시간에 B(폰은 🧱 버튼)로 벽을 놓아요. 벽에 대고 또 누르면 나무 → 돌 → 포탑 🗼! 적은 벽을 부수려고 해요!' : ' Keep the 💎 crystal in the middle safe. In build time between waves, press B (or 🧱 on a phone) to place walls. Press B on a wall again: wood → stone → turret 🗼. Enemies chew through walls!') : r.goal === 'trial' ? (K ? ' 3, 2, 1, 출발! 떨어지면 3초가 더해져요. 목표 시간보다 빨리 들어오면 금메달!' : ' 3, 2, 1, GO! Falling adds 3 seconds. Beat the target time for gold!') : r.goal === 'basketball' ? (K ? ` 우리 팀 ${(r.bots || 0) + 1}명 대 상대 ${r.rivals}명! 공에 닿으면 드리블, 빨간 골대를 보고 클릭이나 F로 슛. 멀리서 넣으면 3점!` : ` Your team of ${(r.bots || 0) + 1} against ${r.rivals}! Run into the ball to dribble, face the red hoop and click or press F to shoot. Long shots count 3!`) : r.goal === 'soccer' ? (K ? ` 우리 팀 ${(r.bots || 0) + 1}명 대 상대 ${r.rivals}명! 공에 닿으면 몰고, 클릭이나 F로 차요. 빨간 골대에 골을 넣어요.` : ` Your team of ${(r.bots || 0) + 1} against ${r.rivals}! Run into the ball to dribble, click or F to kick. Score in the red goal.`) : r.goal === 'escape' ? (K ? ' 미로에서 🔑 열쇠를 모두 모으고 🚪 출구로 가요. 괴물에게 닿으면 다쳐요!' : ' Find every 🔑 key in the maze, then reach the 🚪 exit. Don\'t let the monsters touch you!') : '';
   const extra = how + (p.said.length ? (K ? ' 넣은 것: ' : ' With: ') + p.said.join(', ') + '.' : '') + notes3(p);
-  return K ? `"${r.title}"${josa(r.title) === '을' ? '을' : '를'} 만들었어요! ${what}${ieyo(what)}.${extra} ▶ 시작을 눌러 해 보세요. 바꾸고 싶은 걸 말해 주면 recipe.json만 바꿔서, 직접 고친 코드는 그대로 남아요.`
-    : `I made "${r.title}", ${what}!${extra} Press ▶ Play to try it. Tell me what to change: I only change recipe.json, so code you typed yourself stays.`;
+  return K ? `"${r.title}"${josa(r.title) === '을' ? '을' : '를'} 만들었어요! ${what}${ieyo(what)}.${extra} ▶ 시작을 눌러 해 보세요! 바꾸고 싶은 건 말로 하거나 아래 버튼을 눌러요.`
+    : `I made "${r.title}", ${what}!${extra} Press ▶ Play to try it! Tell me what to change, or tap a button below.`;
 }
 const notes3 = e => e.note && e.note.length ? ' ' + e.note.join(' ') : '';
 function say3edit(e) { if (e.same) return e.K ? `이미 그렇게 되어 있어요: ${e.said.join(', ')}. 다른 걸 바꿔 볼까요?` : `It's already like that: ${e.said.join(', ')}. Want to change something else?`; return e.K ? `바꿨어요: ${e.said.join(', ')}.${notes3(e)} 오른쪽에서 다시 해 보세요!` : `Changed: ${e.said.join(', ')}.${notes3(e)} Try it on the right!`; }
 
-return { GAL, reply, pick, build, tune, speedOf, world, smart, clean, chips, editChips, helpText, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
+return { GAL, reply, pick, build, tune, speedOf, world, smart, clean, chips, editChips, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
 })();
