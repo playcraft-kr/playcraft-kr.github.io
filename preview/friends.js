@@ -367,14 +367,23 @@ async function renderAdmin() {
   const d = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   document.getElementById('adm-fr').replaceChildren(...(rows.length ? rows.map(r => h('li', {},
     h('span', { class: 't' }, `${r.reporter} reported ${r.target}`,
-      h('small', { text: `${d(r.created_at)} · reason: ${r.reason}` }),
-      r.message_text ? h('small', { class: 'fr-quote', text: `message: “${r.message_text}”` }) : null),
+      h('small', { text: `${d(r.created_at)} · ${r.room ? `in the game chat of ${(r.room || '').slice(2)} · ` : ''}reason: ${r.reason}` }),
+      r.message_text ? h('small', { class: 'fr-quote', text: `message: “${r.message_text}”${r.game_msg_hidden ? ' (hidden)' : ''}` }) : null,
+      r.target_muted_until ? h('small', { text: `${r.target} is muted in game chats until ${d(r.target_muted_until)}` }) : null),
+    r.game_msg_id ? h('button', { class: 'btn ghost tiny', onclick: async () => {
+      try { await ACC.adminGameChatHide(r.game_msg_id, !r.game_msg_hidden); toast(r.game_msg_hidden ? 'Message shown again.' : 'Message hidden.'); } catch { toast('Couldn’t change it.'); } renderAdmin();
+    } }, r.game_msg_hidden ? 'Show message' : 'Hide message') : null,
+    r.room && canPause && ACC.adminGameChatMute ? h('button', { class: 'btn ghost tiny', onclick: async () => {
+      const off = !!r.target_muted_until;
+      if (!(await ask(off ? `Let ${r.target} chat in games again?` : `Mute ${r.target} in every game chat for 1 day?`))) return;
+      try { await ACC.adminGameChatMute(r.target_id, off ? 0 : 1440); toast('Done.'); } catch { toast('Couldn’t change it.'); } renderAdmin();
+    } }, r.target_muted_until ? 'Unmute in games' : 'Mute in games 1 day') : null,
     !canPause ? null : h('button', { class: 'btn ghost tiny', onclick: async () => {
       const to = !r.target_chat_paused;
       if (!(await ask(`${to ? 'Pause' : 'Turn back on'} chat for ${r.target}?`))) return;
       try { await ACC.adminSetChatPaused(r.target_id, to); toast('Done.'); } catch { toast('Couldn’t change it.'); } renderAdmin();
     } }, r.target_chat_paused ? 'Turn chat back on' : 'Pause their chat'),
-    h('button', { class: 'btn ghost tiny', onclick: async () => {
+    r.room ? null : h('button', { class: 'btn ghost tiny', onclick: async () => {
       if (!(await ask(`End the friendship between ${r.reporter} and ${r.target}?`))) return;
       try { await ACC.adminRemoveFriendship(r.reporter_id, r.target_id); toast('Friendship ended.'); } catch { toast('Couldn’t do that.'); }
     } }, 'End friendship'),

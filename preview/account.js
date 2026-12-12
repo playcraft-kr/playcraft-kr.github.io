@@ -167,6 +167,17 @@ const Account = {
   async adminReportDone(id) { const { error } = await sb.rpc('admin_report_done', { p_id: id }); if (error) throw error; },
   async adminRemoveFriendship(x, y) { const { error } = await sb.rpc('admin_remove_friendship', { p_x: x, p_y: y }); if (error) throw error; },
   async adminSetChatPaused(id, paused) { const { error } = await sb.rpc('admin_set_chat_paused', { p_user: id, p_paused: !!paused }); if (error) throw error; },
+  // ---- chat on every game page (supabase/057). gameChatList() is null until 057 is run, and the game page then hides the chat. ----
+  async gameChatList(room) {
+    if (!sb) return null;
+    const { data, error } = await sb.rpc('game_chat_list', { p_room: room });
+    if (error) { if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) return null; throw error; }
+    return data || null;
+  },
+  async gameChatSend(room, body, preset) { const { data, error } = await sb.rpc('game_chat_send', { p_room: room, p_body: body == null ? null : body, p_preset: preset == null ? null : preset }); if (error) throw error; return data || { ok: false }; },
+  async gameChatReport(id, reason) { const { data, error } = await sb.rpc('game_chat_report', { p_msg: id, p_reason: reason }); if (error) throw error; return data; },
+  async adminGameChatHide(id, hidden) { const { error } = await sb.rpc('admin_game_chat_hide', { p_id: id, p_hidden: !!hidden }); if (error) throw error; },
+  async adminGameChatMute(id, minutes) { const { error } = await sb.rpc('admin_game_chat_mute', { p_user: id, p_minutes: minutes | 0 }); if (error) throw error; },
   // ---- level 3 switches for friends and chat (supabase/055). These throw until 055 is run, and the Admin page then hides them. ----
   async adminFriendsSite() { const { data, error } = await sb.rpc('admin_friends_site'); if (error) throw error; return data || null; },
   async adminSetFriendsSite(friends, chat) { const { error } = await sb.rpc('admin_set_friends_site', { p_friends: friends == null ? null : !!friends, p_chat: chat == null ? null : !!chat }); if (error) throw error; },

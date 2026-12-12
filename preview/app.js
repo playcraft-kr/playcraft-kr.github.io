@@ -337,7 +337,7 @@ function route() {
   let dec; try { dec = decodeURIComponent(raw); } catch { dec = raw; }
   const [p0, ...rest] = dec.split('/');
   const arg = rest.join('/');
-  if (p0 !== 'game') stopGame();
+  if (p0 !== 'game') { stopGame(); if (window.GameChat) window.GameChat.hide(); }
   if (p0 !== 'studio' && window.ZanyStudio) window.ZanyStudio.hide();
   if (p0 !== 'search') q.value = '';
   menu.hidden = true;
@@ -700,6 +700,7 @@ function keyCaps(text) {
 function openGame(g) {
   if (current !== g) stopGame();
   current = g; document.title = `${g.title} · Zanycade`; playLabel(); renderComments(); showChallenge();
+  if (window.GameChat) window.GameChat.show(g);   // chat for everyone playing this game (gamechat.js)
   setTimeout(() => { if (current === g) countIt('open', g.slug); }, 1500);
   $('#crumbs').replaceChildren(h('a', { href: '#/', text: 'Home' }), h('span', { 'aria-hidden': 'true', text: '›' }), h('a', { href: '#/cat/' + encodeURIComponent(g.cats[0]), text: g.cats[0] }), h('span', { 'aria-hidden': 'true', text: '›' }), h('span', { 'aria-current': 'page', text: g.title }));
   const wb = wideOf(g); $('#start-bg').hidden = !wb; if (wb) $('#start-bg').src = wb;

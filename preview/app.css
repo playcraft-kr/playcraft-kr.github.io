@@ -904,3 +904,58 @@ button.st-card{cursor:pointer}button.st-card:hover{border-color:var(--violet)}
   .cd-run{order:1;height:60vh;min-height:340px;border-left:0}.cd-echo{order:2;height:420px;border-right:0;border-top:1px solid var(--ln)}.cd-code{order:3;height:420px;border-top:1px solid var(--ln)}
   .cd-keys{display:none}
 }
+
+/* ---------- chat on every game page (gamechat.js) ---------- */
+.side-col{display:grid;gap:16px;align-content:start;min-width:0}
+.gchat{background:var(--card);border-radius:24px;box-shadow:var(--shadow);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.gc-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--line)}
+.gc-title{font-family:var(--f-display);font-size:18px;white-space:nowrap}
+.gc-tabs{display:flex;gap:4px;margin-left:auto}
+.gc-tab{border:0;background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:800;color:var(--ink-2);cursor:pointer;position:relative}
+.gc-tab.on{background:#ece9ff;color:var(--violet)}
+.gc-min{border:0;background:#f1f2fb;width:30px;height:30px;border-radius:50%;font:inherit;font-weight:900;font-size:16px;line-height:1;cursor:pointer;color:var(--ink);flex:none}
+.gc-min:hover,.gc-tab:hover{background:#e4e1ff}
+.gc-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
+.gchat.min .gc-body{display:none}
+.gchat.min .gc-head{border-bottom:0}
+.gc-note{margin:0;font-size:13.5px;color:var(--ink-2);font-weight:700;line-height:1.4}
+.gc-note.warn{background:#fff4d6;color:var(--ink);border-radius:10px;padding:8px 10px}
+.gc-log{height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px;overscroll-behavior:contain}
+.gc-empty{margin:auto;color:var(--ink-2);font-size:13.5px;text-align:center}
+.gc-m{position:relative;background:#f4f4fd;border-radius:12px;padding:6px 30px 6px 10px;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.gc-m.mine{background:#ece9ff;padding-right:10px}
+.gc-m.preset .gc-txt{font-weight:800}
+.gc-m.hid{opacity:.55;outline:2px dashed #f3b6c6}
+.gc-nick{display:block;font-size:12px;color:var(--violet)}
+.gc-time{display:block;font-size:11px;color:var(--ink-2)}
+.gc-more{position:absolute;top:4px;right:4px}
+.gc-more summary{list-style:none;cursor:pointer;font-weight:900;color:var(--ink-2);padding:0 6px;border-radius:8px}
+.gc-more summary::-webkit-details-marker{display:none}
+.gc-more[open] summary{background:#e4e1ff}
+.gc-acts{position:absolute;right:0;top:24px;z-index:3;background:var(--card);border-radius:12px;box-shadow:var(--shadow-lg);display:grid;min-width:120px;padding:4px}
+.gc-acts button{border:0;background:transparent;text-align:left;font:inherit;font-size:13px;font-weight:800;padding:7px 10px;border-radius:8px;cursor:pointer}
+.gc-acts button:hover{background:#f1f2fb}
+.gc-presets{display:flex;flex-wrap:wrap;gap:5px}
+.gc-chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;color:var(--ink)}
+.gc-chip:hover{border-color:var(--violet);color:var(--violet)}
+.gc-compose{display:flex;gap:6px}
+.gc-input{flex:1;min-width:0;border:2px solid var(--line);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.gc-input:focus{outline:none;border-color:var(--violet)}
+.gc-say{margin:0;background:#fff4d6;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700}
+.gc-rules{color:var(--ink-2);font-size:11.5px}
+.gc-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#e5245e;color:#fff;font-size:11px;font-weight:900;margin-left:4px}
+.gc-friends{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:300px;overflow-y:auto}
+.gc-friend{width:100%;display:flex;align-items:center;justify-content:space-between;border:0;background:#f4f4fd;border-radius:12px;padding:9px 12px;font:inherit;font-weight:800;cursor:pointer;color:var(--ink)}
+.gc-friend:hover{background:#ece9ff}
+.gc-fhead{display:flex;align-items:center;gap:8px}
+.gc-bubble{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:95;width:52px;height:52px;border-radius:50%;border:0;background:var(--violet);color:#fff;font-size:24px;box-shadow:var(--shadow-lg);cursor:pointer;opacity:.9;display:grid;place-items:center}
+.gc-bubble[hidden]{display:none}
+.gc-bubble.open{opacity:1;background:var(--night)}
+.gc-bubble .gc-dot{position:absolute;top:-2px;right:-2px;margin:0}
+body.gc-float .gchat{position:fixed;z-index:95;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 150px));box-shadow:var(--shadow-lg)}
+body.gc-float .gc-log{height:auto;min-height:120px;flex:1}
+body.gc-float .gc-body{overflow:hidden;flex:1;min-height:0}
+@media (max-width:860px){
+  body.gc-float:not(.gc-full) .gc-bubble{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  body.gc-float:not(.gc-full) .gchat{bottom:calc(148px + env(safe-area-inset-bottom,0px));max-height:min(520px,calc(100vh - 230px))}
+}
