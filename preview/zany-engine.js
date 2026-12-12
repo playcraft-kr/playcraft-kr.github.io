@@ -39,7 +39,7 @@ function fixRecipe(x) {
   r.laps = Math.round(cl(r.laps, 1, 9)); r.rivals = Math.round(cl(r.rivals, 0, 7)); r.timer = Math.round(cl(r.timer, 0, 3600)); r.gravity = cl(r.gravity, 0.3, 2); r.size = Math.round(cl(r.size, 1, 3)); r.bossSize = Math.round(cl(r.bossSize, 1, 3));
   if (r.money != null) r.money = Math.round(cl(r.money, 50, 5000));
   if (x.extras && typeof x.extras === 'object' && !Array.isArray(x.extras)) { r.extras = {}; for (var ek in x.extras) if (EXTRAS.indexOf(ek) >= 0) { var ev = Math.round(cl(x.extras[ek], 0, 30)); if (ev) r.extras[ek] = ev; } }
-  if (r.goal !== 'escape' || r.genre !== 'blaster') r.goal = 'fight';
+  if ((r.goal !== 'escape' && r.goal !== 'soccer') || r.genre !== 'blaster') r.goal = 'fight';
   if (typeof x.story === 'string' && x.story.trim()) r.story = x.story.trim().slice(0, 200);
   if (r.genre === 'obby' && x.coins != null) r.coins = Math.round(cl(x.coins, 0, 3));
   r.title = String(r.title).slice(0, 40); r.lang = r.lang === 'ko' ? 'ko' : 'en';
@@ -73,6 +73,8 @@ var T = {
 var HOW = {
   blaster: { en: ['Move: WASD or arrows', 'Aim: drag the mouse, or Shift lock', 'Shoot: click or F', 'Jump: Space', 'Switch weapon: 1–5 or Q', 'Pause: P'],
     ko: ['이동: WASD 또는 방향키', '조준: 마우스 드래그 또는 Shift 시점 고정', '쏘기: 클릭 또는 F', '점프: 스페이스', '무기 바꾸기: 1–5 또는 Q', '일시 정지: P'] },
+  soccer: { en: ['Move: WASD or arrows', 'Camera: drag, or Shift lock', 'Run into the ⚽ ball to dribble it', 'Kick: click or F (aim with the camera)', 'Score in the red goal before the time runs out!', 'Pause: P'],
+    ko: ['이동: WASD 또는 방향키', '카메라: 드래그 또는 Shift 시점 고정', '⚽ 공에 닿으면 몰고 가요', '차기: 클릭 또는 F (카메라로 방향 잡기)', '시간이 끝나기 전에 빨간 골대에 골을 넣어요!', '일시 정지: P'] },
   escape: { en: ['Move: WASD or arrows', 'Camera: drag, or Shift lock', 'Find every 🔑 key in the maze', 'Then run to the 🚪 exit before the monsters catch you', 'Pause: P'],
     ko: ['이동: WASD 또는 방향키', '카메라: 드래그 또는 Shift 시점 고정', '미로에서 🔑 열쇠를 모두 찾아요', '그다음 괴물에게 잡히기 전에 🚪 출구로 달려요', '일시 정지: P'] },
   obby: { en: ['Move: WASD or arrows', 'Jump: Space', 'Camera: drag, or Shift lock', 'Reach the 🏁 flag! Checkpoints save your spot.', 'Pause: P'],
@@ -217,12 +219,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 function start(THREE, recipe, mine) {
   var R = fixRecipe(recipe), L = T[R.lang], K = R.lang === 'ko', S = R.speed;
   var G = { R: R, THREE: THREE, VERSION: VERSION, score: 0, kills: 0, level: 1, state: 'title', hooks: {}, t: 0, paused: false };
+  // @api game.on(event, fn) | Run your code when something happens. Events: 'start', 'update' (gets dt, many times a second), 'kill' (gets the enemy), 'hurt', 'shoot', 'pickup', 'wave', 'level', 'boss', 'spawn', 'win', 'lose', 'goal' (soccer), 'checkpoint' (obby), 'build' (tower defense) | game.on('kill', enemy => { game.score += 5; game.say('Nice!'); });
   G.on = function (ev, fn) { (G.hooks[ev] = G.hooks[ev] || []).push(fn); return G; };
   // a mistake in my code is shown in the console with its line, and the game keeps going
   var errN = 0;
   function myErr(where, e) { if (++errN > 30) return; var m = e && e.stack && /\bat\b[^\n]*?:(\d+):\d+/.exec(e.stack); console.error((where ? 'In game.on(\'' + where + '\'): ' : '') + ((e && e.message) || e) + (m ? ' (line ' + m[1] + ')' : '')); }
   G.emit = function (ev, a, b) { var h = G.hooks[ev]; if (h) for (var i = 0; i < h.length; i++) { try { h[i](a, b); } catch (e) { myErr(ev, e); } } };
   if (typeof mine === 'function') { try { mine(G); } catch (e) { myErr('', e); } }
+  // @api game.score | Your points. Read it or add to it. game.kills and game.level work the same way. | game.on('kill', () => { game.score += 10; });
+  // @api game.R | The recipe (map, enemy, boss…). Change it at the top of myCode, before the game starts. | game.R.enemy = 'bee'; game.R.time = 'night';
+  // @api game.THREE / game.scene / game.camera | three.js and the 3D world itself, for big coders. | game.on('start', () => { const m = new game.THREE.Mesh(new game.THREE.TorusKnotGeometry(2, 0.5), game.mat('#ff66cc')); m.position.set(0, 5, -15); game.scene.add(m); });
   R = G.R = fixRecipe(G.R); // my code may change the recipe before the game starts
 
   var style = el('style'); style.textContent = CSS; document.head.appendChild(style);
@@ -233,6 +239,7 @@ function start(THREE, recipe, mine) {
   root.appendChild(ren.domElement); var cv = ren.domElement; cv.tabIndex = 0;
   var scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, 0.1, 900);
   G.scene = scene; G.camera = cam; G.renderer = ren;
+  // @api game.sound(name) | Play a sound: shoot, laser, rocket, hit, pop, boom, hurt, coin, power, jump, land, click, boss, win, lose, beep, go, boost, build, zap | game.on('pickup', () => game.sound('coin'));
   var AU = Audio_(); G.sound = AU.play;
   var ui = el('div', 'ze-ui'); document.body.appendChild(ui); G.ui = ui;
   var touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -297,6 +304,7 @@ function start(THREE, recipe, mine) {
     return me;
   }
   var mineObjs = []; // things my code added: taken away again when the game restarts
+  // @api game.box(x, y, z, width, height, depth, color) | Put a solid block in the world (you can stand on it). Gives back the block. | game.on('start', () => { game.box(0, 1, -10, 4, 2, 4, '#ff66cc'); });
   G.box = function (x, y, z, w, h, d, color) { var m = mesh(BOX, mat(color || '#ffffff'), x, y, z, w, h, d); addSolid(m); mineObjs.push(m); return m; };
 
   // ---------- sky, light, fog ----------
@@ -383,6 +391,7 @@ function start(THREE, recipe, mine) {
     }
     if (pm.instanceColor) pm.instanceColor.needsUpdate = true;
   }
+  // @api game.burst(x, y, z, color, count) | A pop of colored sparkles at a spot. | game.on('kill', e => game.burst(e.pos.x, 2, e.pos.z, '#ffd84d', 40));
   G.burst = function (x, y, z, color, n) { burst({ x: x, y: y, z: z }, color || '#ffd84d', n || 20, 10, 0.25, 0.8); };
   function stepParts(dt) {
     for (var i = parts.length - 1; i >= 0; i--) {
@@ -397,8 +406,10 @@ function start(THREE, recipe, mine) {
   // ---------- camera shake, hit-stop ----------
   var shakeA = 0, slowT = 0;
   function shake(a) { shakeA = Math.max(shakeA, a); }
+  // @api game.shake(amount) | Shake the camera (0.3 is a little, 2 is a lot). | game.on('boss', () => game.shake(1.5));
   G.shake = shake;
   // game.sprite('🐸', x, y, z, size): a flat picture made from an emoji that always faces you
+  // @api game.sprite(emoji, x, y, z, size) | Show an emoji picture that always faces you. Gives back the picture. | game.on('start', () => { game.sprite('🌈', 0, 8, -20, 6); });
   G.sprite = function (emoji, x, y, z, size) {
     var c = document.createElement('canvas'); c.width = c.height = 128; var g2 = c.getContext('2d'); g2.font = '100px serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(String(emoji || '⭐').slice(0, 8), 64, 70);
     var tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
@@ -414,7 +425,16 @@ function start(THREE, recipe, mine) {
   function tbtn(label, title, fn) { var b = el('button', 'ze-btn', label); b.title = title; b.onclick = function (e) { e.stopPropagation(); fn(b); cv.focus(); }; tools.appendChild(b); return b; }
   var bannerT = 0;
   function say(big, small, secs) { banner.innerHTML = esc(big) + (small ? '<small>' + esc(small) + '</small>' : ''); banner.classList.add('on'); bannerT = secs || 1.8; }
+  // @api game.say(big, small) | Show a big message in the middle of the screen for a moment. | game.on('level', n => game.say('Level ' + n, 'Keep going!'));
   G.say = function (t, s) { say(t, s); };
+  // @api game.onTouch(thing, fn) | Run fn when the player touches a block or picture you made (once each time they walk into it). | game.on('start', () => { const pad = game.box(6, 0.2, -6, 3, 0.4, 3, '#3fd17a'); game.onTouch(pad, () => { game.player().vel.y = 25; game.sound('jump'); }); });
+  var touches = [];
+  G.onTouch = function (o, fn) { if (o && typeof fn === 'function') touches.push({ o: o, fn: fn, inside: false }); return G; };
+  function touchTick() {
+    var P = mode && mode.player; if (!touches.length || !P || !P.pos || G.state !== 'play') return;
+    var pt = new THREE.Vector3(P.pos.x, P.pos.y + 0.6, P.pos.z), bx = new THREE.Box3();
+    for (var i = 0; i < touches.length; i++) { var tc = touches[i]; if (!tc.o.parent) continue; bx.setFromObject(tc.o).expandByScalar(1); var inn = bx.containsPoint(pt); if (inn && !tc.inside) { try { tc.fn(tc.o); } catch (e) { myErr('onTouch', e); } } tc.inside = inn; }
+  }
   function feedMsg(t) { var d = el('div'); d.textContent = t; feed.appendChild(d); setTimeout(function () { d.remove(); }, 3000); while (feed.children.length > 5) feed.firstChild.remove(); }
   G.feed = feedMsg;
   var dmgPool = [];
@@ -445,7 +465,7 @@ function start(THREE, recipe, mine) {
     screen('<h1>' + esc(R.title) + '</h1><div class="ze-sub">' + esc(L.made) + '</div>' + (R.story ? '<p class="ze-story">📖 ' + esc(R.story) + '</p>' : '') + (best ? '<p>🏆 ' + L.best + ': ' + best + '</p>' : ''),
       [{ t: L.play, f: function () { closeScreen(); begin(); } }, { t: L.how, alt: 1, f: howScreen }, { t: L.settings, alt: 1, f: function () { setScreen(titleScreen); } }]);
   }
-  function howScreen() { screen('<h2>' + L.how + '</h2><ul>' + HOW[R.goal === 'escape' ? 'escape' : R.genre][R.lang].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (touch ? '<li>' + (K ? '휴대폰: 화면의 버튼과 조이스틱을 써요' : 'Phone: use the stick and buttons on screen') + '</li>' : '') + '</ul>', [{ t: L.close, f: titleScreen }]); }
+  function howScreen() { screen('<h2>' + L.how + '</h2><ul>' + HOW[R.goal === 'escape' || R.goal === 'soccer' ? R.goal : R.genre][R.lang].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (touch ? '<li>' + (K ? '휴대폰: 화면의 버튼과 조이스틱을 써요' : 'Phone: use the stick and buttons on screen') + '</li>' : '') + '</ul>', [{ t: L.close, f: titleScreen }]); }
   function setScreen(back) {
     var c = screen('<h2>' + L.settings + '</h2>' +
       '<label class="ze-set">' + L.sound + '<input type="checkbox" id="ze-s1"' + (AU.sfxOn ? ' checked' : '') + '></label>' +
@@ -474,6 +494,7 @@ function start(THREE, recipe, mine) {
     if (won) for (var i = 0; i < 6; i++) setTimeout(function () { if (mode.player) burst({ x: mode.player.pos.x, y: mode.player.pos.y + 2, z: mode.player.pos.z }, ['#ffd84d', '#ff6fae', '#3fc6d9', '#8ee05a'], 30, 14, 0.3, 1.4); }, i * 250);
     setTimeout(function () { screen(html, [{ t: L.again, f: function () { closeScreen(); begin(); } }, { t: L.quit, alt: 1, f: function () { cleanup(); titleScreen(); } }]); }, won ? 900 : 700);
   }
+  // @api game.win() / game.lose() | End the game right now, as a win or a loss. | game.on('update', () => { if (game.score >= 500) game.win(); });
   G.win = function () { endScreen(true); }; G.lose = function () { endScreen(false); };
 
   // ---------- input ----------
@@ -565,7 +586,7 @@ function start(THREE, recipe, mine) {
     mineObjs.forEach(function (o) { scene.remove(o); }); mineObjs.length = 0;
     cleanup(); G.score = 0; G.kills = 0; G.level = 1; G.t = 0; parts.length = 0;
     for (var i = 0; i < PMAX; i++) { dummy.scale.set(0, 0, 0); dummy.updateMatrix(); pm.setMatrixAt(i, dummy.matrix); }
-    mode.begin(); G.state = 'play'; G.emit('start');
+    touches.length = 0; mode.begin(); G.state = 'play'; G.emit('start');
     if (R.story && !storyDone) { storyDone = 1; say('📖 ' + R.title, R.story, 5); }
     if (R.music) AU.music(R.time === 'night' || R.map === 'lava' ? 1 : 0);
     if (mode.view === 'first' && !touch) lockMouse();
@@ -588,7 +609,7 @@ function start(THREE, recipe, mine) {
     if (shakeA > 0.01) { cam.position.x += (Math.random() - 0.5) * shakeA; cam.position.y += (Math.random() - 0.5) * shakeA; shakeA *= Math.pow(0.02, dt); } else shakeA = 0;
     sky.position.copy(cam.position); if (typeof stars !== 'undefined') stars.position.copy(cam.position);
     sun.position.set(cam.position.x + 40, 70, cam.position.z + 25); sun.target.position.set(cam.position.x, 0, cam.position.z);
-    ambTick(dt); qTick(Math.min(0.25, (now - (frame.p || now)) / 1000)); frame.p = now;
+    touchTick(); ambTick(dt); qTick(Math.min(0.25, (now - (frame.p || now)) / 1000)); frame.p = now;
     ren.render(scene, cam);
   }
   G.hitStop = function (s) { slowT = Math.max(slowT, s || 0.06); };
@@ -730,14 +751,14 @@ MODES.obby = function (c) { return heroMode(c, 'obby'); };
 
 function heroMode(c, kind) {
   var THREE = c.THREE, G = c.G, R = c.R, L = c.L, K = c.K, scene = c.scene, cam = c.cam;
-  var BL = kind === 'blaster', ESC = BL && R.goal === 'escape', armed = BL ? (!ESC || R.armed || R.weapons.length > 1 || R.weapons[0] !== 'blaster') : R.armed;
+  var BL = kind === 'blaster', ESC = BL && R.goal === 'escape', SOC = BL && R.goal === 'soccer', armed = SOC ? false : BL ? (!ESC || R.armed || R.weapons.length > 1 || R.weapons[0] !== 'blaster') : R.armed;
   var maze = null, keysGot = 0, keysAll = 0, escT = 0, escSpawnT = 0;
   var M = { view: BL ? R.view : 'third', shiftLock: true, player: null };
   var objs = [], enemies = [], bullets = [], ebullets = [], pickups = [], bots = [], timers = [], extraPicks = [];
   var P = null, yaw = 0, pitch = 0.25, camD = 7.5, wave = 0, waveLeft = 0, waveTimer = 0, between = 0, bossE = null, level = 1, lives = R.lives;
   var course = null, deaths = 0, coins = 0, runT = 0;
   var hudHp = c.el('div', 'ze-bar', '<i style="width:100%"></i>'), hudRow = c.el('div', 'ze-row'), hudW = c.el('div', 'ze-row');
-  c.hud.append(hudHp, hudRow, hudW);
+  c.hud.append(hudHp, hudRow, hudW); if (SOC) { hudHp.style.display = 'none'; hudW.style.display = 'none'; }
   var cross = c.el('div', 'ze-cross'); if (armed) c.ui.appendChild(cross); cross.style.display = 'none';
   var mapC = c.el('canvas', 'ze-map'); mapC.width = mapC.height = 150; if (BL) c.ui.appendChild(mapC); var mctx = mapC.getContext('2d');
   var hint = c.el('div', 'ze-hint'); c.ui.appendChild(hint); hint.style.display = 'none';
@@ -746,7 +767,7 @@ function heroMode(c, kind) {
   var grav = 30 * R.gravity;
   function track(o) { objs.push(o); return o; }
   // touch buttons
-  if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } }
+  if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } if (SOC) c.touchBtn('fire', '⚽', 120, 40, 92); }
 
   // ---------- the world ----------
   function buildArena() {
@@ -757,6 +778,7 @@ function heroMode(c, kind) {
     var wm = c.mat(c.PAL.props[0]);
     [[0, -arena, arena * 2, 1], [0, arena, arena * 2, 1], [-arena, 0, 1, arena * 2], [arena, 0, 1, arena * 2]].forEach(function (w) { var m = c.mesh(c.BOX, wm, w[0], 1.5, w[1], w[2] + 2, 3, w[3] + 2); track(m); c.addSolid(m); });
     var kinds = propKinds(R.map);
+    if (SOC) { for (var i1 = 0; i1 < 36; i1++) { var a1 = i1 / 36 * Math.PI * 2, d1 = arena * 1.25 + 14 + rnd() * 24; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a1) * d1, Math.sin(a1) * d1, 1.4 + rnd(), rnd).g); } buildField(); return; }
     if (ESC) { for (var i0 = 0; i0 < 30; i0++) { var a0 = i0 / 30 * Math.PI * 2, d0 = arena + 8 + rnd() * 30; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a0) * d0, Math.sin(a0) * d0, 1.4 + rnd(), rnd).g); } buildMaze(rnd); return; }
     // big things around the outside
     for (var i = 0; i < 46; i++) { var a = i / 46 * Math.PI * 2, d = arena + 8 + rnd() * 30; var p = modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a) * d, Math.sin(a) * d, 1.4 + rnd(), rnd); track(p.g); }
@@ -876,7 +898,8 @@ function heroMode(c, kind) {
     G.emit('spawn', e);
     return e;
   }
-  G.spawnEnemy = function (o) { return spawnEnemy(o); };
+  // @api game.spawnEnemy({ x, z, type, boss, big }) | Add an enemy. type can be robot, zombie, alien, slime, ghost, skeleton, dino, spider, pumpkin, bee, ninja or yeti. Gives back the enemy (change e.hp, e.spd). | game.on('wave', () => { game.spawnEnemy({ x: 0, z: -20, type: 'pumpkin', big: true }); });
+  G.spawnEnemy = function (o) { if (o && o.x != null && !o.pos) o = Object.assign({}, o, { pos: new THREE.Vector3(+o.x || 0, 0, +o.z || 0) }); return spawnEnemy(o); };
   function bossName(ty) { ty = ty || (EN === 'mix' ? MIXEN[level % MIXEN.length] : EN); return K ? { robot: '메가 로봇', zombie: '좀비 킹', alien: '외계 대장', slime: '킹 슬라임', ghost: '유령 왕', skeleton: '해골 기사', dino: '티라노 대장', spider: '여왕 거미', bots: '레드 대장', pumpkin: '호박 대왕', bee: '여왕벌', ninja: '그림자 닌자', yeti: '설인 대장' }[ty] : { robot: 'Mega Bot', zombie: 'Zombie King', alien: 'Alien Captain', slime: 'King Slime', ghost: 'Ghost King', skeleton: 'Bone Knight', dino: 'Rex Boss', spider: 'Spider Queen', bots: 'Red Captain', pumpkin: 'Pumpkin King', bee: 'Queen Bee', ninja: 'Shadow Ninja', yeti: 'Yeti Chief' }[ty]; }
   function hurtEnemy(e, dmg, from, wpn) {
     if (e.dead) return; var dbl = P.dbl > 0 ? 2 : 1; dmg *= dbl; e.hp -= dmg; e.flash = 0.12; e.pop = 1;
@@ -1103,6 +1126,117 @@ function heroMode(c, kind) {
 
   // ---------- waves and levels ----------
   function wavesPerLevel() { return R.levels === 0 ? 999 : 2 + Math.min(3, level); }
+  // ---------- soccer: a ball, two goals, teams of bots ----------
+  var fld = null, ball = null, team = [], goalsUs = 0, goalsThem = 0, matchT = 0, kickoffT = 0, lastTouch = null;
+  function buildField() {
+    var FW = Math.round(arena * 0.45), FL = Math.round(arena * 0.7), GW = 7 + R.size, GH = 3.6;
+    fld = { W: FW, L: FL, GW: GW, GH: GH };
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; var g = cv.getContext('2d');
+    for (var i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#4caf50' : '#43a047'; g.fillRect(0, i * 32, 256, 32); }
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeRect(4, 4, 248, 504); g.beginPath(); g.moveTo(4, 256); g.lineTo(252, 256); g.stroke();
+    g.beginPath(); g.arc(128, 256, 40, 0, 7); g.stroke(); g.strokeRect(128 - 62, 4, 124, 70); g.strokeRect(128 - 62, 508 - 70, 124, 70);
+    var tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    var pitchM = new THREE.Mesh(new THREE.PlaneGeometry(FW * 2, FL * 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); pitchM.rotation.x = -Math.PI / 2; pitchM.position.y = 0.09; pitchM.receiveShadow = true; scene.add(pitchM); track(pitchM);
+    // low boards around (the ball bounces off them), with gaps for the goals
+    var bm = c.mat('#ffffff'), bm2 = c.mat(R.color);
+    [[-FW - 0.6, 0, 1.2, FL * 2 + 2.4], [FW + 0.6, 0, 1.2, FL * 2 + 2.4]].forEach(function (w) { track(c.mesh(c.BOX, bm, w[0], 0.6, w[1], w[2], 1.2, w[3])); });
+    [-1, 1].forEach(function (sd) { var side = (FW - GW / 2) ; [-1, 1].forEach(function (lr) { track(c.mesh(c.BOX, sd < 0 ? bm2 : c.mat('#e63946'), lr * (GW / 2 + side / 2), 0.6, sd * (FL + 0.6), side, 1.2, 1.2)); });
+      // the goal: posts, bar and a net
+      var col = sd < 0 ? R.color : '#e63946', gg = new THREE.Group(); gg.position.set(0, 0, sd * FL); scene.add(gg); track(gg);
+      c.mesh(c.BOX, c.mat('#ffffff'), -GW / 2, GH / 2, sd * 0.2, 0.4, GH, 0.4, gg); c.mesh(c.BOX, c.mat('#ffffff'), GW / 2, GH / 2, sd * 0.2, 0.4, GH, 0.4, gg); c.mesh(c.BOX, c.mat('#ffffff'), 0, GH, sd * 0.2, GW + 0.4, 0.4, 0.4, gg);
+      var net = c.mesh(c.BOX, c.mat(col, { opacity: 0.35 }), 0, GH / 2, sd * 2.2, GW, GH, 0.1, gg); net.castShadow = false;
+      c.mesh(c.BOX, c.mat(col, { opacity: 0.25 }), 0, GH, sd * 1.2, GW, 0.1, 2, gg).castShadow = false; });
+    // the ball: a white ball with dark patches
+    var bc = document.createElement('canvas'); bc.width = 128; bc.height = 64; var b2 = bc.getContext('2d'); b2.fillStyle = '#fff'; b2.fillRect(0, 0, 128, 64); b2.fillStyle = '#1d1b26';
+    for (var p = 0; p < 10; p++) { b2.beginPath(); var px = (p * 29) % 128, py = 10 + (p * 17) % 44; for (var q = 0; q < 5; q++) { var an = q / 5 * 6.283; b2.lineTo(px + Math.cos(an) * 7, py + Math.sin(an) * 7); } b2.fill(); }
+    var btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
+    var bmesh = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshStandardMaterial({ map: btex, roughness: 0.5 })); bmesh.castShadow = true; scene.add(bmesh); track(bmesh);
+    ball = { mesh: bmesh, pos: new THREE.Vector3(0, 0.75, 0), vel: new THREE.Vector3(), r: 0.75 };
+  }
+  function makeTeam() {
+    team.forEach(function (t) { scene.remove(t.mesh); }); team = [];
+    var dflt = R.bots === 0 && R.rivals === 5, nUs = dflt ? 2 : Math.min(4, R.bots), nThem = dflt ? 3 : Math.min(5, Math.max(1, R.rivals));
+    var mk = function (side, i, n, keeper) {
+      var look = window.ZanyAvatar ? window.ZanyAvatar.random() : null, g = window.ZanyAvatar ? window.ZanyAvatar.build(THREE, look) : c.mesh(c.BOX, c.mat('#888'), 0, 1.1, 0, 0.9, 2.2, 0.6);
+      var holder = new THREE.Group(); holder.add(g); scene.add(holder); track(holder);
+      var col = side < 0 ? R.color : '#e63946', vest = c.mesh(c.CYL, c.mat(col), 0, 1.25, 0, 0.75, 0.75, 0.62, holder); vest.castShadow = false;
+      var ring = c.mesh(c.CYL, c.mat(col, { glow: 1, gi: 0.6, opacity: 0.7 }), 0, 0.05, 0, 1.6, 0.04, 1.6, holder); ring.castShadow = false;
+      var lane = n > 1 ? (i / (n - 1) - 0.5) * fld.W * 1.1 : 0;
+      var home = keeper ? new THREE.Vector3(0, 0, side * (fld.L - 3)) : new THREE.Vector3(lane, 0, side * fld.L * (0.25 + (i % 2) * 0.25));
+      var t = { mesh: holder, body: g, pos: home.clone(), vel: new THREE.Vector3(), side: side, home: home, keeper: keeper, t: Math.random() * 5, cool: 0, spd: (side > 0 ? 7.2 + R.difficulty * 1.1 : 8.4) * (keeper ? 0.85 : 1) * (0.92 + Math.random() * 0.16) };
+      team.push(t); return t; };
+    for (var i = 0; i < nUs; i++) mk(-1, i, nUs, false);
+    for (var j = 0; j < nThem; j++) mk(1, j, nThem, j === 0 && nThem >= 2);
+  }
+  function kickoff(toThem) {
+    ball.pos.set(0, 0.75, 0); ball.vel.set(0, 0, 0); kickoffT = 1.2;
+    P.pos.set(0, 0.1, -fld.L * 0.15); P.vel.set(0, 0, 0); yaw = Math.PI; // face the red goal
+    team.forEach(function (t) { t.pos.copy(t.home); if (!t.keeper && t.side > 0) t.pos.z = Math.max(t.pos.z, 6); t.vel.set(0, 0, 0); });
+    if (toThem) { var tk = team.find(function (t) { return t.side > 0 && !t.keeper; }); if (tk) tk.pos.set(0, 0, 2); } else P.pos.set(0, 0.1, -2.2);
+  }
+  function kickBall(dir, power, who) { ball.vel.x = dir.x * power; ball.vel.z = dir.z * power; ball.vel.y = Math.min(9, power * 0.22); lastTouch = who; c.AU.play('hit'); c.burst({ x: ball.pos.x, y: 0.4, z: ball.pos.z }, ['#ffffff', '#c6ff9a'], 8, 5, 0.12, 0.3); }
+  function stepSoccer(dt) {
+    if (kickoffT > 0) { kickoffT -= dt; }
+    matchT -= dt;
+    // the player: run into the ball to dribble, F / click to kick where the camera looks
+    var px = P.pos.x - ball.pos.x, pz = P.pos.z - ball.pos.z, pd = Math.hypot(px, pz), kick = c.keys().KeyF || c.tbtns.fire || (c.mouse.down && c.mouse.btn === 0 && c.mouse.moved < 6) || c.isLocked() && c.mouse.down;
+    P.cool = Math.max(0, P.cool - dt);
+    if (pd < 1.7 && kickoffT <= 0) {
+      if (kick && P.cool <= 0) { var aimD = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); kickBall(aimD, 26 + R.difficulty, 'me'); P.cool = 0.4; kickT = 0.25; c.shake(0.12); }
+      else { var mv = Math.hypot(P.vel.x, P.vel.z); if (mv > 1) { var nd = new THREE.Vector3(P.vel.x, 0, P.vel.z).normalize(); ball.vel.x = c.lerp(ball.vel.x, P.vel.x * 1.25, 0.5); ball.vel.z = c.lerp(ball.vel.z, P.vel.z * 1.25, 0.5); ball.pos.x = P.pos.x + nd.x * 1.3; ball.pos.z = P.pos.z + nd.z * 1.3; lastTouch = 'me'; }
+        else { ball.vel.x -= px / pd * 2; ball.vel.z -= pz / pd * 2; } } }
+    // bots: the closest on each team runs for the ball, the others hold their spots, keepers guard
+    [-1, 1].forEach(function (side) {
+      var mates = team.filter(function (t) { return t.side === side && !t.keeper; }), chaser = null, best = 1e9;
+      mates.forEach(function (t) { var d = t.pos.distanceTo(ball.pos); if (d < best) { best = d; chaser = t; } });
+      if (side < 0 && P.pos.distanceTo(ball.pos) < best) chaser = null; // you are closer: your bots spread out
+      team.forEach(function (t) { if (t.side !== side) return; var tgt;
+        if (t.keeper) tgt = new THREE.Vector3(c.clamp(ball.pos.x, -fld.GW / 2, fld.GW / 2), 0, side * (fld.L - 2.5));
+        else if (t === chaser) { var goalZ = -side * fld.L, toGoal = new THREE.Vector3(-ball.pos.x * 0.6, 0, goalZ - ball.pos.z).normalize(); tgt = ball.pos.clone().addScaledVector(toGoal, -1.0); tgt.y = 0; }
+        else { tgt = t.home.clone(); tgt.z = c.clamp(t.home.z + (ball.pos.z - t.home.z) * 0.45, -fld.L + 4, fld.L - 4); tgt.x = c.lerp(t.home.x, ball.pos.x, 0.25); }
+        var dx = tgt.x - t.pos.x, dz = tgt.z - t.pos.z, dd = Math.hypot(dx, dz), sp = dd > 0.4 ? t.spd * Math.min(1, dd / 2) : 0;
+        if (kickoffT > 0) sp = 0;
+        t.vel.x = c.damp(t.vel.x, dd ? dx / dd * sp : 0, 8, dt); t.vel.z = c.damp(t.vel.z, dd ? dz / dd * sp : 0, 8, dt);
+        t.pos.x = c.clamp(t.pos.x + t.vel.x * dt, -fld.W + 0.5, fld.W - 0.5); t.pos.z = c.clamp(t.pos.z + t.vel.z * dt, -fld.L + 0.5, fld.L - 0.5);
+        t.cool -= dt; var bd = Math.hypot(t.pos.x - ball.pos.x, t.pos.z - ball.pos.z);
+        if (bd < 1.6 && t.cool <= 0 && kickoffT <= 0) { var gz = -side * fld.L, aim = new THREE.Vector3((Math.random() - 0.5) * fld.GW * 0.9 - ball.pos.x, 0, gz - ball.pos.z), dist2 = aim.length(); aim.normalize();
+          // pass to a teammate (or you) who is further up, sometimes
+          var up = (side < 0 ? team.filter(function (o) { return o.side < 0 && o !== t; }).concat([P]) : team.filter(function (o) { return o.side > 0 && o !== t && !o.keeper; })).filter(function (o) { return (o.pos.z - t.pos.z) * -side > 4; });
+          if (dist2 > 26 && up.length && Math.random() < 0.5) { var mate = up[(Math.random() * up.length) | 0]; aim.set(mate.pos.x - ball.pos.x, 0, mate.pos.z - ball.pos.z).normalize(); kickBall(aim, 17, t); }
+          else kickBall(aim, (dist2 > 30 ? 16 : 22) + (t.side > 0 ? R.difficulty * 2 : 3), t);
+          t.cool = t.keeper ? 0.6 : 0.9 - (t.side > 0 ? R.difficulty * 0.1 : 0); }
+        t.mesh.position.copy(t.pos); var mvv = Math.hypot(t.vel.x, t.vel.z); if (mvv > 0.5) t.mesh.rotation.y += c.angDiff(t.mesh.rotation.y, Math.atan2(t.vel.x, t.vel.z)) * Math.min(1, dt * 10); else t.mesh.rotation.y += c.angDiff(t.mesh.rotation.y, Math.atan2(ball.pos.x - t.pos.x, ball.pos.z - t.pos.z)) * Math.min(1, dt * 6);
+        t.t += dt; if (window.ZanyAvatar) window.ZanyAvatar.animate(t.body, t.t, Math.min(1, mvv / 7)); });
+    });
+    // players bump each other a little
+    for (var i = 0; i < team.length; i++) { var a = team[i], ox = a.pos.x - P.pos.x, oz = a.pos.z - P.pos.z, od = Math.hypot(ox, oz); if (od < 1.1 && od > 0.01) { a.pos.x += ox / od * (1.1 - od) * 0.5; a.pos.z += oz / od * (1.1 - od) * 0.5; } }
+    // ball physics
+    ball.vel.y -= 26 * dt; ball.pos.addScaledVector(ball.vel, dt);
+    if (ball.pos.y < ball.r) { ball.pos.y = ball.r; if (ball.vel.y < -3) { ball.vel.y *= -0.45; } else ball.vel.y = 0; }
+    var fr = Math.pow(ball.pos.y <= ball.r + 0.01 ? 0.55 : 0.92, dt); ball.vel.x *= fr; ball.vel.z *= fr;
+    if (Math.abs(ball.pos.x) > fld.W - ball.r) { ball.pos.x = Math.sign(ball.pos.x) * (fld.W - ball.r); ball.vel.x *= -0.7; c.AU.play('land'); }
+    var inMouth = Math.abs(ball.pos.x) < fld.GW / 2 - ball.r * 0.5 && ball.pos.y < fld.GH;
+    if (Math.abs(ball.pos.z) > fld.L - ball.r && !inMouth) { ball.pos.z = Math.sign(ball.pos.z) * (fld.L - ball.r); ball.vel.z *= -0.7; c.AU.play('land'); }
+    if (inMouth && Math.abs(ball.pos.z) > fld.L + 1) { var weScored = ball.pos.z > 0; goalScored(weScored); return; }
+    ball.mesh.position.copy(ball.pos); var spd = Math.hypot(ball.vel.x, ball.vel.z); if (spd > 0.05) { var ax = new THREE.Vector3(ball.vel.z, 0, -ball.vel.x).normalize(); ball.mesh.rotateOnWorldAxis(ax, spd * dt / ball.r); }
+    // keep the player on the pitch
+    P.pos.x = c.clamp(P.pos.x, -fld.W + 0.5, fld.W - 0.5); P.pos.z = c.clamp(P.pos.z, -fld.L + 0.5, fld.L - 0.5); P.mesh.position.copy(P.pos);
+    if (matchT <= 0 && G.state === 'play') endMatch();
+  }
+  var kickT = 0;
+  function goalScored(us) {
+    if (us) { goalsUs++; G.score += 100 * level; c.say('⚽ ' + (K ? '골!!' : 'GOAL!'), (lastTouch === 'me' ? (K ? '내가 넣었어요!' : 'You scored!') : '') + '  ' + goalsUs + ' : ' + goalsThem, 2.4); c.AU.play('win'); c.burst({ x: ball.pos.x, y: 2, z: ball.pos.z }, [R.color, '#ffd84d', '#ffffff'], 90, 16, 0.3, 1.2); c.shake(0.6); }
+    else { goalsThem++; c.say('😮 ' + (K ? '실점!' : 'They scored!'), goalsUs + ' : ' + goalsThem, 2.2); c.AU.play('lose'); }
+    G.emit('goal', us); kickoff(us);
+  }
+  function endMatch() {
+    var st = [[K ? '점수' : 'Score', goalsUs + ' : ' + goalsThem], [L.level, level + ' / ' + Math.max(1, R.levels)]];
+    if (goalsUs > goalsThem) { if (level >= Math.max(1, R.levels)) { c.endScreen(true, { stars: goalsUs - goalsThem >= 3 ? 3 : goalsUs - goalsThem >= 2 ? 2 : 1, stats: st, line: K ? '우승이에요! 🏆' : 'Champions! 🏆' }); return; }
+      level++; G.level = level; c.say('🏆 ' + (K ? '이겼어요!' : 'You won!'), L.level + ' ' + level + (K ? ': 상대가 더 빨라져요' : ': faster rivals'), 3); team.forEach(function (t) { if (t.side > 0) t.spd *= 1.08; }); }
+    else if (goalsUs === goalsThem) { c.say('🤝 ' + (K ? '비겼어요! 다시 해요' : 'A draw! Play again'), goalsUs + ' : ' + goalsThem, 2.6); }
+    else { c.endScreen(false, { stats: st }); return; }
+    goalsUs = 0; goalsThem = 0; matchT = R.timer || 150; kickoff(false);
+  }
   // ---------- escape: a maze with keys and an exit ----------
   function buildMaze(rnd) {
     var n = Math.max(6, Math.round(arena * 2 / 10)), cs = arena * 2 / n, x0 = -arena, open = new Uint8Array(n * n), seen = new Uint8Array(n * n); // bits: 1 east, 2 south
@@ -1217,10 +1351,11 @@ function heroMode(c, kind) {
     if (P.inv > 0) P.inv -= dt; if (P.shield > 0) P.shield -= dt; if (P.fast > 0) P.fast -= dt; if (P.dbl > 0) P.dbl -= dt; if (P.cool > 0) P.cool -= dt;
     var wantFire = armed && ((c.mouse.down && c.mouse.btn === 0 && (c.isLocked() || BL && M.view === 'third' && c.mouse.moved < 6 && false)) || c.keys().KeyF || c.tbtns.fire || autoFire);
     if (wantFire) playerShoot();
-    if (ESC) { stepEscape(dt); stepEnemies(dt); stepBots(dt); if (armed) stepBullets(dt); stepPickups(dt); drawMap(); }
+    if (SOC) { stepSoccer(dt); drawMap(); }
+    else if (ESC) { stepEscape(dt); stepEnemies(dt); stepBots(dt); if (armed) stepBullets(dt); stepPickups(dt); drawMap(); }
     else if (BL) { stepEnemies(dt); stepBots(dt); stepBullets(dt); stepPickups(dt); stepWaves(dt); drawMap(); }
     else { stepCourse(dt); runT += dt; if (enemies.length) stepEnemies(dt); if (armed) stepBullets(dt); }
-    if (R.timer && G.state === 'play') { timeLeft -= dt; if (timeLeft <= 0) { if (BL) c.endScreen(true, { stars: 2, stats: statsList(), line: K ? '시간 끝! 살아남았어요!' : 'Time! You survived!' }); else c.endScreen(false, { stats: statsList() }); } }
+    if (R.timer && G.state === 'play' && !SOC) { timeLeft -= dt; if (timeLeft <= 0) { if (BL) c.endScreen(true, { stars: 2, stats: statsList(), line: K ? '시간 끝! 살아남았어요!' : 'Time! You survived!' }); else c.endScreen(false, { stats: statsList() }); } }
     placeCamera(dt);
     drawHud();
   }
@@ -1249,8 +1384,8 @@ function heroMode(c, kind) {
     if (BL) { P.pos.x = c.clamp(P.pos.x, -arena + 1, arena - 1); P.pos.z = c.clamp(P.pos.z, -arena + 1, arena - 1); }
     P.mesh.position.copy(P.pos);
     var moving = Math.hypot(P.vel.x, P.vel.z);
-    var face = (c.isShift() || M.view === 'first' || (BL && (c.isLocked() || c.touch))) ? yaw + Math.PI : moving > 0.5 ? Math.atan2(P.vel.x, P.vel.z) : null;
-    if (BL && (c.mouse.down || c.keys().KeyF || c.tbtns.fire)) face = yaw + Math.PI;
+    var face = (c.isShift() || M.view === 'first' || (BL && !SOC && (c.isLocked() || c.touch))) ? yaw + Math.PI : moving > 0.5 ? Math.atan2(P.vel.x, P.vel.z) : null;
+    if (BL && !SOC && (c.mouse.down || c.keys().KeyF || c.tbtns.fire)) face = yaw + Math.PI;
     if (face != null) P.mesh.rotation.y += c.angDiff(P.mesh.rotation.y, face) * Math.min(1, dt * 14);
     P.walkT += dt; if (window.ZanyAvatar) window.ZanyAvatar.animate(P.body, P.walkT, Math.min(1, moving / 8));
     if (armed) { var arm = P.body.getObjectByName && P.body.getObjectByName('armR'); var isSw = P.weapon === 'sword'; if (arm) { arm.rotation.x = isSw ? -0.6 - Math.sin(slash * Math.PI) * 2.2 : -1.45 - pitch * 0.5 + kick * 0.3; arm.rotation.z = isSw ? slash * 0.9 : 0; } kick = Math.max(0, kick - dt * 8); slash = Math.max(0, slash - dt * 4.5);
@@ -1279,7 +1414,8 @@ function heroMode(c, kind) {
   function drawHud() {
     hudHp.firstChild.style.width = Math.max(0, P.hp / P.maxHp * 100) + '%';
     var parts = [];
-    if (ESC) parts.push('<span class="ze-pill">🔑 ' + keysGot + ' / ' + keysAll + '</span>', '<span class="ze-pill">⏱ ' + fmtT(escT) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
+    if (SOC) parts.push('<span class="ze-pill" style="font-size:20px">🔵 ' + goalsUs + ' : ' + goalsThem + ' 🔴</span>', '<span class="ze-pill">⏱ ' + fmtT(Math.max(0, matchT)) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
+    else if (ESC) parts.push('<span class="ze-pill">🔑 ' + keysGot + ' / ' + keysAll + '</span>', '<span class="ze-pill">⏱ ' + fmtT(escT) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
     else if (BL) { parts.push('<span class="ze-pill">⭐ ' + G.score + '</span>', '<span class="ze-pill">' + L.wave + ' ' + wave + (R.levels ? ' · ' + L.level + ' ' + level + '/' + R.levels : '') + '</span>'); }
     else { parts.push('<span class="ze-pill">⏱ ' + fmtT(runT) + '</span>', '<span class="ze-pill">🪙 ' + coins + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     if (R.timer) parts.push('<span class="ze-pill">⏳ ' + fmtT(Math.max(0, timeLeft)) + '</span>');
@@ -1294,6 +1430,7 @@ function heroMode(c, kind) {
     mctx.translate(75, 75); mctx.rotate(yaw);
     var dot = function (x, z, col, r) { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x - P.pos.x) * s, (z - P.pos.z) * s, r, 0, 7); mctx.fill(); };
     pickups.forEach(function (p) { dot(p.pos.x, p.pos.z, '#ffd84d', 3); });
+    if (SOC && ball) { dot(ball.pos.x, ball.pos.z, '#ffffff', 5); team.forEach(function (t) { dot(t.pos.x, t.pos.z, t.side < 0 ? '#7ad3ff' : '#ff4d6d', 3.5); }); }
     if (ESC && maze) { maze.keys.forEach(function (k) { dot(k.p.x, k.p.z, '#ffd84d', 4.5); }); dot(maze.exit.x, maze.exit.z, keysGot >= keysAll ? '#3fd17a' : '#e63946', 5.5); }
     enemies.forEach(function (e) { dot(e.pos.x, e.pos.z, e.boss ? '#ff6fae' : '#ff4d6d', e.boss ? 6 : 3); });
     bots.forEach(function (b) { if (b.alive) dot(b.pos.x, b.pos.z, '#7ad3ff', 3.5); });
@@ -1317,8 +1454,9 @@ function heroMode(c, kind) {
     P = makePlayer(); M.player = P; if (ESC) P.pos.copy(maze.start); P.mesh.position.copy(P.pos); yaw = 0; pitch = M.view === 'first' ? 0 : ESC ? 0.7 : 0.25; escT = 0; escSpawnT = 2;
     if (!BL) { P.pos.set(0, 0.5, 0); }
     camPos.set(0, 6, 9);
-    makeBots(); spawnPatrols();
-    if (ESC) { between = 0; c.say('🔑 ' + (K ? '열쇠 ' + keysAll + '개를 찾아요!' : 'Find ' + keysAll + ' keys!'), R.title, 2.4); }
+    if (!SOC) makeBots(); spawnPatrols();
+    if (SOC) { between = 0; goalsUs = 0; goalsThem = 0; matchT = R.timer || 150; makeTeam(); kickoff(false); camD = 10; pitch = 0.42; c.say('⚽ ' + (K ? '킥오프!' : 'Kick off!'), K ? '빨간 골대에 골을 넣어요' : 'Score in the red goal', 2.2); }
+    else if (ESC) { between = 0; c.say('🔑 ' + (K ? '열쇠 ' + keysAll + '개를 찾아요!' : 'Find ' + keysAll + ' keys!'), R.title, 2.4); }
     else if (BL) { between = 2.2; c.say(L.ready, R.title, 2); } else c.say('🏁 ' + L.go, L.level + ' 1', 1.4);
   };
   M.update = update;
@@ -1341,9 +1479,13 @@ function heroMode(c, kind) {
   M.drag = true;
   M.mouseDown = function (e) { if (armed && e.button === 0 && !c.isLocked() && BL && M.view === 'third') { autoFire = true; } };
   M.mouseUp = function () { autoFire = false; };
+  // @api game.player() | The player: .pos (where), .vel (speed, set .vel.y to jump), .hp and .maxHp (health). | game.on('update', () => { const p = game.player(); if (p.pos.y > 20) game.say('So high!'); });
   G.player = function () { return P; };
-  G.addPickup = function (k, x, z) { dropPickup({ x: x || P.pos.x, z: z || P.pos.z - 4 }, k); };
+  // @api game.addPickup(kind, x, z) | Drop an item: heart, shield, fast, dbl (double damage), or a weapon: shotgun, laser, rocket, freeze, sword. | game.on('kill', e => { if (Math.random() < 0.3) game.addPickup('heart', e.pos.x, e.pos.z); });
+  G.addPickup = function (k, x, z) { k = { speed: 'fast', double: 'dbl', health: 'heart' }[k] || k; if (!PK[k]) return null; var pk = dropPickup({ x: x != null ? x : P.pos.x, z: z != null ? z : P.pos.z - 4 }, k); return pk; };
+  // @api game.enemies() | A list of the enemies now. Each has .pos, .hp, .type, .boss. | game.on('update', () => { game.enemies().forEach(e => { if (e.pos.y < 0) e.hp = 0; }); });
   G.enemies = function () { return enemies; };
+  G.soccer = function () { return ball && { ball: ball.pos.clone(), us: goalsUs, them: goalsThem, time: matchT, team: team.map(function (t) { return { side: t.side, x: t.pos.x, z: t.pos.z }; }), kick: function (x, z, p) { kickBall(new THREE.Vector3(x, 0, z).normalize(), p || 25, 'me'); }, place: function (x, z) { ball.pos.set(x, 0.75, z); ball.vel.set(0, 0, 0); } }; };
   G.maze = function () { return maze && { keys: maze.keys.map(function (k) { return k.p.clone(); }), exit: maze.exit.clone(), start: maze.start.clone(), got: keysGot, all: keysAll }; };
   return M;
 }
