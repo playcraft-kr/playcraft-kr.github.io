@@ -1017,7 +1017,7 @@ function read3(t, r) {
   const mo = r.genre === 'defense' ? numNear(t, 'coins?|money|gold|코인|돈|골드') : null;
   if (mo != null) { set.money = Math.max(50, Math.min(5000, mo)); S('시작 코인 ' + set.money, set.money + ' starting coins'); }
   else if (r.genre === 'defense' && /(?:more|extra|lots of)\s*(?:coins|money|gold)|(?:코인|돈|골드)\s*(?:을|를)?\s*(?:더|많이)/i.test(t)) { set.money = Math.min(5000, (r.money || 160) + 150); S('시작 코인 ' + set.money + ' 🪙', set.money + ' starting coins 🪙'); }
-  const lv = numNear(t, 'lives|life|hearts|목숨|생명|하트'); if (lv != null) { set.lives = Math.max(1, Math.min(99, lv)); S('목숨 ' + set.lives + '개', set.lives + ' lives'); }
+  const lv = numNear(t, /\b(?:add|put|place|scatter|spawn)\b|넣어|놓아|뿌려/i.test(t) ? 'lives|life|목숨|생명' : 'lives|life|hearts|목숨|생명|하트'); if (lv != null) { set.lives = Math.max(1, Math.min(99, lv)); S('목숨 ' + set.lives + '개', set.lives + ' lives'); }
   else if (/(?:more|extra)\s*lives|목숨\s*(?:을|를)?\s*더/i.test(t)) { set.lives = Math.min(99, (r.lives || 3) + 2); S('목숨 ' + set.lives + '개', set.lives + ' lives'); }
   const tm = t.match(/(\d+)\s*(?:minutes?|mins?|분)/i), ts = t.match(/(\d+)\s*(?:seconds?|secs?|초)/i);
   if (/no\s*time\s*limit|시간\s*제한\s*(?:없|빼)/i.test(t)) { set.timer = 0; S('시간 제한 없음', 'no time limit'); }
@@ -1034,10 +1034,10 @@ function read3(t, r) {
   else if (/\beasier\b|\beasy\b|simpler|쉽게|더\s*쉽|쉬운/i.test(t)) { set.difficulty = Math.max(1, (r.difficulty || 2) - 1); S('더 쉽게', 'easier'); }
   if (/\bfaster\b|speed\s*(?:it\s*)?up|too\s*slow|빠르게|빨리|더\s*빨|너무\s*느려/i.test(t)) { set.speed = Math.min(2.5, Math.round((r.speed || 1) * 1.25 * 100) / 100); S('더 빠르게 ⚡ (' + Math.round(set.speed * 100) + '%)', 'faster ⚡ (' + Math.round(set.speed * 100) + '%)'); }
   else if (/\bslower\b|slow\s*(?:it\s*)?down|too\s*fast|느리게|천천히|너무\s*빨라/i.test(t)) { set.speed = Math.max(0.4, Math.round((r.speed || 1) / 1.25 * 100) / 100); S('더 느리게 (' + Math.round(set.speed * 100) + '%)', 'slower (' + Math.round(set.speed * 100) + '%)'); }
-  if (/\b(?:bigger|huge|giant|larger|longer)\s*(?:map|world|arena|course|track|level|maze)?|미로\s*(?:을|를)?\s*(?:더\s*)?크게|\bmake\s*it\s*(?:big|long)\b|(?:맵|세상|코스|트랙|경기장)\s*(?:을|를)?\s*(?:더\s*)?(?:크게|넓게|길게)|더\s*(?:크게|넓게)|엄청\s*크게|길게\s*해/i.test(t) && r.genre !== 'defense' && !/boss|enem|player|ship|kart|보스|적|플레이어/i.test(t) && !(r.genre === 'racer' && /laps?|race\b|바퀴/i.test(t))) { set.size = Math.min(3, (r.size || 2) + 1); S(set.size === 3 ? '아주 큰 맵 🗺️' : '보통 크기 맵', set.size === 3 ? 'a big map 🗺️' : 'a normal-size map'); }
-  else if (/\b(?:smaller|tiny|shorter)\s*(?:map|world|arena|course|track|level|maze)?|미로\s*(?:을|를)?\s*(?:더\s*)?작게|\bmake\s*it\s*(?:small|short)\b|(?:맵|세상|코스|트랙|경기장)\s*(?:을|를)?\s*(?:더\s*)?(?:작게|좁게|짧게)|더\s*(?:작게|짧게)|(?:작게|짧게)\s*해/i.test(t) && r.genre !== 'defense' && !/boss|enem|player|ship|kart|time|보스|적|플레이어|시간/i.test(t)) { set.size = Math.max(1, (r.size || 2) - 1); S(set.size === 1 ? '작은 맵' : '보통 크기 맵', set.size === 1 ? 'a small map' : 'a normal-size map'); }
+  if (/\b(?:bigger|huge|giant|larger|longer)\s*(?:map|world|arena|course|track|level|maze)?|미로\s*(?:을|를)?\s*(?:더\s*)?크게|\bmake\s*it\s*(?:big|long)\b|(?:맵|세상|코스|트랙|경기장)\s*(?:을|를)?\s*(?:더\s*)?(?:크게|넓게|길게)|더\s*(?:크게|넓게)|엄청\s*크게|길게\s*해/i.test(t) && !/boss|enem|player|ship|kart|보스|적|플레이어/i.test(t) && !(r.genre === 'racer' && /laps?|race\b|바퀴/i.test(t))) { set.size = Math.min(3, (r.size || 2) + 1); S(set.size === 3 ? '아주 큰 맵 🗺️' : '보통 크기 맵', set.size === 3 ? 'a big map 🗺️' : 'a normal-size map'); }
+  else if (/\b(?:smaller|tiny|shorter)\s*(?:map|world|arena|course|track|level|maze)?|미로\s*(?:을|를)?\s*(?:더\s*)?작게|\bmake\s*it\s*(?:small|short)\b|(?:맵|세상|코스|트랙|경기장)\s*(?:을|를)?\s*(?:더\s*)?(?:작게|좁게|짧게)|더\s*(?:작게|짧게)|(?:작게|짧게)\s*해/i.test(t) && !/boss|enem|player|ship|kart|time|보스|적|플레이어|시간/i.test(t)) { set.size = Math.max(1, (r.size || 2) - 1); S(set.size === 1 ? '작은 맵' : '보통 크기 맵', set.size === 1 ? 'a small map' : 'a normal-size map'); }
   // extras: "add 5 trees", "put 3 hearts", "나무 5그루 넣어줘", "바위 다 지워"
-  if (r.genre === 'blaster' || r.genre === 'racer' || r.genre === 'defense') {
+  if (r.genre === 'blaster' || r.genre === 'racer' || r.genre === 'defense' || r.genre === 'space') {
     const XW = [['tree', /\btrees?\b|(?<!소)나무/i], ['pine', /\bpines?\b|소나무/i], ['rock', /\brocks?\b|\bboulders?\b|바위|(?<![가-힣])돌(?![가-힣])/i], ['crystal', /crystals?|gems?|수정|보석/i], ['palm', /palms?|야자/i], ['cactus', /cactus|cacti|선인장/i],
       ['lamp', /lamps?|street\s*lights?|가로등/i], ['snowman', /snow\s*m[ae]n|눈사람/i], ['lollipop', /lollipops?|막대\s*사탕/i], ['gumdrop', /gumdrops?|jell(?:y|ies)|젤리/i], ['tower', /towers?|(?<![가-힣])탑/i], ['building', /buildings?|houses?|빌딩|건물|집/i],
       ['heart', /hearts?|하트/i], ['shield', /shields?|방패|보호막/i], ['fast', /speed\s*boosts?|boosts?|부스트/i], ['dbl', /double\s*damage|파워\s*업\s*2배|두\s*배\s*공격/i]];
@@ -1045,15 +1045,18 @@ function read3(t, r) {
     const add = /\b(?:add|put|place|plant|give|spawn|more|scatter)\b|넣어|놓아|추가|심어|더\s|많이/i.test(t) || /\d/.test(t);
     for (const [k, re] of XW) {
       if (!re.test(t)) continue;
-      if (r.genre !== 'blaster' && /^(heart|shield|fast|dbl)$/.test(k)) continue;
+      if (r.genre === 'space' && !/^(heart|shield|fast|dbl)$/.test(k)) continue;
       if (r.genre === 'defense' && k === 'tower') continue;
       if (k === 'heart' && /lives|목숨/i.test(t)) continue;
-      const ex = Object.assign({}, r.extras || {});
+      const ex = Object.assign({}, set.extras || r.extras || {});
       if (no) { delete ex[k]; set.extras = ex; S(KOX[k] + ' 지움', 'removed the extra ' + k + 's'); break; }
       if (!add) continue;
-      let n = numNear(t, re.source.replace(/\(\?<![^)]*\)/g, '').replace(/\\b/g, '') + '|그루|개|마리|채') ; if (n == null) n = /\ba\b|\ban\b|하나|한\s/i.test(t) ? 1 : 5;
+      const src = re.source.replace(/\(\?<![^)]*\)/g, '').replace(/\(\?![^)]*\)/g, '').replace(/\\b/g, ''), tight = new RegExp('(\\d+)\\s*(?:more\\s*|extra\\s*)?(?:' + src + ')|(?:' + src + ')\\s*(\\d+)', 'i').exec(t);
+      let n = tight ? +(tight[1] || tight[2]) : numNear(t, src + '|그루|개|마리|채'); if (n == null) n = /\ba\b|\ban\b|하나|한\s/i.test(t) ? 1 : 5;
       ex[k] = Math.max(1, Math.min(30, (ex[k] || 0) + n)); set.extras = ex;
-      S(KOX[k] + ' ' + n + '개 더 ✨', n + ' more ' + (k === 'fast' ? 'speed boost' : k === 'dbl' ? 'double damage' : k) + (n > 1 ? (k === 'cactus' ? '' : 's') : '') + ' ✨'); break;
+      S(KOX[k] + ' ' + n + '개 더 ✨', n + ' more ' + (k === 'fast' ? 'speed boost' : k === 'dbl' ? 'double damage' : k) + (n > 1 ? (k === 'cactus' ? '' : 's') : '') + ' ✨');
+      if (/^(heart|shield|fast|dbl)$/.test(k) && r.genre !== 'blaster' && !said.some(x => /bubble|road|fly|방울|길 위|날아가/.test(x))) S({ defense: '웨이브마다 떠다니는 방울을 눌러 모아요', racer: '길 위에 놓았어요, 지나가면 받아요', space: '날아가다 보면 나와요' }[r.genre], { defense: 'a bubble floats up each wave, click it', racer: 'on the road, drive through to grab it', space: 'they float by as you fly' }[r.genre]);
+      if (/\band\b|하고|랑|그리고|,/.test(t)) continue; break;
     }
   }
   const col = findColor(t); if (col && /colou?r|make\s*it|paint|player|ship|kart|car|색|으로|로\s*해|바꿔/i.test(t)) { set.color = col; S('색 🎨', 'color 🎨'); }
@@ -1109,7 +1112,6 @@ function why3(t, r, K) {
   if (/\bpets?\b|dogs?|cats?|애완|강아지|고양이|펫/i.test(t)) return X('펫은 아직 없어요. 대신 같이 다니는 팀원 봇을 넣을 수 있어요: "팀원 봇 1명".', 'Pets aren\'t in yet, but a teammate bot can follow you around: "add 1 teammate bot".');
   if (/\b(?:build|place\s*blocks|block\s*by\s*block|edit\s*the\s*map|map\s*editor)\b|블록\s*(?:을|를)?\s*(?:놓|쌓)|맵\s*(?:을|를)?\s*직접|건축/i.test(t)) return X('블록을 하나하나 놓아서 맵을 만들려면 스튜디오의 🧱 3D 만들기를 써 보세요. 여기서는 말로 맵과 물건을 바꿔요.', 'To build a map block by block, use the 🧱 3D builder in Studio. Here you change the map and things with words.');
   if (G === 'defense' && /towers?|타워|탑/i.test(t)) return X('타워는 게임 안에서 직접 세워요: 길 옆 땅을 누르면 고를 수 있어요. 코인이 더 필요하면 "시작 코인 500"이라고 해 보세요.', 'You build towers yourself in the game: tap the ground beside the road to pick one. Need more coins? Say "500 starting coins".');
-  if (G === 'defense' && /\b(?:bigger|smaller|larger|longer|shorter)\b|크게|작게|넓게|길게|짧게/i.test(t)) return X('타워 디펜스 맵은 한 가지 크기예요. 대신 "레벨 5개로"나 "시작 코인 500"은 어때요?', 'Tower defense maps come in one size. How about "make it 5 levels" or "500 starting coins"?');
   if (/\b(?:swim|water|underwater)\b|수영|물속|바닷속/i.test(t)) return X('물에 들어가 수영하는 건 아직 없어요. "해변 맵"이나 "용암 맵"은 어때요?', 'Swimming isn\'t in yet. How about a "beach map" or a "lava map"?');
   if (/\b(?:realistic|real\s*graphics|4k|hd|better\s*graphics)\b|그래픽|실사|현실적/i.test(t)) return X('벌써 3D예요! 모습을 바꾸려면 "네온 모습으로"나 "만화 모습으로", "노을로"라고 해 보세요.', 'It\'s already 3D! To change the look, try "make it neon", "cartoon look" or "make it sunset".');
   if (/\b(?:save|checkpoint)\b|저장|체크포인트/i.test(t)) return X('최고 점수는 저절로 저장돼요. 장애물 점프에는 깃발 체크포인트가 이미 있어요.', 'Best scores save by themselves, and obby courses already have flag checkpoints.');
