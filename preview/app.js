@@ -380,6 +380,7 @@ function fillFromStudio() {
     const dt = new DataTransfer(); dt.items.add(new File([g.html], (g.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'world') + '.html', { type: 'text/html' }));
     $('#g-file-in').files = dt.files;
   } catch { toast('Couldn’t attach your world. Try again.'); return; }
+  if (g.cover instanceof Blob) { try { const ct = new DataTransfer(); ct.items.add(new File([g.cover], 'cover.jpg', { type: g.cover.type || 'image/jpeg' })); const ci = $('#g-cover-in'); ci.files = ct.files; ci.dispatchEvent(new Event('change', { bubbles: true })); } catch {} }
   $('#g-title-in').value = g.title;
   if (!$('#g-desc-in').value) $('#g-desc-in').value = g.desc || 'An obstacle world I built in Zany Studio. Reach the finish flag!';
   const o = [...gCat.options].find(x => /action|adventure/i.test(x.value)); if (o) gCat.value = o.value;
