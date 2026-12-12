@@ -699,6 +699,7 @@ function keyCaps(text) {
   return out;
 }
 function openGame(g) {
+  remixData = null; { const rb = $('#remix-btn'); if (rb) rb.hidden = true; }
   if (current !== g) stopGame();
   current = g; document.title = `${g.title} · Zanycade`; playLabel(); renderComments(); showChallenge();
   if (window.GameChat) window.GameChat.show(g);   // chat for everyone playing this game (gamechat.js)
@@ -1046,6 +1047,7 @@ async function playGameInner() {
         let page = SANDBOX_SHIM + avatarShim() + html;
         try { const on = onlineShim(html); if (on) page = SANDBOX_SHIM + avatarShim() + on + overloadMaps(html); } catch (e) { console.warn('online extras skipped', e); }
         f.srcdoc = page;
+        try { remixOffer(html); } catch (e) {}
       })
       .catch(e => { console.error('game load', e); if (tries < 1) return loadGame(tries + 1); toast('We couldn’t load this game. Try again. (' + String(e && e.message || e).slice(0, 40) + ')'); });
     loadGame();
@@ -1127,6 +1129,23 @@ function setFull(on) {
   requestAnimationFrame(fitFrame);
 }
 $('#play-btn').addEventListener('click', playGame);
+// 🔀 Remix: a published Echo 3D game (recipe + my-code.js) can be copied into the player's own Studio.
+// Only a copy is made; publishing the copy goes through the same review as every game.
+let remixData = null;
+function remixOffer(html) {
+  const unesc = t => t.replace(/<\\\/script/gi, '</script').replace(/<\\!--/g, '<!--');
+  const rm = /window\.ZanyEngine|ZanyEngine\.start/.test(html) && html.match(/<script\b[^>]*\bid=["']recipe["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!rm || !current) return;
+  try { JSON.parse(unesc(rm[1])); } catch { return; }
+  const mm = html.match(/<script\b[^>]*\bdata-zfile=["']my-code\.js["'][^>]*>([\s\S]*?)<\/script>/i);
+  remixData = { title: current.title, slug: current.slug, recipe: unesc(rm[1]).trim(), mine: mm ? unesc(mm[1]) : '' };
+  const rb = $('#remix-btn'); if (rb) rb.hidden = false;
+}
+if ($('#remix-btn')) $('#remix-btn').addEventListener('click', () => {
+  if (!remixData) return;
+  try { sessionStorage.setItem('zany.remix', JSON.stringify(remixData)); } catch { toast('Couldn’t copy this game. Try again.'); return; }
+  toast('Making your own copy in Studio… 🔀'); location.hash = '#/studio';
+});
 $('#restart-btn').addEventListener('click', () => { if (playing) playGame(); else playGame(); });
 $('#full-btn').addEventListener('click', async () => { if (!playing) await playGame(); if (playing) setFull(true); });
 $('#save-btn').addEventListener('click', () => { if (!current) return; const on = toggleSave(current.slug); syncSave(); toast(on ? 'Saved to My Games ♥' : 'Removed from My Games'); });

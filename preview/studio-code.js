@@ -26,7 +26,7 @@ window.ZanyCode = (function () {
   };
   const fix = p => ({ id: typeof p.id === 'string' ? p.id.slice(0, 24) : uid(), name: String(p.name || 'My code game').replace(/[^\p{L}\p{N} '!?.-]/gu, '').slice(0, 30).trim() || 'My code game',
     code: typeof p.code === 'string' ? p.code.slice(0, MAXB) : '', files: fixFiles(p.files), params: p.params && typeof p.params === 'object' ? p.params : null,
-    renamed: !!p.renamed, chat: Array.isArray(p.chat) ? p.chat.filter(m => m && typeof m.text === 'string').slice(-30).map(m => ({ who: m.who === 'me' ? 'me' : 'echo', text: m.text.slice(0, 1500) })) : [], updated: +p.updated || 0 });
+    renamed: !!p.renamed, remixOf: typeof p.remixOf === 'string' ? p.remixOf.slice(0, 40) : undefined, chat: Array.isArray(p.chat) ? p.chat.filter(m => m && typeof m.text === 'string').slice(-30).map(m => ({ who: m.who === 'me' ? 'me' : 'echo', text: m.text.slice(0, 1500) })) : [], updated: +p.updated || 0 });
 
   // ---------- files ----------
   const fileOf = n => n === 'index.html' ? null : (cur.files || []).find(f => f.n === n);
@@ -109,6 +109,21 @@ function myCode(game) {
       } catch {}
     }
     projs = list.sort((a, b) => b.updated - a.updated).slice(0, MAXP);
+    takeRemix();
+  }
+  // a published Echo game the player asked to remix (the game page leaves it in sessionStorage): becomes a new project
+  function takeRemix() {
+    let x = null; try { x = JSON.parse(sessionStorage.getItem('zany.remix') || 'null'); sessionStorage.removeItem('zany.remix'); } catch {}
+    if (!x || typeof x.recipe !== 'string') return;
+    let r; try { r = JSON.parse(x.recipe); } catch { return; } if (!r || typeof r !== 'object' || Array.isArray(r)) return;
+    if (projs.length >= MAXP) { ctx.toast(`You can keep up to ${MAXP} code games. Delete one first, then press Remix again.`); return; }
+    const from = String(x.title || r.title || 'a game').slice(0, 40), K = r.lang === 'ko';
+    r.title = (String(r.title || from).slice(0, 32) + (K ? ' 리믹스' : ' Remix')).slice(0, 40);
+    const mine = typeof x.mine === 'string' && /function\s+myCode/.test(x.mine) ? x.mine : MYCODE(K);
+    const p = fix({ id: uid(), name: r.title, remixOf: from, code: shell(r.title, r.lang), files: [{ n: 'recipe.json', c: prettyRecipe(r) }, { n: 'my-code.js', c: mine }, { n: 'engine.js', lib: 'engine.js' }, { n: 'avatar.js', lib: 'avatar.js' }], updated: Date.now(),
+      chat: [{ who: 'echo', text: K ? `“${from}”의 리믹스예요! 원래 게임은 그대로 있고, 이건 내 복사본이에요. 무엇을 바꿔 볼까요? (올리면 다른 게임처럼 검토를 받아요.)` : `This is a remix of “${from}”! The original stays as it is; this copy is yours. What should we change? (If you publish it, it gets checked like any other game.)` }] });
+    projs.unshift(p); writeLocal();
+    try { localStorage.setItem('zany.studio.open', p.id); } catch {}
   }
   function status(t, k) { const s = $('#cd-status'); if (s) { s.textContent = t; s.dataset.k = k || ''; } }
   function keep() { if (!cur) return; cur.updated = Date.now(); const i = projs.findIndex(p => p.id === cur.id); if (i >= 0) projs[i] = cur; else projs.unshift(cur); }
@@ -382,7 +397,8 @@ function myCode(game) {
       if (!f || (m[4] && !/rel\s*=\s*["']?stylesheet/i.test(m[0]))) continue;
       pieces.push({ text: idx.slice(last, m.index), file: 'index.html', from: lineAt(last) });
       const body = (f.lib ? libText[f.n] : f.c) || '', css = !!m[4];
-      pieces.push({ text: css ? '<style>' : '<script' + (m[1] + m[3]).replace(/\s+/g, ' ').replace(/\s+$/, '') + '>', file: 'index.html', from: lineAt(m.index) });
+      // data-zfile names your own files inside the finished game, so a published Echo game can be remixed back into Studio
+      pieces.push({ text: css ? '<style>' : '<script' + (m[1] + m[3]).replace(/\s+/g, ' ').replace(/\s+$/, '') + (f.lib ? '' : ' data-zfile="' + nm.replace(/[^\w.-]/g, '') + '"') + '>', file: 'index.html', from: lineAt(m.index) });
       pieces.push({ text: css ? body.replace(/<\/style/gi, '<\\/style') : body.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'), file: nm, from: 1 });
       pieces.push({ text: css ? '</style>' : '</script>', file: 'index.html', from: lineAt(m.index + m[0].length) });
       last = m.index + m[0].length;
@@ -496,7 +512,7 @@ function myCode(game) {
 game.on(event, fn) with events start, update(dt), kill(enemy), win, lose, hurt(damage), shoot(weapon), wave(n), level(n), boss(enemy), spawn(enemy), pickup(kind), checkpoint(n), build(tower);
 game.say(text, seconds), game.box(x, y, z, w, h, d, '#color') adds a solid box (use inside game.on('start')), game.sprite('emoji', x, y, z, size), game.burst(x, y, z, '#color', count), game.shake(0.5), game.sound(name: coin, jump, pop, boom, win, zap, power),
 game.score (number, add to it), game.kills, game.level, game.spawnEnemy({ x, z, boss }), game.addPickup(kind: heart|shield|speed|double, x, z), game.player(), game.enemies(), game.win(), game.lose(), game.THREE, game.scene.
-Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow|moon|castle|beach|lava|candy, time day|sunset|night, look normal|neon|toon, enemy robot|zombie|alien|slime|ghost|skeleton|dino|spider|bots, boss, levels 0-10, bots 0-6, lives, doubleJump, jetpack, weapons [blaster, shotgun, laser, rocket, freeze], speed 0.4-2.5, gravity 0.3-2, difficulty 1-3, laps 1-9, rivals 0-7, money (defense) 50-5000, size 1-3, extras { tree: 5, heart: 2 } (blaster).`;
+Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow|moon|castle|beach|lava|candy, time day|sunset|night, look normal|neon|toon, enemy robot|zombie|alien|slime|ghost|skeleton|dino|spider|pumpkin|bee|ninja|yeti|bots|mix (mix = all kinds), goal fight|escape (escape = a maze with keys and an exit, blaster only), boss, bossSize 1-3, story (one short line shown on the title), coins 0-3 (obby), levels 0-10, bots 0-6, lives, doubleJump, jetpack, weapons [blaster, shotgun, laser, rocket, freeze, sword], speed 0.4-2.5, gravity 0.3-2, difficulty 1-3, laps 1-9, rivals 0-7, money (defense) 50-5000, size 1-3, extras { tree: 5, heart: 2 } (blaster; things without hearts/shields/boosts also beside race tracks and around tower defense maps).`;
   async function smartSend(text, K) {
     busy = true; drawChat(); const eng = isEngine(cur);
     const onRaw = raw => { const el = $('#cd-live'); if (el) { const lines = (raw.match(/\n/g) || []).length; el.textContent = (K ? '✏️ 코드를 쓰는 중… ' : '✏️ Writing code… ') + lines + (K ? '줄' : ' lines'); } };
@@ -581,7 +597,7 @@ Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow
       if (eng) {
         body.push(h('h4', { text: '🎮 Your 3D game' }), h('p', { text: 'recipe.json holds the choices (map, enemies, boss…). Echo changes only that file, or you can change it yourself. my-code.js is for your own code: it gets "game" and can listen for things that happen.' }));
         body.push(h('h4', { text: '✨ Ideas for my-code.js' }), ...SNIP3D.map(card));
-        body.push(h('h4', { text: '🧾 Recipe choices' }), h('pre', { class: 'cd-ref', text: 'genre      blaster · obby · racer · defense · space\nmap        city · forest · desert · snow · moon · castle · beach · lava · candy\ntime       day · sunset · night\nlook       normal · neon · toon\ncolor      "#ff66cc"\nview       third · first\nenemy      robot · zombie · alien · slime · ghost · skeleton · dino · spider · bots\nenemyIQ    1 to 3        enemyCount 0 to 4\ndifficulty 1 to 3        speed 0.4 to 2.5\nlevels     0 (endless) to 10\nboss       true · false  bots 0 to 6 (teammates)\nlives      1 to 9        timer seconds (0 = none)\ndoubleJump, jetpack, powerups, music   true · false\nweapons    ["blaster", "shotgun", "laser", "rocket", "freeze"]\narmed      true · false (blaster in an obby)\nlaps 1 to 9 · rivals 0 to 7 (racer)\nmoney      50 to 5000 (tower defense coins at the start)\nsize       1 (small) · 2 · 3 (big map, long course)\nextras     { "tree": 5, "heart": 2 }  (blaster: tree pine rock crystal\n           palm cactus lamp snowman lollipop gumdrop tower building\n           heart shield fast dbl, up to 30 each)\ngravity    0.3 to 2' }));
+        body.push(h('h4', { text: '🧾 Recipe choices' }), h('pre', { class: 'cd-ref', text: 'genre      blaster · obby · racer · defense · space\nmap        city · forest · desert · snow · moon · castle · beach · lava · candy\ntime       day · sunset · night\nlook       normal · neon · toon\ncolor      "#ff66cc"\nview       third · first\nenemy      robot · zombie · alien · slime · ghost · skeleton · dino\n           spider · pumpkin · bee · ninja · yeti · bots · mix (all kinds)\nenemyIQ    1 to 3        enemyCount 0 to 4\ndifficulty 1 to 3        speed 0.4 to 2.5\nlevels     0 (endless) to 10\nboss       true · false  bots 0 to 6 (teammates)\nbossSize   1 (small) · 2 · 3 (huge)\ngoal       "fight" (waves) · "escape" (maze: find the keys, reach the exit)\nstory      "The robots stole the moon!" (shown on the title)\ncoins      0 to 3 (how many coins in an obby)\nlives      1 to 9        timer seconds (0 = none)\ndoubleJump, jetpack, powerups, music   true · false\nweapons    ["blaster", "shotgun", "laser", "rocket", "freeze", "sword"]\narmed      true · false (blaster in an obby)\nlaps 1 to 9 · rivals 0 to 7 (racer)\nmoney      50 to 5000 (tower defense coins at the start)\nsize       1 (small) · 2 · 3 (big map, long course)\nextras     { "tree": 5, "heart": 2 }  (blaster, racer, defense: tree pine rock crystal\n           palm cactus lamp snowman lollipop gumdrop tower building\n           heart shield fast dbl (blaster only), up to 30 each)\ngravity    0.3 to 2' }));
         body.push(h('h4', { text: '📖 game can…' }), h('pre', { class: 'cd-ref', text: "game.on('start' | 'update' | 'kill' | 'win' | 'lose' | 'hurt' |\n        'shoot' | 'wave' | 'level' | 'boss' | 'spawn' | 'pickup' |\n        'checkpoint' | 'build', fn)\ngame.say(text, seconds)\ngame.box(x, y, z, w, h, d, color)     a solid box\ngame.sprite(emoji, x, y, z, size)     a picture\ngame.burst(x, y, z, color, count)     sparkles\ngame.shake(0.5)  game.sound('coin')\ngame.score  game.kills  game.level  game.R (recipe)\ngame.spawnEnemy({ x, z, boss })\ngame.addPickup('heart' | 'shield' | 'speed' | 'double', x, z)\ngame.player()  game.enemies()  game.win()  game.lose()\ngame.THREE  game.scene  game.camera   (for three.js experts)" }));
       }
       body.push(h('h4', { text: eng ? '🧩 Code for any game' : '🧩 Code to start from' }), ...SNIP2D.map(card));
@@ -693,7 +709,7 @@ Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow
     const b = $('#cd-pub'); if (b) b.disabled = true;
     const cover = await snap().catch(() => null);
     if (b) b.disabled = false;
-    ctx.handOff({ title: cur.name, html, cover, desc: isEngine(cur) ? 'A 3D game I made with Echo in Zany Studio.' : 'A game I made with Echo in Zany Studio.' });
+    ctx.handOff({ title: cur.name, html, cover, desc: (isEngine(cur) ? 'A 3D game I made with Echo in Zany Studio' : 'A game I made with Echo in Zany Studio') + (cur.remixOf ? ` (a remix of “${cur.remixOf}”).` : '.') });
   }
 
   // ---------- projects ----------
