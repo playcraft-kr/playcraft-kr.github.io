@@ -1039,7 +1039,15 @@ async function playGameInner() {
   let f;
   if (current.community) {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
-    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { const on = onlineShim(html); f.srcdoc = SANDBOX_SHIM + avatarShim() + on + (on ? overloadMaps(html) : html); }).catch(() => toast('We couldn’t load this game. Try again.'));
+    const loadGame = (tries = 0) => fetch(current.fileUrl, { cache: tries ? 'reload' : 'no-cache' })
+      .then(r => { if (!r.ok) throw new Error('file ' + r.status); return r.text(); })
+      .then(html => {
+        let page = SANDBOX_SHIM + avatarShim() + html;
+        try { const on = onlineShim(html); if (on) page = SANDBOX_SHIM + avatarShim() + on + overloadMaps(html); } catch (e) { console.warn('online extras skipped', e); }
+        f.srcdoc = page;
+      })
+      .catch(e => { console.error('game load', e); if (tries < 1) return loadGame(tries + 1); toast('We couldn’t load this game. Try again. (' + String(e && e.message || e).slice(0, 40) + ')'); });
+    loadGame();
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
   $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
