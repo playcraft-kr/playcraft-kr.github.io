@@ -494,6 +494,10 @@ function myCode(game) {
       if (!(r.recipe && r.newGame) && !r.code) { say('echo', K ? 'recipe.json에 틀린 곳이 있어서 읽을 수 없어요. 고치거나 🕘 버전에서 예전 것으로 돌아가 보세요. (✨ 정리 버튼이 어디가 틀렸는지 알려 줘요.)' : 'I can’t read recipe.json: there’s a mistake in it. Fix it, or go back with 🕘 Versions. (✨ Tidy tells you what’s wrong.)', { K }); return; }
     } else r = E().reply(text, { code: cur.code, params: cur.params, recipe: rec || null, history: vers || [] }) || { say: '…' };
     if (r.smart && E().smart.state.ready) return smartSend(text, K);
+    if (r.undo) { // "undo" / "go back" / "되돌려": the game before the last change
+      if (!vers.length) { say('echo', K ? '되돌릴 게 없어요. 아직 바꾼 게 없거든요!' : 'Nothing to undo yet: we haven’t changed anything!', { K }); return; }
+      const v = vers.pop(); cur.code = v.code; cur.files = fixFiles(v.files); errMarks = {}; drawVers(); autosave(); showTab(names().includes(tab) ? tab : 'index.html', true); run();
+      say('echo', (K ? '↩️ 되돌렸어요: “' : '↩️ Undone: “') + (v.why || '?') + (K ? '” 하기 전으로 돌아갔어요.' : '” is gone, back to how it was before.'), { K, chips: r.chips }); return; }
     busy = true; drawChat(); await new Promise(res => setTimeout(res, r.code || r.recipe ? 450 : 200)); busy = false;
     if (!cur) return;
     if (r.recipe) {

@@ -362,7 +362,7 @@ function start(THREE, recipe, mine) {
     ren.setPixelRatio(l >= 2 ? Math.min(2, dpr) : l === 1 ? Math.min(1.25, dpr) : Math.min(1, dpr) * 0.75);
     sun.castShadow = l >= 1; var ms = l >= 2 ? 2048 : 1024;
     if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    if (amb) amb.visible = l > 0; resize(); G.quality = l;
+    if (amb) amb.visible = l > 0; if (scene.fog && R.genre !== 'defense') { cam.far = l === 0 ? scene.fog.far + 15 : 900; cam.updateProjectionMatrix(); } resize(); G.quality = l;
   }
   function qTick(dt) {
     if (QUAL !== 'auto' || G.state !== 'play' || qPlay > 40 || qLevel === 0) return;
@@ -981,8 +981,12 @@ function heroMode(c, kind) {
       var tg = P, bd = 1e9; for (var j = 0; j < tgtList.length; j++) { var t = tgtList[j]; if (!t.alive) continue; var dd = t.pos.distanceToSquared(e.pos); if (dd < bd) { bd = dd; tg = t; } }
       var to = new THREE.Vector3(tg.pos.x - e.pos.x, 0, tg.pos.z - e.pos.z), dist = to.length(); to.normalize();
       var want = to.clone();
-      if (ESC && maze) { var ms = e.fly ? null : mazeStep(e.pos), far = e.fly ? dist > 24 : !ms && cellOf(e.pos) !== cellOf(tg.pos) || ms && ms.steps > 5 + R.enemyIQ * 2;
-        if (far) { var wa = e.t * 0.4 + e.flank * 3; want.set(Math.cos(wa), 0, Math.sin(wa)).multiplyScalar(0.45); } else if (ms) want.copy(ms.dir); }
+      if (ESC && maze) { var ms = e.fly ? null : mazeStep(e.pos), far = e.fly ? dist > 24 && maze.alertT <= 0 : (!ms && cellOf(e.pos) !== cellOf(tg.pos) || ms && ms.steps > (maze.alertT > 0 ? 40 : 5 + R.enemyIQ * 2));
+        if (far && !e.fly) { // patrol the halls: walk cell to cell, not back the way it came unless it has to
+          var ck = cellOf(e.pos); if (e.pt == null || cellC(e.pt).setY(0).distanceTo(new THREE.Vector3(e.pos.x, 0, e.pos.z)) < 0.8) { var opts = nbrs(ck).filter(function (q) { return q !== e.prevC; }); if (!opts.length) opts = nbrs(ck); e.prevC = ck; e.pt = opts.length ? opts[(Math.random() * opts.length) | 0] : ck; }
+          var pc = cellC(e.pt); want.set(pc.x - e.pos.x, 0, pc.z - e.pos.z).normalize().multiplyScalar(0.55); }
+        else if (far) { var wa = e.t * 0.4 + e.flank * 3; want.set(Math.cos(wa), 0, Math.sin(wa)).multiplyScalar(0.45); }
+        else { e.pt = null; var ms2 = R.enemyIQ >= 2 && e.flank > 0 && ms && ms.steps > 3 ? mazeStep(e.pos, maze.dist2) : null; if (ms2) want.copy(ms2.dir); else if (ms) want.copy(ms.dir); } }
       else if (R.enemyIQ >= 2 && !e.boss) { var side = new THREE.Vector3(-to.z, 0, to.x); want.addScaledVector(side, e.flank * (dist > 6 ? 1 : 0.2)).normalize(); }
       if (e.ranged) { if (dist < 12) want.multiplyScalar(-0.6); else if (dist < 20) want.set(-to.z * e.flank, 0, to.x * e.flank).normalize().multiplyScalar(0.7); }
       // smart ones dodge shots
@@ -1295,7 +1299,7 @@ function heroMode(c, kind) {
     var wall = function (x, z, w, d) { var m = c.mesh(c.BOX, wm, x, WH / 2, z, w, WH, d); track(m); c.addSolid(m); };
     for (var ci = 0; ci < n - 1; ci++) for (var cj = 0, run = -1; cj <= n; cj++) { var shut = cj < n && !(open[at(ci, cj)] & 1); if (shut && run < 0) run = cj; if (!shut && run >= 0) { wall(x0 + (ci + 1) * cs, x0 + (run + cj) / 2 * cs, WT, (cj - run) * cs + WT); run = -1; } }
     for (var rj2 = 0; rj2 < n - 1; rj2++) for (var ri2 = 0, run2 = -1; ri2 <= n; ri2++) { var shut2 = ri2 < n && !(open[at(ri2, rj2)] & 2); if (shut2 && run2 < 0) run2 = ri2; if (!shut2 && run2 >= 0) { wall(x0 + (run2 + ri2) / 2 * cs, x0 + (rj2 + 1) * cs, (ri2 - run2) * cs + WT, WT); run2 = -1; } }
-    maze = { n: n, cs: cs, x0: x0, open: open, dist: new Int16Array(n * n), at: at, distT: 0 };
+    maze = { n: n, cs: cs, x0: x0, open: open, dist: new Int16Array(n * n), dist2: new Int16Array(n * n), at: at, distT: 0, alertT: 0 };
     var s0 = at(n >> 1, n >> 1); maze.start = cellC(s0); bfs(s0);
     var far = 0, ex = s0; for (var k = 0; k < n * n; k++) if (maze.dist[k] > far) { far = maze.dist[k]; ex = k; }
     maze.exit = cellC(ex); var door = new THREE.Group(); door.position.set(maze.exit.x, 0, maze.exit.z); scene.add(door); track(door);
@@ -1315,12 +1319,16 @@ function heroMode(c, kind) {
   function cellC(k) { return new THREE.Vector3(maze.x0 + (k % maze.n + 0.5) * maze.cs, 0.1, maze.x0 + (Math.floor(k / maze.n) + 0.5) * maze.cs); }
   function cellOf(p) { var i = c.clamp(Math.floor((p.x - maze.x0) / maze.cs), 0, maze.n - 1), j = c.clamp(Math.floor((p.z - maze.x0) / maze.cs), 0, maze.n - 1); return maze.at(i, j); }
   function nbrs(k) { var n = maze.n, i = k % n, j = Math.floor(k / n), o = maze.open, out = []; if (i < n - 1 && o[k] & 1) out.push(k + 1); if (i > 0 && o[k - 1] & 1) out.push(k - 1); if (j < n - 1 && o[k] & 2) out.push(k + n); if (j > 0 && o[k - n] & 2) out.push(k - n); return out; }
-  function bfs(from) { var d = maze.dist; d.fill(-1); d[from] = 0; var q = [from]; for (var h = 0; h < q.length; h++) { var nb = nbrs(q[h]); for (var t = 0; t < nb.length; t++) if (d[nb[t]] < 0) { d[nb[t]] = d[q[h]] + 1; q.push(nb[t]); } } }
-  function mazeStep(pos) { var k = cellOf(pos), d = maze.dist[k]; if (d <= 0) return null; var nb = nbrs(k); for (var t = 0; t < nb.length; t++) if (maze.dist[nb[t]] === d - 1) { var tc = cellC(nb[t]); return { dir: new THREE.Vector3(tc.x - pos.x, 0, tc.z - pos.z).normalize(), steps: d }; } return null; }
+  function bfs(from, arr) { var d = arr || maze.dist; d.fill(-1); d[from] = 0; var q = [from]; for (var h = 0; h < q.length; h++) { var nb = nbrs(q[h]); for (var t = 0; t < nb.length; t++) if (d[nb[t]] < 0) { d[nb[t]] = d[q[h]] + 1; q.push(nb[t]); } } }
+  function mazeStep(pos, arr) { var D = arr || maze.dist, k = cellOf(pos), d = D[k]; if (d <= 0) return null; var nb = nbrs(k); for (var t = 0; t < nb.length; t++) if (D[nb[t]] === d - 1) { var tc = cellC(nb[t]); return { dir: new THREE.Vector3(tc.x - pos.x, 0, tc.z - pos.z).normalize(), steps: d }; } return null; }
   function stepEscape(dt) {
-    maze.distT -= dt; if (maze.distT <= 0) { maze.distT = 0.35; bfs(cellOf(P.pos)); }
+    // monsters' map: the way to you, and (for the clever ones) the way to where you are going, to cut you off
+    maze.distT -= dt; if (maze.alertT > 0) maze.alertT -= dt;
+    if (maze.distT <= 0) { maze.distT = 0.35; var pk0 = cellOf(P.pos); bfs(pk0);
+      var hv = new THREE.Vector3(P.vel.x, 0, P.vel.z), ahead = pk0; if (hv.lengthSq() > 4) { hv.normalize(); for (var st2 = 0; st2 < 3; st2++) { var nb2 = nbrs(ahead), best2 = -1, bd2 = -2; for (var t2 = 0; t2 < nb2.length; t2++) { var cc = cellC(nb2[t2]), cc0 = cellC(ahead), dd = (cc.x - cc0.x) * hv.x + (cc.z - cc0.z) * hv.z; if (dd > bd2) { bd2 = dd; best2 = nb2[t2]; } } if (best2 < 0 || bd2 <= 0) break; ahead = best2; } }
+      bfs(ahead, maze.dist2); }
     for (var i = maze.keys.length - 1; i >= 0; i--) { var ky = maze.keys[i]; ky.g.rotation.y += dt * 2.5; ky.g.position.y = 1.5 + Math.sin(G.t * 3 + i) * 0.25;
-      if (P.alive && Math.hypot(P.pos.x - ky.p.x, P.pos.z - ky.p.z) < 2.2) { keysGot++; scene.remove(ky.g); maze.keys.splice(i, 1); G.score += 100 * level; c.AU.play('coin'); c.burst({ x: ky.p.x, y: 1.5, z: ky.p.z }, ['#ffd84d', '#ffffff'], 30, 9, 0.2, 0.6); G.emit('pickup', 'key');
+      if (P.alive && Math.hypot(P.pos.x - ky.p.x, P.pos.z - ky.p.z) < 2.2) { keysGot++; scene.remove(ky.g); maze.keys.splice(i, 1); G.score += 100 * level; c.AU.play('coin'); c.burst({ x: ky.p.x, y: 1.5, z: ky.p.z }, ['#ffd84d', '#ffffff'], 30, 9, 0.2, 0.6); G.emit('pickup', 'key'); maze.alertT = 6; // the monsters heard that!
         if (keysGot >= keysAll) { maze.panel.material = c.mat('#3fd17a', { glow: 1, gi: 0.5 }); maze.beam.material = c.mat('#3fd17a', { glow: 1, gi: 0.9, opacity: 0.25 }); c.say('🚪 ' + (K ? '출구가 열렸어요!' : 'The exit is open!'), K ? '초록 빛을 따라가요' : 'Follow the green light', 2.4); c.AU.play('power'); }
         else c.say('🔑 ' + keysGot + ' / ' + keysAll, '', 1.1); } }
     // monsters: keep a few in the maze, coming back after a while
@@ -1460,7 +1468,7 @@ function heroMode(c, kind) {
     var parts = [];
     if (SOC) parts.push('<span class="ze-pill" style="font-size:20px">🔵 ' + goalsUs + ' : ' + goalsThem + ' 🔴</span>', '<span class="ze-pill">⏱ ' + fmtT(Math.max(0, matchT)) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
     else if (ESC) parts.push('<span class="ze-pill">🔑 ' + keysGot + ' / ' + keysAll + '</span>', '<span class="ze-pill">⏱ ' + fmtT(escT) + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>');
-    else if (BL) { parts.push('<span class="ze-pill">⭐ ' + G.score + '</span>', '<span class="ze-pill">' + L.wave + ' ' + wave + (R.levels ? ' · ' + L.level + ' ' + level + '/' + R.levels : '') + '</span>'); }
+    else if (BL) { parts.push('<span class="ze-pill">⭐ ' + G.score + '</span>', '<span class="ze-pill">' + L.wave + ' ' + Math.max(1, wave) + (R.levels ? ' · ' + L.level + ' ' + level + '/' + R.levels : '') + '</span>'); }
     else { parts.push('<span class="ze-pill">⏱ ' + fmtT(runT) + '</span>', '<span class="ze-pill">🪙 ' + coins + '</span>', '<span class="ze-pill">' + L.level + ' ' + level + '/' + Math.max(1, R.levels) + '</span>'); }
     if (R.timer) parts.push('<span class="ze-pill">⏳ ' + fmtT(Math.max(0, timeLeft)) + '</span>');
     var h = parts.join(''); if (hudRow._h !== h) { hudRow.innerHTML = h; hudRow._h = h; }
@@ -1757,8 +1765,14 @@ MODES.defense = function (c) {
       grid[cx][cz] = 1; path.push([cx, cz]);
     }
     add(makeGround(c, 260, 0, 0));
-    for (var x2 = 0; x2 < CW; x2++) for (var z2 = 0; z2 < CH; z2++) { var p = cellPos(x2, z2), onP = grid[x2][z2] === 1;
-      var t = c.mesh(c.BOX, c.mat(onP ? (R.map === 'candy' ? '#ffd1e8' : R.map === 'snow' ? '#93b3d8' : '#d9b77f') : (x2 + z2) % 2 ? c.PAL.ground : c.PAL.g2), p.x, onP ? 0.05 : 0.25, p.z, CS - 0.15, onP ? 0.1 : 0.5, CS - 0.15); t.castShadow = false; add(t); t.userData.cell = [x2, z2]; }
+    // the board's squares: one batch per colour (a few draw calls instead of hundreds)
+    var tiles = {};
+    for (var x2 = 0; x2 < CW; x2++) for (var z2 = 0; z2 < CH; z2++) { var p = cellPos(x2, z2), onP = grid[x2][z2] === 1, tc = onP ? (R.map === 'candy' ? '#ffd1e8' : R.map === 'snow' ? '#93b3d8' : '#d9b77f') : (x2 + z2) % 2 ? c.PAL.ground : c.PAL.g2;
+      (tiles[tc] = tiles[tc] || []).push([p.x, onP ? 0.05 : 0.25, p.z, onP ? 0.1 : 0.5]); }
+    var tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
+    for (var tk in tiles) { var tl = tiles[tk], im = new THREE.InstancedMesh(c.BOX, c.mat(tk), tl.length); im.receiveShadow = true; im.castShadow = false;
+      for (var ti = 0; ti < tl.length; ti++) { tv.set(tl[ti][0], tl[ti][1], tl[ti][2]); ts.set(CS - 0.15, tl[ti][3], CS - 0.15); tm.compose(tv, tq, ts); im.setMatrixAt(ti, tm); }
+      im.instanceMatrix.needsUpdate = true; scene.add(im); add(im); }
     var st = cellPos(path[0][0], path[0][1]), en = cellPos(path[path.length - 1][0], path[path.length - 1][1]);
     var portal = c.mesh(c.CYL, c.mat('#b28bff', { glow: 1, gi: 0.7 }), st.x - CS, 2, st.z, 3.5, 4, 0.6); portal.rotation.z = Math.PI / 2; add(portal);
     var home = new THREE.Group(); home.position.set(en.x + CS, 0, en.z); scene.add(home); add(home);

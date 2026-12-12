@@ -677,8 +677,12 @@ function describe3(r, K) {
 function reply(text, st) {
   const t = fixTypos(String(text || '').trim()), K = isKo(t); st = st || {};
   if (!t) return null;
+  if (st.history && st.history.length && /what did (?:we|i) (?:change|ask|do)|what have we (?:changed|done)|(?:show|list) (?:the )?(?:changes|history)|뭐\s*바꿨|지금까지\s*(?:뭐|바꾼)|바꾼\s*(?:거|것)|기록\s*보여/i.test(t)) {
+    const h = st.history.slice(-5).map((v, i) => (i + 1) + ') ' + (v.why || '?'));
+    return { say: (K ? '최근에 바꾼 것:\n' : 'Recent changes:\n') + h.join('\n') + (K ? '\n"되돌려"라고 하면 마지막 것을 취소해요.' : '\nSay "undo" to take back the last one.') + (st.recipe ? '\n' + (K ? '지금 게임: ' : 'Your game now: ') + describe3(st.recipe, K) : ''), chips: st.recipe ? next3(st.recipe, K) : undefined }; }
   if (st.recipe && /^(?:what(?:'s| is) in (?:my|the|this) game|what did (?:we|you|i) (?:make|change|add)|describe (?:my|the|this) game|show (?:me )?(?:my|the) (?:game|recipe))|지금\s*게임|뭐\s*(?:넣었|바꿨|만들었)|게임\s*설명|어떤\s*게임이야/i.test(t)) {
     const n = (st.history || []).length; return { say: (K ? '지금 게임: ' : 'Your game now: ') + describe3(st.recipe, K) + (n ? (K ? ` (지금까지 ${n}번 바꿨어요.)` : ` (You've changed it ${n} times.)`) : ''), chips: next3(st.recipe, K) }; }
+  if (/^(?:undo|undo (?:it|that)|go back|take (?:it|that) back|put it back|never ?mind|되돌려(?:\s*줘)?|다시\s*되돌려|취소(?:해\s*줘|해)?|아까(?:로|처럼)\s*(?:돌려|해)?(?:\s*줘)?|전으로\s*(?:돌려|가)(?:\s*줘)?)[\s!.~?]*$/i.test(t)) return { undo: true, say: '', chips: st.recipe ? next3(st.recipe, K) : undefined };
   if (/^(?:hi|hey|hello|yo|sup|안녕|하이|ㅎㅇ|헬로|에코야?)[\s!.~?]*$/i.test(t)) return { say: SAY(K, '안녕하세요! 오늘은 어떤 게임을 만들어 볼까요? 😄', 'Hi! What game should we make today? 😄'), chips: chips(K), gallery: !st.code };
   if (/^(?:help|what can you do|how does this work|\?)|도와|뭐\s*할\s*수|어떻게\s*해|도움말|사용법/i.test(t)) return { say: helpText(K), chips: st.recipe ? chips3(st.recipe, K) : st.code ? editChips(K) : chips(K) };
   if (/^(?:thanks?|thank you|thx|ty|고마워|감사|땡큐)/i.test(t)) return { say: SAY(K, '천만에요! 또 바꾸고 싶은 게 있으면 말해 줘요. 🙌', 'You\'re welcome! Tell me if you want to change anything else. 🙌'), chips: st.code ? editChips(K) : chips(K) };
