@@ -317,7 +317,8 @@ function start(THREE, recipe, mine) {
     return (matCache[k] = new THREE.MeshStandardMaterial({ map: tx, emissive: lava ? '#ffffff' : '#000000', emissiveMap: lava ? tx : null, emissiveIntensity: lava ? 0.85 : 0, roughness: lava ? 0.7 : 0.12, metalness: lava ? 0 : 0.1, transparent: kind === 'water', opacity: kind === 'water' ? 0.88 : 1 }));
   }
   G.liquidMat = liquidMat;
-  var BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(0.5, 16, 12), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 14), CONE = new THREE.ConeGeometry(0.5, 1, 12);
+  var lowGeo = /"(?:low|medium)"/.test((function () { try { return localStorage.getItem('zany.quality') || ''; } catch (e) { return ''; } })()); // fewer triangles on slower picture settings
+  var BOX = new THREE.BoxGeometry(1, 1, 1), SPH = lowGeo ? new THREE.SphereGeometry(0.5, 10, 7) : new THREE.SphereGeometry(0.5, 16, 12), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, lowGeo ? 9 : 14), CONE = new THREE.ConeGeometry(0.5, 1, lowGeo ? 8 : 12);
   var ICO = new THREE.IcosahedronGeometry(0.5, 0);
   var edgeCache = new Map(); function edgeGeo(g) { var e = edgeCache.get(g); if (!e) { e = new THREE.EdgesGeometry(g, 30); edgeCache.set(g, e); } return e; }
   function mesh(geo, m, x, y, z, sx, sy, sz, parent) {
@@ -372,7 +373,8 @@ function start(THREE, recipe, mine) {
     ren.setPixelRatio(l >= 2 ? Math.min(2, dpr) : l === 1 ? Math.min(1.25, dpr) : Math.min(1, dpr) * 0.75);
     sun.castShadow = l >= 1; var ms = l >= 2 ? 2048 : 1024, ext = l >= 2 ? 60 : 34, scq = sun.shadow.camera; scq.left = scq.bottom = -ext; scq.right = scq.top = ext; scq.updateProjectionMatrix(); ren.shadowMap.autoUpdate = l >= 2; ren.shadowMap.needsUpdate = true;
     if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    if (amb) amb.visible = l > 0; if (scene.fog && R.genre !== 'defense') { cam.far = l <= 1 ? scene.fog.far + 15 : 900; cam.updateProjectionMatrix(); } resize(); G.quality = l;
+    if (amb) amb.visible = l > 0; if (scene.fog && R.genre !== 'defense') { cam.far = l <= 1 ? scene.fog.far + 15 : 900; cam.updateProjectionMatrix(); }
+    if (typeof sky !== 'undefined' && sky) sky.scale.setScalar(Math.min(1, (cam.far * 0.9) / 600)); if (typeof stars !== 'undefined' && stars) stars.scale.setScalar(Math.min(1, (cam.far * 0.9) / 600)); resize(); G.quality = l;
   }
   function qTick(dt) {
     if (QUAL !== 'auto' || G.state !== 'play' || qPlay > 40 || qLevel === 0) return;
@@ -620,7 +622,7 @@ function start(THREE, recipe, mine) {
 
   // ---------- shared building blocks ----------
   var ctx = { THREE: THREE, G: G, R: R, L: L, K: K, scene: scene, cam: cam, ren: ren, cv: cv, ui: ui, hud: hud, stat: stat, tools: tools, AU: AU, mat: mat, mesh: mesh, BOX: BOX, SPH: SPH, CYL: CYL, CONE: CONE, ICO: ICO,
-    PAL: PAL, NEON: NEON, TOON: TOON, liquidMat: liquidMat, solids: solids, addSolid: addSolid, refreshSolid: refreshSolid, burst: burst, shake: shake, say: say, feedMsg: feedMsg, dmgText: dmgText, hurtFlash: hurtFlash,
+    PAL: PAL, lowGeo: lowGeo, NEON: NEON, TOON: TOON, liquidMat: liquidMat, solids: solids, addSolid: addSolid, refreshSolid: refreshSolid, burst: burst, shake: shake, say: say, feedMsg: feedMsg, dmgText: dmgText, hurtFlash: hurtFlash,
     keys: function () { return keys; }, moveInput: moveInput, takeLook: takeLook, mouse: mouse, joy: joy, tbtns: tbtns, touchBtn: touchBtn, tbtn: tbtn, touch: touch,
     lockMouse: lockMouse, unlockMouse: unlockMouse, isLocked: function () { return locked; }, isShift: function () { return shiftLock; }, sens: function () { return sens; },
     endScreen: endScreen, screen: screen, closeScreen: closeScreen, bossUI: bossUI, el: el, esc: esc, rng: rng, clamp: clamp, lerp: lerp, damp: damp, angDiff: angDiff, S: S, sun: sun, WEAPONS: WEAPONS };
@@ -818,7 +820,7 @@ function propKinds(map) {
 }
 // a ground with soft color patches, plus water/lava sheets where the map has them
 function makeGround(c, size, cx, cz) {
-  var THREE = c.THREE, seg = 60, geo = new THREE.PlaneGeometry(size, size, seg, seg); geo.rotateX(-Math.PI / 2);
+  var THREE = c.THREE, seg = c.lowGeo ? 26 : 60, geo = new THREE.PlaneGeometry(size, size, seg, seg); geo.rotateX(-Math.PI / 2);
   var col = [], a = new THREE.Color(c.PAL.ground), b = new THREE.Color(c.PAL.g2), t = new THREE.Color(), pos = geo.attributes.position;
   for (var i = 0; i < pos.count; i++) { var x = pos.getX(i), z = pos.getZ(i), n = (Math.sin(x * 0.07) + Math.sin(z * 0.09 + 1.3) + Math.sin((x + z) * 0.031)) / 3; t.copy(a).lerp(b, n * 0.5 + 0.5); col.push(t.r, t.g, t.b); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -859,15 +861,32 @@ function heroMode(c, kind) {
   if (c.touch) { c.touchBtn('jump', '⤒', 24, 30, 84); if (armed) { c.touchBtn('fire', '🔫', 120, 40, 92); c.touchBtn('swap', '🔁', 30, 130, 62); } if (SOC) c.touchBtn('fire', BB ? '🏀' : '⚽', 120, 40, 92); if (WALL) c.touchBtn('build', '🧱', 30, 220, 62); }
 
   // ---------- the world ----------
+  // static scenery → one mesh per material (hundreds of draw calls become a few dozen). Things that move or change are left alone.
+  function mergeStatic(from) {
+    if (c.NEON) return 0; var groups = {}, kill = [], list = objs.slice(from);
+    list.forEach(function (root) { if (root.userData.noMerge) return; root.updateMatrixWorld(true); root.traverse(function (o) {
+      if (!o.isMesh || o.isInstancedMesh || !o.visible || o.userData.noMerge) return; var m = o.material; if (!m || Array.isArray(m) || m.map || m.vertexColors || m.transparent || !o.geometry.attributes.normal) return;
+      for (var pp = o.parent; pp; pp = pp.parent) if (!pp.visible || pp.userData.noMerge) return;
+      var g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+      var cx = Math.floor(o.matrixWorld.elements[12] / 36), cz = Math.floor(o.matrixWorld.elements[14] / 36); // chunks, so the camera and the shadow light can still skip far parts
+      var k = m.uuid + (o.castShadow ? 's' : '') + cx + ',' + cz; (groups[k] = groups[k] || { m: m, cs: o.castShadow, gs: [] }).gs.push(g); kill.push(o); }); });
+    if (kill.length < 24) return 0;
+    kill.forEach(function (o) { if (o.parent) o.parent.remove(o); });
+    var n = 0; for (var k in groups) { var gr = groups[k], tot = 0; gr.gs.forEach(function (g) { tot += g.attributes.position.count; });
+      var pos = new Float32Array(tot * 3), nor = new Float32Array(tot * 3), off = 0; gr.gs.forEach(function (g) { pos.set(g.attributes.position.array, off * 3); nor.set(g.attributes.normal.array, off * 3); off += g.attributes.position.count; g.dispose(); });
+      var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+      var mm = new THREE.Mesh(geo, gr.m); mm.castShadow = gr.cs; mm.receiveShadow = true; scene.add(mm); track(mm); n++; }
+    return kill.length;
+  }
   function buildArena() {
-    extraPicks = [];
+    extraPicks = []; var mergeFrom = objs.length;
     var rnd = c.rng(level * 977 + R.map.length * 31);
     track(makeGround(c, arena * 2 + 120, 0, 0));
     // walls around the edge (low and friendly), and cover blocks
     var wm = c.mat(c.PAL.props[0]);
     [[0, -arena, arena * 2, 1], [0, arena, arena * 2, 1], [-arena, 0, 1, arena * 2], [arena, 0, 1, arena * 2]].forEach(function (w) { var m = c.mesh(c.BOX, wm, w[0], 1.5, w[1], w[2] + 2, 3, w[3] + 2); track(m); c.addSolid(m); });
     var kinds = propKinds(R.map);
-    if (SOC) { for (var i1 = 0; i1 < 36; i1++) { var a1 = i1 / 36 * Math.PI * 2, d1 = arena * 1.25 + 14 + rnd() * 24; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a1) * d1, Math.sin(a1) * d1, 1.4 + rnd(), rnd).g); } buildField(); return; }
+    if (SOC) { for (var i1 = 0; i1 < 36; i1++) { var a1 = i1 / 36 * Math.PI * 2, d1 = arena * 1.25 + 14 + rnd() * 24; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a1) * d1, Math.sin(a1) * d1, 1.4 + rnd(), rnd).g); } mergeStatic(mergeFrom); var fieldFrom = objs.length; buildField(); if (!BB) mergeStatic(fieldFrom); return; }
     if (ESC) { for (var i0 = 0; i0 < 30; i0++) { var a0 = i0 / 30 * Math.PI * 2, d0 = arena + 8 + rnd() * 30; track(modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a0) * d0, Math.sin(a0) * d0, 1.4 + rnd(), rnd).g); } buildMaze(rnd); return; }
     // big things around the outside
     for (var i = 0; i < 46; i++) { var a = i / 46 * Math.PI * 2, d = arena + 8 + rnd() * 30; var p = modelProp(c, R.map === 'city' ? 'building' : kinds[(rnd() * kinds.length) | 0], Math.cos(a) * d, Math.sin(a) * d, 1.4 + rnd(), rnd); track(p.g); }
@@ -892,6 +911,7 @@ function heroMode(c, kind) {
       var xp = modelProp(c, ek, ex_, ez, 1 + rnd() * 0.4, rnd); track(xp.g);
       if (xp.solid) { var xb = new THREE.Mesh(c.BOX); xb.visible = false; xb.position.set(ex_, xp.solid[1] / 2, ez); xb.scale.set(xp.solid[0] * 2, xp.solid[1], xp.solid[0] * 2); scene.add(xb); track(xb); c.addSolid(xb); }
     }
+    mergeStatic(mergeFrom);
     extraPicks.forEach(function (q) { var pk = dropPickup({ x: q[1], z: q[2] }, q[0]); pk.life = Infinity; });
     if (R.map === 'lava' || R.map === 'beach') { var liq = c.mesh(c.BOX, c.liquidMat(R.map === 'lava' ? 'lava' : 'water', arena * 2 + 400), 0, -0.2, 0, arena * 2 + 400, 0.2, arena * 2 + 400); liq.position.y = -0.25; track(liq); }
   }
@@ -1545,7 +1565,7 @@ function heroMode(c, kind) {
 
   // ---------- survival: build walls, keep the crystal safe ----------
   function makeCore() {
-    var g = new THREE.Group(); g.position.set(0, 0, 0); scene.add(g); track(g);
+    var g = new THREE.Group(); g.position.set(0, 0, 0); g.userData.noMerge = 1; scene.add(g); track(g);
     c.mesh(c.CYL, c.mat('#3a3f5a'), 0, 0.4, 0, 3.4, 0.8, 3.4, g);
     var gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.3), c.mat('#7ad3ff', { glow: 1, gi: 0.7, metal: 0.3, rough: 0.15 })); gem.position.y = 2.6; gem.scale.y = 1.5; g.add(gem);
     var hb = new THREE.Mesh(c.BOX); hb.visible = false; hb.position.set(0, 1.6, 0); hb.scale.set(3, 3.2, 3); scene.add(hb); track(hb); var coreS = c.addSolid(hb);
