@@ -1391,7 +1391,7 @@ window.ZanyStudio = (function () {
       h('div', { class: 'chips st-ex' }, ...Z.EXAMPLES.slice(0, 4).map(e => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = e; ta.focus(); } }, e))),
       h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', id: 'st-make', onclick: make }, '✨ Make my 3D game'),
         h('button', { class: 'btn ghost', id: 'st-make-code', title: 'Echo writes the game as code that you can change', onclick: () => { const t = ta.value.trim(); dl.close(); codeGame(t); } }, '💻 Code it with Echo')),
-      h('p', { class: 'note', text: '💻 Code games: Echo writes a whole game (snake, racing, brick breaker and more) as code. Change it by asking, or edit the code yourself.' }),
+      h('p', { class: 'note', text: '💻 Code games: Echo writes a whole game as code — 3D blaster, kart race, soccer, obby, maze escape, or 2D snake, brick breaker and more. Change it by asking, or edit the code yourself.' }),
       h('h3', { text: 'Or start from a template' }),
       h('div', { class: 'st-pick-grid' }, ...Object.keys(G).map(k => h('button', { class: 'st-card', onclick: async () => {
         dl.close(); const w = fromTemplate(k, `My ${G[k].name.toLowerCase()} ${worlds.filter(x => x.game.type === k).length + 1}`);

@@ -1016,7 +1016,8 @@ function read3(t, r) {
     if (hits.length > 1 && ins >= 0) pickE = (hits.find(h => h[1] < ins) || hits[0])[0];
     if (hits.length > 1 && dae >= 0) pickE = (hits.find(h => h[1] > dae) || hits[hits.length - 1])[0];
     const mixW = /\b(?:mix(?:ed)?|all\s*kinds|different\s*(?:kinds|types)|many\s*kinds|more\s*(?:enemy|monster)?\s*(?:types|kinds)|(?:enemy|monster)\s*types|types\s*of\s*(?:enemies|monsters)|variety)\b|여러\s*(?:종류|가지)|다양한|섞어|종류\s*(?:를|을)?\s*(?:더|많이)/i.test(t) && /enem|monster|bad\s*guys|types|kinds|적|몬스터|종류/i.test(t);
-    if (mixW && !no) { pickE = 'mix'; set.mixW = 1; }
+    const twoMix = hits.length > 1 && ins < 0 && dae < 0 && /\b(?:and|plus|with|mix(?:ed)?|both)\b|&|랑|하고|그리고|섞|이랑/i.test(t);
+    if ((mixW || twoMix) && !no) { pickE = 'mix'; set.mixW = 1; }
     if (pickE) { set.enemy = pickE; S('적: ' + (pickE === 'mix' ? '여러 종류가 섞여서 나와요 🎃🐝🥷' : NAMES3.enemy.ko[pickE]), pickE === 'mix' ? 'enemies: all kinds mixed together 🎃🐝🥷' : 'enemies: ' + NAMES3.enemy.en[pickE] + 's'); } }
   // boss size: "make the boss bigger", "보스 더 크게"
   const bossBig = /(?:bigger|huge|giant|larger|massive|enormous)\s*boss|boss\b.{0,12}\b(?:bigger|huge|giant|larger|massive)|보스\s*(?:를|을|가)?\s*(?:더\s*|엄청\s*|아주\s*)?(?:크게|거대|커다|커져|크게)|큰\s*보스|거대한\s*보스/i.test(t),
@@ -1230,6 +1231,13 @@ function next3(r, K) {
   return out;
 }
 function chips3(r, K) {
+  const has = { night: r.time === 'night', neon: r.look === 'neon', mix: r.enemy === 'mix', sword: (r.weapons || []).includes('sword'), story: !!r.story, boss: !!r.boss, dj: !!r.doubleJump, bots: (r.bots || 0) >= 3 };
+  const skip = l => (has.night && /make it night|밤으로 바꿔/.test(l)) || (has.neon && /make it neon|네온 모습으로/.test(l)) || (has.mix && /mix up the enemies|여러 종류 적/.test(l)) || (has.sword && /add a sword|검 넣어줘/.test(l))
+    || (has.story && /add a story|스토리 넣어줘/.test(l)) || (has.boss && /add a boss|보스 추가해/.test(l)) || (!has.boss && /boss bigger|보스 더 크게/.test(l)) || (has.dj && /double jump|더블 점프/.test(l)) || (has.bots && /teammate bots|팀원 봇/.test(l));
+  const list = chips3all(r, K).filter(l => !skip(l));
+  return list.length >= 3 ? list : list.concat(next3(r, K).filter(l => !list.includes(l))).slice(0, 6);
+}
+function chips3all(r, K) {
   const c = { blaster: K ? ['보스 더 크게', '검 넣어줘', '여러 종류 적', '밤으로 바꿔', '팀원 봇 3명', '스토리 넣어줘'] : ['make the boss bigger', 'add a sword', 'mix up the enemies', 'make it night', 'add 3 teammate bots', 'add a story'],
     obby: K ? ['더블 점프 넣어줘', '용암 맵으로', '코인 더 많이', '적 넣어줘', '낮은 중력', '더 재밌게'] : ['give me a double jump', 'make it a lava map', 'add more coins', 'add enemies', 'low gravity', 'make it more fun'],
     racer: K ? ['5바퀴로', '밤으로 바꿔', '상대 7명', '사막 맵으로', '더 빠르게', '네온 모습으로'] : ['make it 5 laps', 'make it night', '7 rivals', 'desert map', 'faster', 'make it neon'],

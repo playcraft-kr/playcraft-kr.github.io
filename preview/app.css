@@ -415,7 +415,7 @@ h2.sub{font-size:24px;margin:26px 0 14px}
 .signin input{height:50px;border:2px solid var(--line);border-radius:14px;padding:0 14px;font-weight:700;font-size:17px}
 .signin input:focus{outline:0;border-color:var(--violet);box-shadow:0 0 0 4px rgba(91,63,208,.15)}
 .si-err{margin:2px 0 0;background:#ffe6ee;color:#a3123b;border-radius:12px;padding:10px 12px;font-size:15px}
-.si-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+.si-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:8px}
 .si-note{margin:8px 0 0;font-size:13px;color:var(--ink-2);text-align:center}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin:6px 0 10px}
 .stat{background:var(--card);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow);min-width:0;overflow:hidden}

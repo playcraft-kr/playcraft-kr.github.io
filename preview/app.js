@@ -384,7 +384,7 @@ function fillFromStudio() {
   $('#g-title-in').value = g.title;
   if (!$('#g-desc-in').value) $('#g-desc-in').value = g.desc || 'An obstacle world I built in Zany Studio. Reach the finish flag!';
   const o = [...gCat.options].find(x => /action|adventure/i.test(x.value)); if (o) gCat.value = o.value;
-  toast('Your world is attached. Check the details, tick the box, then send it. 🛠️');
+  toast('Your game is attached. Check the details, tick the box, then send it. 🛠️');
 }
 
 

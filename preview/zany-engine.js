@@ -1897,6 +1897,20 @@ MODES.racer = function (c) {
   var THREE = c.THREE, G = c.G, R = c.R, L = c.L, K = c.K, scene = c.scene, cam = c.cam;
   var M = { view: 'third', shiftLock: false, drag: false, player: null };
   var objs = [], karts = [], items = [], pads = [], shots = [], drops = [], bons = [], track = null, me = null, level = 1, cd = 0, fin = [], camPos = new THREE.Vector3(), raceT = 0;
+  // kart ghost: your best race on this track, see-through, driving beside you
+  var kgRec = [], kgRun = null, kgM = null, kgT = 0, kgMem = {};
+  function kgKey() { return 'zany.kartghost.' + R.title + '.' + R.difficulty + '.' + R.map + '.' + R.laps + '.' + level + '.' + (R.size || 2); }
+  function kgLoad() { kgRec = []; kgT = 0; kgRun = kgMem[kgKey()] || null; if (!kgRun) try { var g = JSON.parse(localStorage.getItem(kgKey()) || 'null'); if (g && Array.isArray(g.p) && g.p.length > 5) kgRun = g; } catch (e) {} if (kgM) { scene.remove(kgM); kgM = null; } }
+  function kgSave(t) { if (kgRun && kgRun.t <= t) return false; var g = { t: t, p: kgRec }; kgMem[kgKey()] = g; try { localStorage.setItem(kgKey(), JSON.stringify(g)); } catch (e) {} return true; }
+  function kgStep(dt) {
+    kgT -= dt; if (kgT <= 0 && kgRec.length < 6000 && !me.done) { kgT = 0.1; kgRec.push([Math.round(me.pos.x * 10) / 10, Math.round(me.pos.z * 10) / 10, Math.round(me.yaw * 100) / 100]); }
+    if (!kgRun) return;
+    if (!kgM) { kgM = kartModel('#ffffff', false); kgM.traverse(function (o) { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; o.castShadow = false; } }); var gs = emojiSprite(THREE, '👻', 1.1); gs.position.y = 3.2; kgM.add(gs); scene.add(kgM); }
+    var P = kgRun.p, k = raceT / 0.1, i0 = Math.floor(k), a = P[Math.min(i0, P.length - 1)], b = P[Math.min(i0 + 1, P.length - 1)], f = k - i0;
+    kgM.visible = i0 < P.length - 1; if (kgM.visible) { kgM.position.set(a[0] + (b[0] - a[0]) * f, 0, a[1] + (b[1] - a[1]) * f); kgM.rotation.y = a[2] + c.angDiff(a[2], b[2]) * f; }
+  }
+  // @api game.kartGhost() | Kart race: your best race's ghost on this track (its time in seconds, or null) and how much of this race is recorded. | game.on('start', () => { if (game.kartGhost().best) game.say('👻 Beat your ghost!'); });
+  G.kartGhost = function () { return { best: kgRun ? kgRun.t : null, rec: kgRec.length }; };
   var place = c.el('div', 'ze-place'), speedo = c.el('div', 'ze-speed'), itemBox = c.el('div', 'ze-item'), mapC = c.el('canvas', 'ze-map'), lapRow = c.el('div', 'ze-row');
   mapC.width = mapC.height = 150; c.ui.append(place, speedo, itemBox, mapC); c.hud.append(lapRow); var mctx = mapC.getContext('2d');
   if (c.touch) { c.touchBtn('gas', '⬆', 24, 120, 84); c.touchBtn('brake', '⬇', 24, 24, 70); c.touchBtn('drift', '〰', 120, 30, 78); c.touchBtn('item', '🎁', 120, 120, 70); }
@@ -1973,7 +1987,7 @@ MODES.racer = function (c) {
     if (k.player && k.lap >= 1 && k.lap <= R.laps) { c.say(k.lap === R.laps ? (K ? '마지막 바퀴!' : 'Final lap!') : L.lap + ' ' + k.lap + '/' + R.laps, '', 1.3); c.AU.play('power'); }
   }
   function finishRace() {
-    var pl = fin.indexOf(me) + 1; c.AU.play(pl === 1 ? 'win' : 'power'); c.say('🏁 ' + L.finish, '#' + pl, 2);
+    var pl = fin.indexOf(me) + 1, hadG = !!kgRun, newG = kgSave(me.finishT); c.AU.play(pl === 1 ? 'win' : 'power'); c.say('🏁 ' + L.finish, '#' + pl + (hadG && newG ? (K ? ' · 👻 유령을 이겼어요!' : ' · 👻 You beat your ghost!') : ''), 2);
     G.score += Math.max(0, 1000 - (pl - 1) * 200) + Math.max(0, 600 - Math.round(raceT * 3));
     setTimeout(function () {
       if (G.state !== 'play') return;
@@ -2038,12 +2052,12 @@ MODES.racer = function (c) {
   }
   function placeOf(k) { var s = karts.slice().sort(function (a, b) { if (a.done !== b.done) return a.done ? -1 : 1; if (a.done) return a.finishT - b.finishT; return b.prog - a.prog; }); return s.indexOf(k) + 1; }
   function setupRace() {
-    buildTrack(); karts = []; fin = []; raceT = 0;
+    buildTrack(); karts = []; fin = []; raceT = 0; kgLoad();
     me = makeKart(0, true); M.player = { pos: me.pos };
     for (var i = 1; i <= R.rivals; i++) makeKart(i, false);
     cd = 3.6; camPos.set(me.pos.x - Math.sin(me.yaw) * 30, 12, me.pos.z - Math.cos(me.yaw) * 30);
   }
-  function clearRace() { objs.forEach(function (o) { scene.remove(o); }); objs = []; karts.forEach(function (k) { scene.remove(k.mesh); }); karts = []; items = []; pads = []; shots = []; drops = []; }
+  function clearRace() { if (kgM) { scene.remove(kgM); kgM = null; } objs.forEach(function (o) { scene.remove(o); }); objs = []; karts.forEach(function (k) { scene.remove(k.mesh); }); karts = []; items = []; pads = []; shots = []; drops = []; }
   M.clear = clearRace;
   M.begin = function () { level = 1; G.level = 1; setupRace(); };
   M.coach = function () { var T = c.touch;
@@ -2053,9 +2067,9 @@ MODES.racer = function (c) {
         { t: '🎁 ' + (K ? '색깔 상자를 지나가서 아이템을 받고 ' + (T ? '🎁 버튼' : 'E') + '로 써요' : 'Drive through the boxes, then use the item with ' + (T ? '🎁' : 'E')), done: function () { return me && !!me.item; }, max: 20 }] }; };
   var lastCd = 4;
   M.update = function (dt) {
-    if (cd > 0) { cd -= dt; var n = Math.ceil(cd - 0.6); if (n !== lastCd) { lastCd = n; if (n > 0) { c.say(String(n), '', 0.7); c.AU.play('beep'); } else { c.say(L.go, '', 0.9); c.AU.play('go'); } } }
+    if (cd > 0) { cd -= dt; var n = Math.ceil(cd - 0.6); if (n !== lastCd) { lastCd = n; if (n > 0) { c.say(String(n), '', 0.7); c.AU.play('beep'); } else { c.say(L.go, kgRun ? (K ? '👻 내 유령을 이겨요!' : '👻 Beat your ghost!') : '', 0.9); c.AU.play('go'); } } }
     if (cd <= 0.6) raceT += dt;
-    if (cd <= 0.6) karts.forEach(function (k) { stepKart(k, dt); });
+    if (cd <= 0.6) { karts.forEach(function (k) { stepKart(k, dt); }); kgStep(dt); }
     for (var i = 0; i < items.length; i++) { var it = items[i]; it.m.rotation.y += dt * 2; it.m.rotation.x += dt; if (it.t > 0) { it.t -= dt; if (it.t <= 0) it.m.visible = true; } }
     for (var s = shots.length - 1; s >= 0; s--) { var sh = shots[s]; sh.life -= dt; var tp = sh.tgt ? sh.tgt.pos : sh.p.clone().add(new THREE.Vector3(Math.sin(sh.yaw), 0, Math.cos(sh.yaw)).multiplyScalar(10)); var dir = new THREE.Vector3(tp.x - sh.p.x, 0, tp.z - sh.p.z).normalize(); sh.p.addScaledVector(dir, 60 * dt); sh.m.lookAt(tp.x, 1.2, tp.z);
       if (Math.random() < 0.6) c.burst({ x: sh.p.x, y: 1.2, z: sh.p.z }, ['#ff6a00', '#ffd84d'], 1, 2, 0.2, 0.3, -1);
