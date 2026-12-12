@@ -1084,3 +1084,5 @@ dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9
 @media (prefers-reduced-motion:reduce){dialog.st-setd[open],dialog.st-pick[open]{animation:none}}
 .st-startrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:700;font-size:14px;margin:4px 0}
 .st-setd input[type=range],.st-insp input[type=range]{accent-color:var(--vi)}
+.st-bhp .st-seg button{flex:1 1 auto;white-space:normal;line-height:1.15;padding:4px 7px;min-height:30px;overflow:visible;text-overflow:clip}
+.st-bhquick{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px}.st-bhquick .chip{font-size:12px;padding:5px 9px}

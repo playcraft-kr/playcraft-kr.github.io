@@ -467,6 +467,7 @@ window.ZanyStudio = (function () {
   function resetScene() {
     scene = new THREE.Scene(); meshes = new Map(); P().useGame(world.game);
     P().lights(THREE, scene, world.sky, { fog: world.fog == null ? 1 : world.fog });
+    if (scene.fog && scene.fog.isFog) scene.userData.fog0 = [scene.fog.near, scene.fog.far];
     const wx = P().weather(THREE, world.weather); if (wx) { scene.add(wx.obj); scene.userData.weather = wx; }
     const g = new THREE.PlaneGeometry(400, 400); g.rotateX(-Math.PI / 2);
     ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: (P().SKY[world.sky] || P().SKY.day).ground, roughness: 1 }));
@@ -1013,6 +1014,8 @@ window.ZanyStudio = (function () {
         const { yaw, pitch, dist, tx, ty, tz } = view;
         cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(tx, ty, tz);
         if (gizmo.visible) { const s = Math.max(0.5, cam.position.distanceTo(gizmo.position) * (tpBig ? 0.14 : 0.09)); gizmo.scale.setScalar(s); if (st.gizmo === 'size') { const b = preview ? preview.userData.block : selBlock(); if (b) { const E = P().ext(b); gz.size.position.set(E.ex / 2 / s, E.ey / 2 / s, E.ez / 2 / s); } } }
+        // fog starts past the camera's target, so pulling back to see the whole world doesn't wash it out
+        const f0 = scene.userData.fog0; if (f0 && scene.fog) { scene.fog.near = f0[0] + view.dist * 0.9; scene.fog.far = f0[1] + view.dist * 1.2; }
         ren.render(scene, cam);
         if (gizmo.visible || selBox.visible || multi.size) { ren.autoClear = false; ren.clearDepth(); ren.render(gscene, cam); ren.autoClear = true; }
       }
@@ -1124,7 +1127,10 @@ window.ZanyStudio = (function () {
     const grp = pr.g && list.some(x => BH[x.k] && (BH[x.k].move || ['door', 'collect'].includes(x.k))) ? [h('p', { class: 'st-tip', text: '🔗 It’s in a group: the whole group moves, opens or disappears with it.' })] : [];
     if (Z.canDrive(b[3]) && !list.length) grp.push(h('button', { class: 'btn ghost small', type: 'button', id: 'st-mkdrive', onclick: () => setBh([Z.bhDefault('drive')], 'Made drivable:') }, '🚗 Make it drivable'));
     if (b[3] === 'ball' && !list.length) grp.push(h('p', { class: 'st-tip', text: '⚽ Players kick this ball when they run into it. Put a 🥅 Soccer goal (or a 🏀 hoop) in your world and goals give points.' }));
-    return sec('Behaviors', ...grp, ...(list.length ? [] : [h('p', { class: 'st-tip', text: 'Make it do something when you play: spin, float, chase, give points, open doors, talk…' })]), ...cards, list.length < Z.BH_MAX ? add : h('small', { class: 'st-tip', text: 'Up to 4 behaviors on one thing.' }));
+    // nothing yet: a few one-tap favorites (a talking bot gets its talking ones)
+    const qk = (b[3] === 'bot' ? ['ask', 'quest', 'say'] : ['spin', 'float', 'collect', 'say']).filter(k => avail.includes(k));
+    const quick = !list.length && qk.length ? [h('div', { class: 'st-bhquick' }, ...qk.map(k => h('button', { type: 'button', class: 'chip', id: 'st-q-' + k, onclick: () => setBh([Z.bhDefault(k)], `Added “${BH[k].name}” to`) }, `${BH[k].icon} ${BH[k].name}`)))] : [];
+    return sec('Behaviors', ...grp, ...(list.length ? [] : [h('p', { class: 'st-tip', text: b[3] === 'bot' ? 'Make your bot talk when players walk up: ask a question with two answers, give a quest, or say something.' : 'Make it do something when you play: spin, float, chase, give points, open doors, talk…' })]), ...quick, ...cards, list.length < Z.BH_MAX ? add : h('small', { class: 'st-tip', text: 'Up to 4 behaviors on one thing.' }));
   }
   // ---- properties (inspector) ----
   const MATS = [['', 'Normal'], ['shiny', 'Shiny'], ['metal', 'Metal'], ['matte', 'Matte'], ['glass', 'Glass'], ['glow', 'Glow'], ['neon', 'Neon']];
@@ -1277,11 +1283,13 @@ window.ZanyStudio = (function () {
   }
   // the first view shows the whole world (the middle 90% of things, so one far cloud doesn't zoom out)
   function fitWorld(w) {
-    const bs = w.blocks.filter(b => b[3] !== 'cloud'); if (bs.length < 4) return;
+    // frame what is built on the floor (not the floor itself) so the things don't look tiny
+    let bs = w.blocks.filter(b => b[3] !== 'cloud'); const up = bs.filter(b => b[1] >= 1); if (up.length >= 4) bs = up; if (bs.length < 4) return;
     const q = (a, f) => a[Math.floor((a.length - 1) * f)], xs = bs.map(b => b[0]).sort((a, b) => a - b), zs = bs.map(b => b[2]).sort((a, b) => a - b), ys = bs.map(b => b[1]).sort((a, b) => a - b);
     const x0 = q(xs, 0.05), x1 = q(xs, 0.95) + 1, z0 = q(zs, 0.05), z1 = q(zs, 0.95) + 1;
     view.tx = (x0 + x1) / 2; view.tz = (z0 + z1) / 2; view.ty = Math.max(0, q(ys, 0.5));
-    view.dist = Math.max(18, Math.min(90, Math.max(x1 - x0, z1 - z0) * 1.1 + 6));
+    const narrow = matchMedia('(max-width: 700px)').matches;
+    view.dist = Math.max(16, Math.min(80, Math.max(x1 - x0, z1 - z0) * (narrow ? 1.25 : 0.95) + 6));
   }
   function open(w) {
     world = w; undo = []; redo = []; dirty = false; sel = null; view = { yaw: 0.8, pitch: 0.75, dist: 26, tx: 0, ty: 0, tz: 4 };

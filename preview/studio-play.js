@@ -386,8 +386,10 @@
   // the water over smooth ground (its level is set in the terrain brush): a see-through sheet over the whole ground area
   function terrainWater(THREE, D, cache) {
     if (!D || !D.wl) return null; const n = D.n - 1;
-    const mat = cache.terrW || (cache.terrW = new THREE.MeshStandardMaterial({ color: '#2f9ad6', transparent: true, opacity: 0.62, roughness: 0.12, metalness: 0.1, depthWrite: false }));
-    const me = new THREE.Mesh(new THREE.PlaneGeometry(n, n), mat); me.rotation.x = -Math.PI / 2; me.position.set(D.x0 - 0.5 + n / 2, D.wl / 4, D.z0 - 0.5 + n / 2); me.renderOrder = 2; me.userData.terrain = true; me.userData.water = true; return me;
+    // the same moving ripples as water blocks (one ripple tile every 4 blocks)
+    const mat = cache.terrW || (cache.terrW = new THREE.MeshStandardMaterial({ color: '#2f9ad6', transparent: true, opacity: 0.62, roughness: 0.12, metalness: 0.1, depthWrite: false, map: surfTex(THREE, 'water', cache) }));
+    const g = new THREE.PlaneGeometry(n, n), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * n / 4, uv.getY(i) * n / 4);
+    const me = new THREE.Mesh(g, mat); me.rotation.x = -Math.PI / 2; me.position.set(D.x0 - 0.5 + n / 2, D.wl / 4, D.z0 - 0.5 + n / 2); me.renderOrder = 2; me.userData.terrain = true; me.userData.water = true; return me;
   }
   const cleanTerrain = t => packTerrain(terrainData(t));
   // height of the smooth ground at (x, z), or null where there is none (matches the triangles that are drawn)
