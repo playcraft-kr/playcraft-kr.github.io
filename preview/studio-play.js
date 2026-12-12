@@ -1402,8 +1402,13 @@ void main(){
     css.textContent = `.zp-host{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}.zp-canvas{display:block;width:100%;height:100%;outline:0}
 .zp-hud{position:absolute;inset:0;pointer-events:none;font:800 18px system-ui,sans-serif;color:#fff;text-shadow:0 2px 3px #0008}
 .zp-top{position:absolute;top:10px;left:12px;right:200px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.zp-top span:not(:empty){background:#0005;border-radius:99px;padding:4px 12px}
-.zp-msg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;font-size:34px;background:#0007;border-radius:18px;padding:16px 26px;display:none;pointer-events:auto}
-.zp-msg button{font:800 18px system-ui;margin:12px 6px 0;border:0;border-radius:99px;padding:10px 20px;background:#ffd84d;color:#17153a;cursor:pointer}
+.zp-msg{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;font-size:30px;background:linear-gradient(180deg,#2a2466f2,#17153af2);border:3px solid #fff3;border-radius:24px;padding:18px 28px 20px;display:none;pointer-events:auto;min-width:260px;max-width:min(92%,460px);box-shadow:0 14px 40px #0008;animation:zpPop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes zpPop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.zp-msg .zp-ico{font-size:64px;line-height:1;filter:drop-shadow(0 4px 6px #0006)}.zp-msg.win .zp-ico{animation:zpBob 1.2s ease-in-out infinite}@keyframes zpBob{50%{transform:translateY(-8px) rotate(-6deg)}}
+.zp-msg h2{margin:6px 0 2px;font:900 34px system-ui;letter-spacing:.01em}.zp-msg.win h2{color:#ffd84d}.zp-msg.lose h2{color:#ff9aa5}.zp-msg p{margin:2px 0 0;font:700 16px system-ui;opacity:.9}
+.zp-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}.zp-chips span{font:800 16px system-ui;background:#fff2;border-radius:99px;padding:5px 12px}.zp-chips span.hot{background:#ffd84d;color:#17153a}
+.zp-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}.zp-msg button{font:800 17px system-ui;border:0;border-radius:99px;padding:10px 18px;background:#ffd84d;color:#17153a;cursor:pointer;box-shadow:0 3px 0 #c9a22a}.zp-msg button.ghost{background:#fff2;color:#fff;box-shadow:none}.zp-msg button:hover{filter:brightness(1.08)}
+.zp-msg.pause{background:#17153ae6}
 .zp-help{position:absolute;bottom:10px;left:12px;font-size:13px;opacity:.85}
 .zp-tools{position:absolute;top:10px;right:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:auto}
 .zp-tools button{font:800 15px system-ui;border:0;border-radius:99px;padding:7px 13px;background:#0006;color:#fff;cursor:pointer}
@@ -1420,12 +1425,12 @@ void main(){
     host.append(css);
     hud.innerHTML = `<div class="zp-hurt"></div><div class="zp-top"><span class="zp-name"></span><span class="zp-hp"></span><span class="zp-lives"></span><span class="zp-coins"></span><span class="zp-goal"></span><span class="zp-time"></span></div><div class="zp-msg"></div>
 <div class="zp-help"></div>
-<div class="zp-tools"><button class="zp-snd" aria-pressed="true" title="Sound on or off">🔊</button><button class="zp-lock" aria-pressed="false" title="Shift lock (Shift)">🔒 Shift lock</button><button class="zp-gear" aria-expanded="false" title="Camera settings">⚙️</button>
+<div class="zp-tools"><button class="zp-pause" title="Pause (P)" aria-label="Pause">⏸</button><button class="zp-snd" aria-pressed="true" title="Sound on or off">🔊</button><button class="zp-lock" aria-pressed="false" title="Shift lock (Shift)">🔒 Shift lock</button><button class="zp-gear" aria-expanded="false" title="Camera settings">⚙️</button>
 <div class="zp-set" hidden><label>Camera sensitivity <b class="zp-sv"></b><input type="range" class="zp-sens" min="0.2" max="3" step="0.1"></label><div class="zp-q">Graphics <span class="zp-qb"><button data-q="auto">Auto</button><button data-q="high">High</button><button data-q="low">Fast</button></span></div></div></div><div class="zp-joy"><i></i></div><button class="zp-atk" aria-label="Attack">⚔</button><button class="zp-jump">JUMP</button>`;
     const $h = s => hud.querySelector(s);
     $h('.zp-name').textContent = W.name;
     const armed = GM.weapon !== 'none' && combat;
-    $h('.zp-help').textContent = 'Move: WASD or arrows · Jump: Space · Camera: drag · Shift: shift lock' + (armed ? ' · Attack: click or F' : '');
+    $h('.zp-help').textContent = 'Move: WASD or arrows · Jump: Space · Camera: drag · Shift: shift lock' + (armed ? ' · Attack: click or F' : '') + ' · P: pause · R: back to checkpoint';
     if (armed) $h('.zp-atk').classList.add('on');
 
     const ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
@@ -1445,6 +1450,10 @@ void main(){
     // hearts are used in fighting games and whenever something can hurt or heal you
     const hpOn = combat || W.blocks.some(b => b[8] && b[8].bh && b[8].bh.some(x => x.k === 'hurt' || x.k === 'chase' || x.k === 'heal'));
     const scoreOn = !!GM.sgoal || W.blocks.some(b => b[8] && b[8].bh && b[8].bh.some(x => x.k === 'collect'));
+    const GLEAD = new Map();
+    { const rank = b => { const l = b[8] && b[8].bh; if (!l) return 0; return l.some(x => BEHAVIORS[x.k] && BEHAVIORS[x.k].move) ? 3 : l.some(x => x.k === 'door') ? 2 : l.some(x => x.k === 'collect') ? 1 : 0; };
+      for (const b of W.blocks) { const g = b[8] && b[8].g, r = rank(b); if (g && r && (!GLEAD.has(g) || rank(GLEAD.get(g)) < r)) GLEAD.set(g, b); } }
+    const riders = [];
     for (const b of W.blocks) {
       const me = makeBlock(THREE, b, cache, geo); scene.add(me);
       const [, y, , t] = b, E = ext(b), T = TYPES[t], s = { b, me, t, y, E, on: true, timer: 0 };
@@ -1460,6 +1469,7 @@ void main(){
       if (t === 'spawner') portals.push({ s, x: E.cx, y, z: E.cz, k: E.sy, timer: 2 + Math.random() * 2, alive: 0 });
       if (T.char) chars.push(newChar(t, me, b, E));
       if (pr.bh) actors.push(newActor(s, pr.bh, T.solid && !pr.nc));
+      else if (pr.g && GLEAD.has(pr.g) && !T.char && !T.ramp && canMoveBh(t)) { s.dyn = true; s.lead = GLEAD.get(pr.g); s.home = me.position.clone(); s.rot0 = me.rotation.clone(); s.vis0 = me.visible; s.ox = s.oy = s.oz = 0; riders.push(s); }
       if (!T.solid || pr.nc || s.walk) continue;
       if (t === 'vanish') vanishers.push(s);
       let [wx, hy, wz] = T.box || [1, 1, 1]; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
@@ -1483,6 +1493,21 @@ void main(){
       if (t === 'move') { s.ox = E.cx; s.bx = bx; movers.push(s); }
       else if (s.dyn) { s.bx = bx; s.b0 = { x0: bx.x0, x1: bx.x1, y0: bx.y0, y1: bx.y1, z0: bx.z0, z1: bx.z1, ocx: bx.o && bx.o.cx, ocz: bx.o && bx.o.cz }; dyn.push(bx); }
       else addBox(bx);
+    }
+    for (const r of riders) { const a = actors.find(x => x.s.b === r.lead); if (a) (a.fols || (a.fols = [])).push(r); }
+    const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3();
+    function moveRiders(a, ox, oy, oz) {
+      const me = a.me, K = a.k;
+      if (K.spin) { _e.set(me.rotation.x - a.rot.x, me.rotation.y - a.rot.y, me.rotation.z - a.rot.z); _q.setFromEuler(_e); }
+      for (const f of a.fols) {
+        _v.set(f.home.x - a.home.x, f.home.y - a.home.y, f.home.z - a.home.z);
+        if (K.spin) { _v.applyQuaternion(_q); f.me.rotation.set(f.rot0.x + _e.x, f.rot0.y + _e.y, f.rot0.z + _e.z); }
+        f.me.position.set(a.home.x + ox + _v.x, a.home.y + oy + _v.y, a.home.z + oz + _v.z);
+        const ex = f.me.position.x - f.home.x, ey = f.me.position.y - f.home.y, ez = f.me.position.z - f.home.z;
+        f.dx = ex - f.ox; f.dy = ey - f.oy; f.dz = ez - f.oz; f.ox = ex; f.oy = ey; f.oz = ez;
+        f.on = a.s.on; f.me.visible = f.vis0 && me.visible;
+        if (f.bx) { const b = f.bx, b0 = f.b0; b.x0 = b0.x0 + ex; b.x1 = b0.x1 + ex; b.y0 = b0.y0 + ey; b.y1 = b0.y1 + ey; b.z0 = b0.z0 + ez; b.z1 = b0.z1 + ez; if (b.o) { b.o.cx = b0.ocx + ex; b.o.cz = b0.ocz + ez; } }
+      }
     }
     function newChar(t, me, b, E) {
       const k = E.sy, hp = t === 'bot' ? 0 : EHP * k;
@@ -1551,6 +1576,7 @@ void main(){
       else if (face != null) me.rotation.y = face;
       if (s.dyn && s.bx) { const b = s.bx, b0 = s.b0; b.x0 = b0.x0 + ox; b.x1 = b0.x1 + ox; b.y0 = b0.y0 + oy; b.y1 = b0.y1 + oy; b.z0 = b0.z0 + oz; b.z1 = b0.z1 + oz; if (b.o) { b.o.cx = b0.ocx + ox; b.o.cz = b0.ocz + oz; } }
       a.cx = E.cx + ox; a.cz = E.cz + oz; a.y0 = a.y + oy; a.y1 = a.y0 + E.ey;
+      if (a.fols) moveRiders(a, ox, oy, oz);
       if (ended || a.gone || !me.visible) { a.tch = false; return; }
       if (K.say) { const d = Math.hypot(P.x - a.cx, P.z - a.cz); if (d < Math.max(E.ex, E.ez) / 2 + 3 && Math.abs(P.y - a.y0) < 3 && d < aTalk.d) { aTalk.d = d; aTalk.c = { say: K.say.text, x: a.cx, y: a.y1 - 1.9, z: a.cz, k: 1 }; } }
       // touching: your body overlaps the thing (standing on it counts)
@@ -1580,6 +1606,7 @@ void main(){
     // player
     const look = Z.normalize(opts.look || Z.local()), av = Z.build(THREE, look); av.scale.setScalar(0.74); scene.add(av);
     let weapon = null; if (armed) { weapon = weaponModel(THREE, GM.weapon, COLORS[GM.wcolor], GM); av.getObjectByName('armR').add(weapon); }
+    if (Array.isArray(opts.from) && opts.from.every(Number.isFinite)) spawn = opts.from.slice(0, 3);
     const P = { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, ground: null, face: 0, check: spawn.slice(), coins: 0, t0: performance.now(), won: false, dead: 0, hp: GM.hp, hurt: 0, cd: 0, swing: 0, boost: 0, swim: false, passed: new Set(), kos: 0, score: 0, lives: GM.lives || 0, over: false, tp: 0, wasSwim: false };
     const HW = 0.3, HH = 1.7;
     let yaw = Math.PI, pitch = 0.35, dist = 7, sens = getSens(), lock = false;
@@ -1587,6 +1614,9 @@ void main(){
     const kd = e => {
       if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) setLock(!lock);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.code === 'KeyP' && !e.repeat) { togglePause(); return; }
+      if (e.code === 'KeyR' && !e.repeat && !paused) { toCheck(); return; }
+      if (paused) return;
       gesture(); keys[e.code] = true; if (e.code === 'Space') jumpQ = true; if (e.code === 'KeyF' || e.code === 'KeyE') atkQ = true;
     };
     const ku = e => { keys[e.code] = false; };
@@ -1635,6 +1665,7 @@ void main(){
     sb.addEventListener('input', () => { sens = +sb.value; sv.textContent = sens.toFixed(1) + '×'; try { localStorage.setItem(SENS_KEY, String(sens)); } catch {} });
     $h('.zp-jump').addEventListener('pointerdown', e => { e.preventDefault(); gesture(); jumpQ = true; });
     // sound: on unless the player turned it off (saved for every game); music starts after the first key or tap
+    $h('.zp-pause').onclick = () => togglePause();
     const snb = $h('.zp-snd'); let musicOn = false;
     const showSnd = () => { snb.textContent = Sound.muted ? '🔇' : '🔊'; snb.setAttribute('aria-pressed', String(!Sound.muted)); };
     function gesture() { Sound.unlock(); if (!musicOn && GM.music && !P.won && !P.over) { musicOn = true; Sound.music(GM.music); } }
@@ -1648,7 +1679,23 @@ void main(){
     jy.addEventListener('pointerup', jend); jy.addEventListener('pointercancel', jend);
     const bubble = document.createElement('div'); bubble.className = 'zp-say'; hud.append(bubble);
 
-    const msg = (html, buttons) => { const m = $h('.zp-msg'); m.innerHTML = html; for (const [t, f] of buttons || []) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; m.append(b); } m.style.display = html ? 'block' : 'none'; };
+    const msg = (html, buttons, cls) => { const m = $h('.zp-msg'); m.className = 'zp-msg' + (cls ? ' ' + cls : ''); m.innerHTML = html; if (buttons && buttons.length) { const row = document.createElement('div'); row.className = 'zp-btns'; for (const [t, f, ghost] of buttons) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; if (ghost) b.className = 'ghost'; row.append(b); } m.append(row); } m.style.display = html ? 'block' : 'none'; };
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    // a big friendly end card: icon, title, why, little stat chips, then buttons
+    const endCard = (ico, title, why, chips, buttons, cls) => msg(`<div class="zp-ico">${ico}</div><h2>${esc(title)}</h2>${why ? `<p>${esc(why)}</p>` : ''}${chips.length ? `<div class="zp-chips">${chips.map(c => `<span${c[1] ? ' class="hot"' : ''}>${esc(c[0])}</span>`).join('')}</div>` : ''}`, buttons, cls);
+    const BKEY = 'zany.studio.best.' + String(W.id || W.name || 'w').slice(0, 40);
+    const getBest = () => { try { return +localStorage.getItem(BKEY) || 0; } catch { return 0; } };
+    const setBest = v => { try { localStorage.setItem(BKEY, String(v)); } catch {} };
+    let paused = false, pausedAt = 0;
+    function togglePause(on) {
+      on = on === undefined ? !paused : on; if (on === paused) return;
+      if (on && (P.won || P.over)) return;
+      paused = on; for (const k in keys) keys[k] = false; joy.x = joy.y = 0;
+      const pb = $h('.zp-pause'); if (pb) pb.setAttribute('aria-pressed', String(on));
+      if (on) { pausedAt = performance.now(); if (lock) setLock(false); endCard('⏸', 'Paused', '', [], [['▶ Keep playing', () => togglePause(false)], ['🚩 Back to checkpoint', () => { togglePause(false); toCheck(); }, 1], ['🔄 Start over', () => { togglePause(false); restart(); }, 1]].concat(opts.onExit ? [['🛠 Back to building', () => opts.onExit(), 1]] : []), 'pause'); }
+      else { P.t0 += performance.now() - pausedAt; msg(''); setTimeout(() => cv.focus(), 0); }
+    }
+    function toCheck() { if (P.won || P.over || P.dead > 0) return; respawn(); flash('Back to the checkpoint 🚩'); }
     let flashT = 0, flashTxt = ''; const flash = t => { flashTxt = t; flashT = 1.4; };
     const respawn = () => { [P.x, P.y, P.z] = P.check; P.vx = P.vy = P.vz = 0; P.dead = 0.6; P.hp = GM.hp; };
     function hurt(n, fromX, fromZ) {
@@ -1667,7 +1714,8 @@ void main(){
     }
     function gameOver(why) {
       P.over = true; Sound.stopMusic(); musicOn = false; Sound.play('lose');
-      msg(`💀 Game over<br><small>${why}</small><br>`, [['Try again', restart]].concat(opts.onExit ? [['Back to building', () => opts.onExit()]] : []));
+      const secs = (performance.now() - P.t0) / 1000, ch = [[`⏱ ${secs.toFixed(1)} s`]]; if (scoreOn) ch.push([`⭐ ${P.score}${GM.sgoal ? ' / ' + GM.sgoal : ''}`]); if (P.kos) ch.push([`💥 ${P.kos}`]);
+      endCard('😵', 'Game over', why, ch, [['🔄 Try again', restart]].concat(opts.onExit ? [['🛠 Back to building', () => opts.onExit(), 1]] : []), 'lose');
     }
     function addScore(n) { P.score += n; if (GM.sgoal && P.score >= GM.sgoal && !P.won && !P.over) win(); }
     function openCh(ch) {
@@ -1741,7 +1789,9 @@ void main(){
       P.won = true; const secs = (performance.now() - P.t0) / 1000; Sound.stopMusic(); musicOn = false; Sound.play('win');
       for (const cl of ['#ff6fae', '#ffd84d', '#3fc6d9', '#8ee05a', '#b28bff']) fxb.fire(P.x, P.y + 2, P.z, cl, 16, 7, 0.24, 6);
       const coinsTotal = pickups.filter(s => s.t === 'coin').length;
-      msg(`🏆 You won!<br><small>${secs.toFixed(1)} s${scoreOn ? ` · ⭐ ${P.score}` : coinsTotal ? ` · 🪙 ${P.coins}` : ''}${P.kos ? ` · 💥 ${P.kos}` : ''}</small><br>`, [['Play again', restart]].concat(opts.onExit ? [['Back to building', () => opts.onExit()]] : []));
+      const best = getBest(), nb = !best || secs < best; if (nb) setBest(+secs.toFixed(1));
+      const ch = [[`⏱ ${secs.toFixed(1)} s`, nb && best], ...(scoreOn ? [[`⭐ ${P.score}`]] : coinsTotal ? [[`🪙 ${P.coins} / ${coinsTotal}`]] : []), ...(P.kos ? [[`💥 ${P.kos}`]] : []), ...(GM.lives ? [[`🧡 ${Math.max(0, P.lives)} left`]] : [])];
+      endCard('🏆', 'You won!', nb && best ? 'New best time! 🎉' : best ? `Best time: ${best.toFixed(1)} s` : '', ch, [['🔄 Play again', restart]].concat(opts.onExit ? [['🛠 Back to building', () => opts.onExit(), 1]] : []), 'win');
       if (opts.onWin) opts.onWin({ secs, coins: P.coins });
     }
     // attacking
@@ -1787,6 +1837,7 @@ void main(){
       tick(dt, t, scene, cache, fxs, cam); fxb.update(dt);
       const w = host.clientWidth, h = host.clientHeight;
       if (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
+      if (paused) { ren.render(scene, cam); raf = requestAnimationFrame(step); return; }
       for (const sp of spinners) sp.rotation.y += dt * 2.5;
       for (const tw of turners) tw.rotation.z += dt * 1.2;
       for (const s of movers) { const nx = s.ox + Math.sin(t * 1.2) * 2; s.dx = nx - s.me.position.x; s.me.position.x = nx; const hw = (s.bx.x1 - s.bx.x0) / 2; s.bx.x0 = nx - hw; s.bx.x1 = nx + hw; if (s.bx.o) s.bx.o.cx = nx; }
@@ -1931,7 +1982,7 @@ void main(){
     raf = requestAnimationFrame(step); setTimeout(() => cv.focus(), 50);
     return {
       stop() { alive = false; Sound.stopMusic(); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); document.removeEventListener('pointerlockchange', plc); if (document.pointerLockElement === cv) document.exitPointerLock(); ren.dispose(); host.replaceChildren(); host.classList.remove('zp-host'); },
-      state: () => ({ x: P.x, y: P.y, z: P.z, coins: P.coins, won: P.won, over: P.over, score: P.score, lives: P.lives, open: [...chOn], ground: !!P.ground, hp: P.hp, kos: P.kos, wave: W8.n, swim: P.swim }),
+      state: () => ({ paused, x: P.x, y: P.y, z: P.z, coins: P.coins, won: P.won, over: P.over, score: P.score, lives: P.lives, open: [...chOn], ground: !!P.ground, hp: P.hp, kos: P.kos, wave: W8.n, swim: P.swim }),
       lock: on => { if (on !== undefined) setLock(on); return { lock, sens, face: P.face, yaw }; },
       chars: () => chars.map(c => ({ t: c.t, on: c.on, x: +c.x.toFixed(2), z: +c.z.toFixed(2), hp: c.hp })),
       press: (code, on) => { keys[code] = on; if (code === 'Space' && on) jumpQ = true; if (code === 'KeyF' && on) atkQ = true; },
@@ -1940,6 +1991,7 @@ void main(){
       net: () => ({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), face: +av.rotation.y.toFixed(2), spd: +Math.min(1, Math.hypot(P.vx, P.vz) / SPD).toFixed(2) }),
       peer, peerGone,
       actors: () => actors.map(a => ({ k: Object.keys(a.k), x: +a.cx.toFixed(2), y: +a.y0.toFixed(2), z: +a.cz.toFixed(2), gone: a.gone, on: a.s.on, vis: a.me.visible, ry: +a.me.rotation.y.toFixed(3) })),
+      pause: on => togglePause(on),
       warp: (x, y, z) => { P.x = x; P.y = y; P.z = z; P.vx = P.vy = P.vz = 0; },
     };
   }

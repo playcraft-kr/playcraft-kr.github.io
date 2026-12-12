@@ -338,7 +338,7 @@ window.ZanyStudio = (function () {
       cv.focus({ preventScroll: true });
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; down = null; drag = null; endPreview(); return; }
-      const h = e.button === 0 && st.tool === 'select' && selBlock() && !(e.shiftKey && st.gizmo !== 'rot') && pickHandle(e);
+      const h = e.button === 0 && !linkFrom && st.tool === 'select' && selBlock() && !(e.shiftKey && st.gizmo !== 'rot') && pickHandle(e);
       if (h) {
         const b = selBlock(), E = P().ext(b), o = new THREE.Vector3(E.cx, b[1] + E.ey / 2, E.cz), a = new THREE.Vector3(...h.axis || [0, 1, 0]);
         drag = { h, b: b.slice(), o, a, t0: h.kind === 'rot' ? 0 : along(e, o, a), x0: e.clientX, step: 0 };
@@ -420,6 +420,7 @@ window.ZanyStudio = (function () {
     else if (e.key === '?') keysSheet();
     else if (e.altKey && /^(Arrow|Page)/.test(e.code)) nudge(e.code);
     else if (e.code === 'Delete' || e.code === 'Backspace') { if (!selBlock()) return; delSel(); }
+    else if (e.code === 'Escape' && linkFrom) stopLink();
     else if (e.code === 'Escape') { setSel(null); if (st.tool !== 'select') setTool('select'); }
     else if (e.code === 'KeyV') setTool('select'); else if (e.code === 'KeyB') setTool('build'); else if (e.code === 'KeyP') setTool('paint'); else if (e.code === 'KeyX') setTool('erase'); else if (e.code === 'KeyT') setTool('terrain');
     else if (e.code === 'Digit1') setGizmo('move'); else if (e.code === 'Digit2') setGizmo('rot'); else if (e.code === 'Digit3') setGizmo('size');
@@ -550,7 +551,7 @@ window.ZanyStudio = (function () {
   function refreshSel() {
     if (sel && !selBlock()) sel = null; for (const k of [...multi]) if (k === sel || !blockAt(k)) multi.delete(k);
     if (!sel && multi.size) { sel = multi.values().next().value; multi.delete(sel); }
-    placeGizmo(selBlock()); drawMulti();
+    placeGizmo(selBlock()); drawMulti(); drawLinks();
   }
   function setSel(k) { multi.clear(); sel = k; if (k) for (const x of groupKeys(blockAt(k))) if (x !== k) multi.add(x); refreshSel(); insp(); hierSoon(); }
   const find = (x, y, z) => world.blocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z);
@@ -591,6 +592,50 @@ window.ZanyStudio = (function () {
     refreshSel(); insp(); hierSoon();
   }
   const mboxes = [];
+  // ---- click-to-link: a button and its door, two teleporters, a key and its door share a color ----
+  const LINK = { button: ['door', 'Click the door it opens'], door: ['button', 'Click the button that opens it'], collect: ['door', 'Click the door it unlocks'], teleport: ['teleport', 'Click where it sends you'] };
+  let linkFrom = null, linkLines = [];
+  const chOf = b => { const l = b && b[8] && b[8].bh; if (!l) return []; return l.filter(x => LINK[x.k] && x.ch).map(x => x.ch); };
+  function startLink(k, bk) {
+    linkFrom = { k, bk }; document.body.classList.add('st-linking');
+    ctx.toast(`🔗 ${LINK[bk][1]} (Esc to stop)`); const hb = $('#st-hint'); if (hb) { hb.dataset.old = hb.dataset.old || hb.textContent; hb.textContent = `🔗 ${LINK[bk][1]}. Esc stops.`; }
+  }
+  function stopLink() { if (!linkFrom) return; linkFrom = null; document.body.classList.remove('st-linking'); const hb = $('#st-hint'); if (hb && hb.dataset.old) { hb.textContent = hb.dataset.old; delete hb.dataset.old; } }
+  function doLink(on) {
+    const L = linkFrom; stopLink();
+    const src = blockAt(L.k), tk = key(on[0], on[1], on[2]), tgt = blockAt(tk), Z = P();
+    if (!src || !tgt) return;
+    if (tk === L.k) { ctx.toast('Pick a different thing to link to.'); return; }
+    if (!Z.canBh(tgt[3])) { ctx.toast(`${T()[tgt[3]].name} can’t have behaviors. Pick something else.`); return; }
+    const want = LINK[L.bk][0], tl = (tgt[8] && tgt[8].bh) || [];
+    if (!tl.some(x => x.k === want) && tl.length >= Z.BH_MAX) { ctx.toast('That thing already has 4 behaviors.'); return; }
+    const used = new Set(); for (const b of world.blocks) for (const c of chOf(b)) used.add(c);
+    const sb = src[8].bh.find(x => x.k === L.bk); let ch = sb && sb.ch;
+    if (L.bk === 'teleport' && ch) { const others = world.blocks.filter(b => b !== src && b !== tgt && (b[8] && b[8].bh || []).some(x => x.k === 'teleport' && x.ch === ch)); if (others.length) ch = 0; }
+    if (!ch) { ch = Z.CH_NAMES.findIndex((n, i) => i && !used.has(i)); if (ch < 1) ch = 1; }
+    const setBh = (b, fn) => { const nb = b.slice(); while (nb.length < 9) nb.push(null); const pr = { ...(nb[8] || {}) }; pr.bh = fn((pr.bh || []).map(x => ({ ...x }))); nb[8] = pr; const c = Z.clean({ blocks: [nb] }).blocks[0]; world.blocks[find(b[0], b[1], b[2])] = c; delMesh(b[0], b[1], b[2]); addMesh(c); };
+    change(() => {
+      setBh(src, l => l.map(x => x.k === L.bk ? { ...x, ch } : x));
+      setBh(tgt, l => { const i = l.findIndex(x => x.k === want); if (i >= 0) l[i].ch = ch; else l.push({ ...Z.bhDefault(want), ch }); return l; });
+    });
+    const nm = Z.CH_NAMES[ch];
+    log(`Linked ${T()[src[3]].name} → ${T()[tgt[3]].name} (${nm})`); ctx.toast(`🔗 Linked! Both are ${nm} now.`);
+    refreshSel(); insp();
+  }
+  // dashed lines from the selected thing to everything that shares its color link
+  function drawLinks() {
+    if (!gscene) return; for (const l of linkLines) { l.visible = false; if (l.userData.dot) l.userData.dot.visible = false; }
+    const b = selBlock(), chs = chOf(b); if (!chs.length) return;
+    const Z = P(), E0 = Z.ext(b), a = new THREE.Vector3(E0.cx, b[1] + E0.ey / 2, E0.cz); let i = 0;
+    for (const o of world.blocks) {
+      if (o === b || i >= 40) continue; const c = chOf(o).find(x => chs.includes(x)); if (!c) continue;
+      const E = Z.ext(o), v = new THREE.Vector3(E.cx, o[1] + E.ey / 2, E.cz);
+      let ln = linkLines[i]; if (!ln) { ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, v]), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.4, gapSize: 0.25, depthTest: false, transparent: true })); ln.renderOrder = 10; gscene.add(ln); linkLines.push(ln); }
+      ln.geometry.setFromPoints([a, v]); ln.computeLineDistances(); ln.material.color.set(Z.CH_COLORS[c]); ln.visible = true;
+      if (!ln.userData.dot) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.95 })); d.renderOrder = 11; gscene.add(d); ln.userData.dot = d; }
+      const dot = ln.userData.dot; dot.material.color.set(Z.CH_COLORS[c]); dot.position.set(v.x, o[1] + E.ey + 0.35, v.z); dot.visible = true; i++;
+    }
+  }
   function drawMulti() {
     if (!gscene) return; let i = 0;
     for (const k of multi) {
@@ -694,12 +739,22 @@ window.ZanyStudio = (function () {
     dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
   }
   // panel for many selected things
+  // one group selected: its behaviors live on one thing (the leader) and the whole group follows it when you play
+  function groupBhSec(bl, sec) {
+    const g = bl[0] && bl[0][8] && bl[0][8].g; if (!g || bl.some(b => !b[8] || b[8].g !== g)) return null;
+    const Z = P(), lb = bl.find(b => b[8].bh && b[8].bh.length) || bl.find(b => key(b[0], b[1], b[2]) === sel && Z.canBh(b[3])) || bl.find(b => Z.canBh(b[3]));
+    if (!lb) return null;
+    const k0 = key(lb[0], lb[1], lb[2]);
+    const setPrL = (k, v, what) => { const nb = lb.slice(); while (nb.length < 9) nb.push(null); const pr = { ...(nb[8] || {}) }; if (v === undefined) delete pr[k]; else pr[k] = v; nb[8] = pr; replaceAt(k0, nb, what); };
+    return behaviorsSec(lb, lb[8] || {}, setPrL, (t, ...kids) => sec('🔗 Group behaviors', h('small', { class: 'st-tip', text: `Set on the ${T()[lb[3]].name}; the whole group does it.` }), ...kids));
+  }
   function inspMany(box, sec, swatches) {
     const bl = selBlocks(), n = bl.length, grouped = bl.some(b => b[8] && b[8].g), locked = bl.some(isLocked), hid = bl.some(b => b[8] && b[8].eh);
     const btn = (label, fn, title, id) => h('button', { class: 'st-tb', type: 'button', title: title || '', onclick: fn, ...(id ? { id } : {}) }, label);
     const rows = [
       h('div', { class: 'st-ihead' }, h('span', { class: 'st-ico', text: '🧩' }), h('div', {}, h('b', { text: `${n} things selected` }), h('small', { text: 'Shift-click to add or remove. Drag the arrows to move them all.' }))),
       sec('Color', swatches(null, i => editMany(nb => { nb[4] = i; }, 'Painted'), 'st-mcol')),
+      groupBhSec(bl, sec),
       sec('Material', h('div', { class: 'st-seg', id: 'st-mmat' }, ...MATS.map(([k, nm]) => h('button', { type: 'button', onclick: () => setPrMany('mat', k || undefined, 'Material:') }, nm)))),
       sec('Line up', h('div', { class: 'st-seg', id: 'st-align' }, btn('⇥ Same X', () => lineUp(0, 'Lined up'), 'Same left-right spot as the first one'), btn('⤓ Same Z', () => lineUp(2, 'Lined up'), 'Same front-back spot as the first one'), btn('⬍ Same height', () => lineUp(1, 'Lined up'), 'Same height as the first one')),
         h('div', { class: 'st-seg', style: 'margin-top:4px' }, btn('↔ Spread evenly', () => spread(0, 'Spread out'), 'Even spaces left to right'), btn('↕ Spread evenly', () => spread(2, 'Spread out'), 'Even spaces front to back'))),
@@ -769,6 +824,7 @@ window.ZanyStudio = (function () {
       h('p', { class: 'st-tip', text: 'Tip: Raise with Grass makes hills (the grass stays on top). Paint Snow on the peaks, Sand by the water.' })];
   }
   async function act(p, right, force) {
+    if (linkFrom) { if (p && p.on && !right) doLink(p.on); else stopLink(); return; }
     if (!p) { if (st.tool === 'select' && !force && !clickShift) setSel(null); return; }
     const tool = right ? 'erase' : force || st.tool;
     if (tool === 'select') { const k = p.on && !isLocked(p.on) ? key(p.on[0], p.on[1], p.on[2]) : null; if (clickShift) { if (k) toggleSel(k); } else setSel(k); return; }
@@ -812,6 +868,14 @@ window.ZanyStudio = (function () {
     const b = selBlock(); if (!b) return; const i = find(b[0], b[1], b[2]);
     change(() => { world.blocks.splice(i, 1); delMesh(b[0], b[1], b[2]); });
     log(`Deleted ${T()[b[3]].name} (${b[0]}, ${b[1]}, ${b[2]})`); setSel(null);
+  }
+  // where "Play from here" starts: on top of the selected thing, or on the ground the camera looks at
+  function herePoint() {
+    const b = selBlock(), Z = P();
+    if (b && b[3] !== 'spawn') { const E = Z.ext(b); return [E.cx, b[1] + E.ey + 0.05, E.cz]; }
+    const x = Math.round(view.tx), z = Math.round(view.tz); let top = null;
+    for (const o of world.blocks) { const T0 = T()[o[3]]; if (!T0 || !T0.solid) continue; const E = Z.ext(o); if (Math.abs(E.cx - x) <= E.ex / 2 && Math.abs(E.cz - z) <= E.ez / 2) top = Math.max(top == null ? -1e9 : top, o[1] + E.ey); }
+    return [x, (top == null ? Math.max(0, view.ty) : top) + 0.05, z];
   }
   function focusSel() {
     const many = selBlocks(); if (many.length > 1) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const o of many) { const E = P().ext(o); x0 = Math.min(x0, o[0] - 0.5); x1 = Math.max(x1, o[0] - 0.5 + E.ex); y0 = Math.min(y0, o[1]); y1 = Math.max(y1, o[1] + E.ey); z0 = Math.min(z0, o[2] - 0.5); z1 = Math.max(z1, o[2] - 0.5 + E.ez); } view.tx = (x0 + x1) / 2; view.ty = (y0 + y1) / 2; view.tz = (z0 + z1) / 2; view.dist = Math.max(8, Math.min(120, Math.max(x1 - x0, y1 - y0, z1 - z0) * 1.8)); return; }
@@ -913,6 +977,10 @@ window.ZanyStudio = (function () {
   }
   // ---- behaviors: what a thing does in the game, no code needed ----
   const BHL = { spin: { y: '↻ Like a top', x: '⤵ Flip over', z: '↺ Cartwheel' }, slide: { x: '↔ Sideways', z: '↕ Forward', y: '⬆ Up and down' }, door: { 'slides up': '⬆ Slides up', disappears: '💨 Disappears', appears: '✨ Appears' } };
+  function linkCount(b, x) {
+    const want = LINK[x.k][0], n = world.blocks.filter(o => o !== b && (o[8] && o[8].bh || []).some(y => y.k === want && y.ch === x.ch)).length, w = want === 'teleport' ? 'teleporter' : want;
+    return n ? `Linked to ${n} ${w}${n > 1 ? 's' : ''} (dashed line).` : `Not linked to a ${w} yet.`;
+  }
   function behaviorsSec(b, pr, setPr, sec) {
     const Z = P(), BH = Z.BEHAVIORS, list = Array.isArray(pr.bh) ? pr.bh : [];
     const setBh = (nl, what) => setPr('bh', nl.length ? nl : undefined, what);
@@ -937,12 +1005,15 @@ window.ZanyStudio = (function () {
       });
       return h('div', { class: 'st-bh', 'data-k': x.k },
         h('div', { class: 'st-bhh' }, h('b', { text: `${B.icon} ${B.name}` }), h('button', { class: 'st-tb cd-sm', type: 'button', 'aria-label': 'Remove ' + B.name, title: 'Remove', onclick: () => setBh(list.filter((_, j) => j !== i), 'Removed a behavior from') }, '✕')),
-        h('small', { class: 'st-bhb', text: B.blurb }), ...ctrls);
+        h('small', { class: 'st-bhb', text: B.blurb }), ...ctrls,
+        LINK[x.k] ? h('button', { class: 'btn ghost small st-linkbtn', type: 'button', onclick: () => startLink(key(b[0], b[1], b[2]), x.k) }, `🔗 ${LINK[x.k][1].replace('Click', 'Pick')}`) : null,
+        LINK[x.k] && x.ch ? h('small', { class: 'st-tip', text: linkCount(b, x) }) : null);
     });
     const avail = Object.keys(BH).filter(k => !list.some(o => o.k === k) && (!BH[k].move || Z.canMoveBh(b[3])));
     const add = h('select', { id: 'st-bhadd', class: 'st-bhadd', 'aria-label': 'Add a behavior' }, h('option', { value: '', text: '＋ Add a behavior…' }), ...avail.map(k => h('option', { value: k, text: `${BH[k].icon} ${BH[k].name}` })));
     add.addEventListener('change', () => { if (add.value) setBh([...list, Z.bhDefault(add.value)], `Added “${BH[add.value].name}” to`); });
-    return sec('Behaviors', ...(list.length ? [] : [h('p', { class: 'st-tip', text: 'Make it do something when you play: spin, float, chase, give points, open doors, talk…' })]), ...cards, list.length < Z.BH_MAX ? add : h('small', { class: 'st-tip', text: 'Up to 4 behaviors on one thing.' }));
+    const grp = pr.g && list.some(x => BH[x.k] && (BH[x.k].move || ['door', 'collect'].includes(x.k))) ? [h('p', { class: 'st-tip', text: '🔗 It’s in a group: the whole group moves, opens or disappears with it.' })] : [];
+    return sec('Behaviors', ...grp, ...(list.length ? [] : [h('p', { class: 'st-tip', text: 'Make it do something when you play: spin, float, chase, give points, open doors, talk…' })]), ...cards, list.length < Z.BH_MAX ? add : h('small', { class: 'st-tip', text: 'Up to 4 behaviors on one thing.' }));
   }
   // ---- properties (inspector) ----
   const MATS = [['', 'Normal'], ['shiny', 'Shiny'], ['metal', 'Metal'], ['matte', 'Matte'], ['glass', 'Glass'], ['glow', 'Glow'], ['neon', 'Neon']];
@@ -1320,10 +1391,11 @@ window.ZanyStudio = (function () {
 
   // ---------- test, play with friends, send in ----------
   function canPlay() { if (!world.blocks.some(b => b[3] === 'spawn')) { ctx.toast('Add a ⭐ Start block first.'); return false; } return true; }
-  function test() {
+  function test(from) {
     if (!canPlay()) return;
     $('#st-play').hidden = false; $('#st-edit').hidden = true; $('#st-home').hidden = true; $('#st-room').textContent = 'Testing with your avatar.';
-    player = P().start(THREE, $('#st-play-stage'), world, { look: window.ZanyAvatar.local(), onExit: stopTest });
+    player = P().start(THREE, $('#st-play-stage'), world, { look: window.ZanyAvatar.local(), onExit: stopTest, from: Array.isArray(from) ? from : null });
+    if (Array.isArray(from)) ctx.toast('📍 Playing from here. Published games still start at ⭐ Start.');
   }
   function stopTest() {
     leaveRoom(); if (player) { player.stop(); player = null; }
@@ -1443,7 +1515,8 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     $('#st-homebtn').addEventListener('click', async () => { if (dirty) await save(true); home(); });
     $('#st-name').addEventListener('change', e => { world.name = P().clean({ name: e.target.value }).name; e.target.value = world.name; dirty = true; autosave(); log('Renamed to “' + world.name + '”'); });
     $('#st-save').addEventListener('click', () => save());
-    $('#st-test').addEventListener('click', test);
+    $('#st-test').addEventListener('click', () => test());
+    $('#st-here').addEventListener('click', () => test(herePoint()));
     $('#st-gset').addEventListener('click', settings);
     $('#st-friends').addEventListener('click', hostRoom);
     $('#st-join').addEventListener('submit', e => { e.preventDefault(); joinRoom($('#st-code').value); });
@@ -1461,7 +1534,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     addEventListener('beforeunload', e => { flush(); if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _cover: async () => { let u = null; await worldShots([['c', P().clean(world)]], (k, x) => { u = x; }, 600, 450); return u; }, _ready: () => readyToSend(), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
+  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _here: () => herePoint(), _html: () => gameHtml(), _open: i => open(worlds[i]), _cover: async () => { let u = null; await worldShots([['c', P().clean(world)]], (k, x) => { u = x; }, 600, 450); return u; }, _ready: () => readyToSend(), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
     _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
