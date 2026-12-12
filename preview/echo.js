@@ -867,7 +867,7 @@ function defaults3(g) {
     levels: 3, boss: true, bots: 0, lives: 3, doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1 };
   if (g === 'obby') Object.assign(r, { map: 'candy', boss: false, enemyCount: 0 });
   if (g === 'racer') Object.assign(r, { map: 'forest', boss: false });
-  if (g === 'defense') Object.assign(r, { map: 'forest', enemy: 'slime', lives: 20 });
+  if (g === 'defense') Object.assign(r, { map: 'forest', enemy: 'slime', lives: 20, money: 160 });
   if (g === 'space') Object.assign(r, { map: 'moon', enemy: 'alien' });
   return r;
 }
@@ -880,7 +880,7 @@ function title3(r) {
 }
 // read every choice a sentence asks for. Returns { set: {...}, said: [labels] }
 function read3(t, r) {
-  const K = isKo(t), set = {}, said = [], S = (ko, en) => said.push(K ? ko : en), no = /\b(?:no|without|remove|delete|get rid of|turn off|less)\b|없애|빼|지워|끄|없이|제거/i.test(t);
+  const K = isKo(t), set = {}, said = [], S = (ko, en) => said.push(K ? ko : en), no = /\b(?:no|without|remove|delete|get rid of|turn off|switch off|less|alone)\b|\boff\b|없애|빼|지워|끄|꺼|없이|제거|혼자/i.test(t);
   for (const [m, re] of MAP3) if (re.test(t) && !(m === 'moon' && /space\s*shoot|우주선/i.test(t)) && !(m === 'forest' && /\btree\b|나무/i.test(t) && r.genre)) { set.map = m; S(NAMES3.map.ko[m] + ' 맵', NAMES3.map.en[m] + ' map'); break; }
   if (/\bnight|dark\b|midnight|밤|어두|한밤/i.test(t)) { set.time = 'night'; S('밤 🌙', 'night 🌙'); }
   else if (/sunset|evening|dusk|노을|저녁|해질/i.test(t)) { set.time = 'sunset'; S('노을 🌇', 'sunset 🌇'); }
@@ -888,9 +888,14 @@ function read3(t, r) {
   if (/neon|cyber|glow|tron|synth|네온|사이버|빛나/i.test(t)) { set.look = no ? 'normal' : 'neon'; S(no ? '보통 모습' : '네온 모습 ✨', no ? 'normal look' : 'neon look ✨'); }
   else if (/cartoon|toon|comic|만화|카툰/i.test(t)) { set.look = 'toon'; S('만화 모습', 'cartoon look'); }
   else if (/(?:normal|regular|original)\s*look|보통\s*모습|원래\s*모습/i.test(t)) { set.look = 'normal'; S('보통 모습', 'normal look'); }
-  for (const [e, re] of ENEMY3) if (re.test(t)) { set.enemy = e; S('적: ' + NAMES3.enemy.ko[e], 'enemies: ' + NAMES3.enemy.en[e] + 's'); break; }
+  { const hits = []; for (const [e, re] of ENEMY3) { const m = t.match(re); if (m) hits.push([e, m.index]); }
+    let pickE = hits.length ? hits.sort((a, b) => a[1] - b[1])[0][0] : null;
+    const ins = t.search(/instead\s+of|rather\s+than|not\s+(?=\w+s?\b)/i), dae = t.search(/대신|말고/);
+    if (hits.length > 1 && ins >= 0) pickE = (hits.find(h => h[1] < ins) || hits[0])[0];
+    if (hits.length > 1 && dae >= 0) pickE = (hits.find(h => h[1] > dae) || hits[hits.length - 1])[0];
+    if (pickE) { set.enemy = pickE; S('적: ' + NAMES3.enemy.ko[pickE], 'enemies: ' + NAMES3.enemy.en[pickE] + 's'); } }
   if (/boss|보스/i.test(t)) { set.boss = !no; S(no ? '보스 없음' : '보스 👑', no ? 'no boss' : 'a boss 👑'); }
-  if (/double\s*jump|더블\s*점프|이단\s*점프|2단\s*점프|두\s*번\s*점프/i.test(t)) { set.doubleJump = !no; S(no ? '더블 점프 없음' : '더블 점프 ⤒⤒', no ? 'no double jump' : 'double jump ⤒⤒'); }
+  if (/double\s*jump|더블\s*점프|이단\s*점프|2단\s*점프|두\s*번\s*점프|점프\s*(?:를|을)?\s*두\s*번/i.test(t)) { set.doubleJump = !no; S(no ? '더블 점프 없음' : '더블 점프 ⤒⤒', no ? 'no double jump' : 'double jump ⤒⤒'); }
   if (/jet\s*pack|jetpack|제트\s*팩|제트팩|날기|날\s*수/i.test(t)) { set.jetpack = !no; S(no ? '제트팩 없음' : '제트팩 🎒', no ? 'no jetpack' : 'a jetpack 🎒'); }
   if (/first.?person|\bfps\b|1인칭|일인칭/i.test(t)) { set.view = 'first'; S('1인칭 시점', 'first-person view'); }
   else if (/third.?person|3인칭|삼인칭|tps/i.test(t)) { set.view = 'third'; S('3인칭 시점', 'third-person view'); }
@@ -902,17 +907,17 @@ function read3(t, r) {
   // enemies: smarter, more, fewer
   if (/smart|clever|intelligent|genius|tricky|똑똑|영리|머리\s*좋|지능/i.test(t)) { set.enemyIQ = Math.min(3, (r.enemyIQ || 1) + (/smartest|genius|가장|제일|엄청/i.test(t) ? 2 : 1)); S('더 똑똑한 적 🧠 (' + set.enemyIQ + '/3)', 'smarter enemies 🧠 (' + set.enemyIQ + '/3)'); }
   else if (/dumb|stupid|silly|easy\s*enemies|멍청|바보/i.test(t)) { set.enemyIQ = Math.max(1, (r.enemyIQ || 1) - 1); S('덜 똑똑한 적', 'simpler enemies'); }
-  if (/(?:more|lots of|tons of|many)\s*(?:enemies|zombies|robots|aliens|monsters|slimes|bad\s*guys)|적\s*(?:을|를)?\s*(?:더|많이)|더\s*많은\s*적|적이\s*더/i.test(t)) { set.enemyCount = Math.min(4, (r.enemyCount || 1) * 1.5); S('적 더 많이', 'more enemies'); }
-  else if (/(?:fewer|less)\s*(?:enemies|zombies|robots|aliens|monsters)|적\s*(?:을|를)?\s*(?:덜|적게|줄여)/i.test(t)) { set.enemyCount = Math.max(0.3, (r.enemyCount || 1) / 1.5); S('적 더 적게', 'fewer enemies'); }
+  if (/(?:more|lots of|tons of|many)\s*(?:enemies|zombies|robots|aliens|monsters|slimes|bad\s*guys|asteroids|rocks|meteors|ships)|(?:적|운석|소행성)\s*(?:을|를)?\s*(?:더|많이)|더\s*많은\s*적|적이\s*더/i.test(t)) { set.enemyCount = Math.min(4, (r.enemyCount || 1) * 1.5); S('적 더 많이', 'more enemies'); }
+  else if (/(?:fewer|less)\s*(?:enemies|zombies|robots|aliens|monsters|asteroids|rocks)|(?:적|운석)\s*(?:을|를)?\s*(?:덜|적게|줄여)/i.test(t)) { set.enemyCount = Math.max(0.3, (r.enemyCount || 1) / 1.5); S('적 더 적게', 'fewer enemies'); }
   if (r.genre === 'obby' && /enem|monster|zombie|robot|slime|적|몬스터|좀비|로봇|슬라임/i.test(t) && !no && !set.enemyCount) { set.enemyCount = Math.max(1, r.enemyCount || 0); }
   if (r.genre === 'obby' && /\bguns?\b|blaster|shoot|총|쏘/i.test(t)) { set.armed = !no; S(no ? '총 없음' : '블래스터 🔫', no ? 'no blaster' : 'a blaster 🔫'); }
   // teammates / rivals
-  const bn = numNear(t, 'bots?|teammates?|team\\s*mates?|friends?|allies|helpers?|buddies|봇|팀원|친구|동료|도우미');
+  const bn = numNear(t, 'bots?|teammates?|team\\s*mates?|friends?|allies|helpers?|buddies|(?<!로)봇|팀원|친구|동료|도우미');
   if (r.genre === 'racer') { const rn = numNear(t, 'racers?|rivals?|opponents?|cars?|karts?|players?|선수|상대|자동차|카트|명');
     if (rn != null || bn != null) { set.rivals = Math.max(0, Math.min(7, rn != null ? rn : bn)); S('상대 ' + set.rivals + '명', set.rivals + ' rivals'); }
     else if (/multi.?player|more\s*(?:racers|cars|rivals)|멀티|상대\s*(?:더|많이)/i.test(t)) { set.rivals = 7; S('상대 7명', '7 rivals'); } }
   else if (bn != null && !(/enem|적/i.test(t))) { set.bots = Math.max(0, Math.min(6, no ? 0 : bn)); S(set.bots ? '팀원 봇 ' + set.bots + '명 🤖' : '팀원 없음', set.bots ? set.bots + ' teammate bots 🤖' : 'no teammates'); }
-  else if (/multi.?player|teammates?|team\s*mates?|allies|squad|with\s*(?:my\s*)?friends|bots?\b|멀티|팀원|동료|친구들?\s*(?:랑|과|와)|봇/i.test(t) && !(/enem|적/i.test(t))) { set.bots = no ? 0 : Math.max(3, r.bots || 0); S(set.bots ? '팀원 봇 ' + set.bots + '명 🤖' : '팀원 없음', set.bots ? set.bots + ' teammate bots 🤖' : 'no teammates'); }
+  else if (/multi.?player|teammates?|team\s*mates?|allies|squad|with\s*(?:my\s*)?friends|\bbots?\b|멀티|팀원|동료|친구들?\s*(?:랑|과|와)|(?<!로)봇/i.test(t) && !(/enem|적/i.test(t))) { set.bots = no ? 0 : Math.max(3, r.bots || 0); S(set.bots ? '팀원 봇 ' + set.bots + '명 🤖' : '팀원 없음', set.bots ? set.bots + ' teammate bots 🤖' : 'no teammates'); }
   // weapons
   const W = [['shotgun', /shot\s*gun|scatter|샷건|산탄/i], ['laser', /laser|레이저/i], ['rocket', /rocket|bazooka|missile|로켓|바주카|미사일/i], ['freeze', /freeze|ice\s*(?:gun|ray)|frost|얼음\s*(?:총|광선)|냉동/i]];
   let ws = (r.weapons || ['blaster']).slice();
@@ -920,6 +925,11 @@ function read3(t, r) {
   else for (const [w, re] of W) if (re.test(t) && !(w === 'rocket' && r.genre === 'space')) { if (no) ws = ws.filter(x => x !== w); else if (!ws.includes(w)) ws.push(w); set.weapons = ws; S((no ? '빼기: ' : '무기: ') + { shotgun: '산탄총', laser: '레이저', rocket: '로켓', freeze: '얼음 광선' }[w], (no ? 'removed: ' : 'weapon: ') + w); }
   // numbers for racing, lives, time
   const lp = numNear(t, 'laps?|바퀴'); if (lp != null) { set.laps = Math.max(1, Math.min(9, lp)); S(set.laps + '바퀴', set.laps + ' laps'); }
+  else if (r.genre === 'racer' && /(?:more|longer)\s*(?:laps|race)|바퀴\s*(?:를|을)?\s*더|더\s*길게/i.test(t)) { set.laps = Math.min(9, (r.laps || 3) + 2); S(set.laps + '바퀴', set.laps + ' laps'); }
+  if (r.genre === 'racer' && set.rivals == null && no && /rivals?|racers?|opponents?|other\s*cars|alone|상대|혼자/i.test(t)) { set.rivals = 0; S('상대 없음 (혼자 달리기)', 'no rivals (race the clock)'); }
+  const mo = r.genre === 'defense' ? numNear(t, 'coins?|money|gold|코인|돈|골드') : null;
+  if (mo != null) { set.money = Math.max(50, Math.min(5000, mo)); S('시작 코인 ' + set.money, set.money + ' starting coins'); }
+  else if (r.genre === 'defense' && /(?:more|extra|lots of)\s*(?:coins|money|gold)|(?:코인|돈|골드)\s*(?:을|를)?\s*(?:더|많이)/i.test(t)) { set.money = Math.min(5000, (r.money || 160) + 150); S('시작 코인 ' + set.money + ' 🪙', set.money + ' starting coins 🪙'); }
   const lv = numNear(t, 'lives|life|hearts|목숨|생명|하트'); if (lv != null) { set.lives = Math.max(1, Math.min(99, lv)); S('목숨 ' + set.lives + '개', set.lives + ' lives'); }
   else if (/(?:more|extra)\s*lives|목숨\s*(?:을|를)?\s*더/i.test(t)) { set.lives = Math.min(99, (r.lives || 3) + 2); S('목숨 ' + set.lives + '개', set.lives + ' lives'); }
   const tm = t.match(/(\d+)\s*(?:minutes?|mins?|분)/i), ts = t.match(/(\d+)\s*(?:seconds?|secs?|초)/i);
@@ -931,8 +941,10 @@ function read3(t, r) {
   if (/power.?ups?|pick.?ups?|items?|아이템|파워업/i.test(t) && r.genre !== 'racer') { set.powerups = !no; S(no ? '아이템 없음' : '아이템 🎁', no ? 'no power-ups' : 'power-ups 🎁'); }
   if (/\bmusic\b|음악|노래|배경음/i.test(t)) { set.music = !no; S(no ? '음악 끔' : '음악 켬 🎵', no ? 'music off' : 'music on 🎵'); }
   // difficulty and speed (only when not about enemies being smart)
-  if (/\bharder\b|more\s*difficult|too\s*easy|challeng|어렵게|더\s*어렵|너무\s*쉬|어려운/i.test(t)) { set.difficulty = Math.min(3, (r.difficulty || 2) + 1); S('더 어렵게 💪', 'harder 💪'); }
-  else if (/\beasier\b|too\s*hard|simpler|쉽게|더\s*쉽|너무\s*어려|쉬운/i.test(t)) { set.difficulty = Math.max(1, (r.difficulty || 2) - 1); S('더 쉽게', 'easier'); }
+  if (/too\s*hard|너무\s*어려/i.test(t)) { set.difficulty = Math.max(1, (r.difficulty || 2) - 1); S('더 쉽게', 'easier'); }
+  else if (/super\s*hard|very\s*hard|hardest|insane|impossible|extreme|엄청\s*어렵|아주\s*어렵|제일\s*어렵|가장\s*어렵|최고\s*난이도/i.test(t)) { set.difficulty = 3; set.enemyIQ = 3; S('제일 어렵게 🔥', 'hardest 🔥'); }
+  else if (/\bharder\b|\bhard\b|more\s*difficult|too\s*easy|challeng|어렵게|더\s*어렵|너무\s*쉬|어려운/i.test(t)) { set.difficulty = Math.min(3, (r.difficulty || 2) + 1); S('더 어렵게 💪', 'harder 💪'); }
+  else if (/\beasier\b|\beasy\b|simpler|쉽게|더\s*쉽|쉬운/i.test(t)) { set.difficulty = Math.max(1, (r.difficulty || 2) - 1); S('더 쉽게', 'easier'); }
   if (/\bfaster\b|speed\s*(?:it\s*)?up|too\s*slow|빠르게|빨리|더\s*빨|너무\s*느려/i.test(t)) { set.speed = Math.min(2.5, Math.round((r.speed || 1) * 1.25 * 100) / 100); S('더 빠르게 ⚡ (' + Math.round(set.speed * 100) + '%)', 'faster ⚡ (' + Math.round(set.speed * 100) + '%)'); }
   else if (/\bslower\b|slow\s*(?:it\s*)?down|too\s*fast|느리게|천천히|너무\s*빨라/i.test(t)) { set.speed = Math.max(0.4, Math.round((r.speed || 1) / 1.25 * 100) / 100); S('더 느리게 (' + Math.round(set.speed * 100) + '%)', 'slower (' + Math.round(set.speed * 100) + '%)'); }
   const col = findColor(t); if (col && /colou?r|make\s*it|paint|player|ship|kart|car|색|으로|로\s*해|바꿔/i.test(t)) { set.color = col; S('색 🎨', 'color 🎨'); }

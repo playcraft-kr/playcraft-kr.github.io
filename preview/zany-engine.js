@@ -17,7 +17,7 @@ function defaults(g) {
     doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1 };
   if (r.genre === 'obby') { r.map = 'candy'; r.boss = false; r.enemyCount = 0; r.levels = 3; }
   if (r.genre === 'racer') { r.map = 'forest'; r.levels = 3; r.boss = false; }
-  if (r.genre === 'defense') { r.map = 'forest'; r.enemy = 'slime'; r.levels = 3; r.lives = 20; }
+  if (r.genre === 'defense') { r.map = 'forest'; r.enemy = 'slime'; r.levels = 3; r.lives = 20; r.money = 160; }
   if (r.genre === 'space') { r.map = 'moon'; r.enemy = 'alien'; r.levels = 3; }
   return r;
 }
@@ -33,6 +33,7 @@ function fixRecipe(x) {
   r.enemyIQ = Math.round(cl(r.enemyIQ, 1, 3)); r.enemyCount = cl(r.enemyCount, 0, 4); r.difficulty = Math.round(cl(r.difficulty, 1, 3));
   r.speed = cl(r.speed, 0.4, 2.5); r.levels = Math.round(cl(r.levels, 0, 10)); r.bots = Math.round(cl(r.bots, 0, 6)); r.lives = Math.round(cl(r.lives, 1, 99));
   r.laps = Math.round(cl(r.laps, 1, 9)); r.rivals = Math.round(cl(r.rivals, 0, 7)); r.timer = Math.round(cl(r.timer, 0, 3600)); r.gravity = cl(r.gravity, 0.3, 2);
+  if (r.money != null) r.money = Math.round(cl(r.money, 50, 5000));
   r.title = String(r.title).slice(0, 40); r.lang = r.lang === 'ko' ? 'ko' : 'en';
   return r;
 }
@@ -240,8 +241,11 @@ function start(THREE, recipe, mine) {
     lava: { ground: '#3b2f33', g2: '#4a3a3e', fog: '#5a2a20', props: ['#2a2226', '#5b4a4e', '#ff6a00', '#ffb000'] },
     candy: { ground: '#ffb3d6', g2: '#ffc6e0', fog: '#ffe1f0', props: ['#ff6fae', '#7ad3ff', '#b28bff', '#ffd84d', '#8ee05a', '#ffffff'] }
   }[R.map];
-  var SKY = { day: ['#5fb4ff', '#cfeaff', '#ffffff', 1.2], sunset: ['#3b3a8f', '#ff9a5c', '#ffd2a1', 0.95], night: ['#050a1e', '#1b2a55', '#8fa6ff', 0.35] }[R.time];
+  var SKY = { day: ['#5fb4ff', '#cfeaff', '#ffffff', 1.2], sunset: ['#3b3a8f', '#ff9a5c', '#ffd2a1', 0.95], night: ['#050a1e', '#1f3166', '#8fa6ff', 0.5] }[R.time];
   if (R.map === 'moon') SKY = R.time === 'day' ? ['#0b1030', '#3a3f7a', '#ffffff', 0.9] : ['#02030c', '#141a3a', '#9fb0ff', 0.45];
+  if (R.map === 'lava') SKY = R.time === 'night' ? ['#12040a', '#5a1608', '#ffb080', 0.45] : ['#4a1a1a', '#e0642a', '#ffd0a0', 0.9];
+  if (R.map === 'candy' && R.time === 'day') SKY = ['#8fc8ff', '#ffd6f0', '#ffffff', 1.2];
+  if (R.map === 'snow' && R.time === 'day') SKY = ['#8fb8de', '#e8f4ff', '#ffffff', 1.15];
   if (NEON) SKY = ['#02010a', '#1a0630', '#ff6fff', 0.25];
   var matCache = {};
   function mat(c, o) {
@@ -253,6 +257,25 @@ function start(THREE, recipe, mine) {
     return (matCache[k] = m);
   }
   G.mat = mat;
+  // moving lava and water: a tiling picture that slowly drifts (lava glows)
+  var liqTex = [];
+  function liquidMat(kind, size) {
+    if (NEON) return mat(kind === 'lava' ? '#ff6a00' : '#3fb7e6', { glow: 1, gi: 0.6 });
+    var rep = Math.max(2, Math.round((size || 300) / 26)), k = 'liq' + kind + rep; if (matCache[k]) return matCache[k];
+    var cv = document.createElement('canvas'); cv.width = cv.height = 256; var g = cv.getContext('2d'), r = rng(kind.length * 97 + 5);
+    var P = { lava: ['#a8200a', 'rgba(255,170,0,', 'rgba(255,90,0,'], water: ['#1f86c9', 'rgba(140,220,255,', 'rgba(20,90,170,'], candy: ['#ff5fa8', 'rgba(255,220,240,', 'rgba(200,40,140,'], ice: ['#8fd0ff', 'rgba(255,255,255,', 'rgba(90,160,230,'] }[kind] || ['#1f86c9', 'rgba(140,220,255,', 'rgba(20,90,170,'];
+    g.fillStyle = P[0]; g.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 90; i++) {
+      var x = r() * 256, y = r() * 256, rad = 8 + r() * 30, col = i % 3 ? P[1] : P[2], a = kind === 'lava' ? 0.55 : 0.35;
+      for (var ox = -256; ox <= 256; ox += 256) for (var oy = -256; oy <= 256; oy += 256) {
+        var gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad); gr.addColorStop(0, col + a + ')'); gr.addColorStop(1, col + '0)'); g.fillStyle = gr; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+      }
+    }
+    var tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(rep, rep); tx.colorSpace = THREE.SRGBColorSpace; liqTex.push(tx);
+    var lava = kind === 'lava';
+    return (matCache[k] = new THREE.MeshStandardMaterial({ map: tx, emissive: lava ? '#ffffff' : '#000000', emissiveMap: lava ? tx : null, emissiveIntensity: lava ? 0.85 : 0, roughness: lava ? 0.7 : 0.12, metalness: lava ? 0 : 0.1, transparent: kind === 'water', opacity: kind === 'water' ? 0.88 : 1 }));
+  }
+  G.liquidMat = liquidMat;
   var BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(0.5, 16, 12), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 14), CONE = new THREE.ConeGeometry(0.5, 1, 12);
   var ICO = new THREE.IcosahedronGeometry(0.5, 0);
   var edgeCache = new Map(); function edgeGeo(g) { var e = edgeCache.get(g); if (!e) { e = new THREE.EdgesGeometry(g, 30); edgeCache.set(g, e); } return e; }
@@ -279,12 +302,37 @@ function start(THREE, recipe, mine) {
   }
   scene.fog = new THREE.Fog(NEON ? '#0a0418' : R.time === 'night' ? '#0b1530' : R.time === 'sunset' ? '#c98a7a' : PAL.fog, 40, R.genre === 'racer' ? 330 : 190);
   if (R.genre === 'space') scene.fog = new THREE.Fog('#05061a', 120, 420);
-  var hemi = new THREE.HemisphereLight(SKY[2], R.map === 'lava' ? '#ff5a1f' : '#6b5a4a', R.time === 'night' ? 0.55 : 0.75); scene.add(hemi);
+  var hemi = new THREE.HemisphereLight(SKY[2], R.map === 'lava' ? '#ff5a1f' : '#6b5a4a', R.time === 'night' ? 0.95 : 0.75); scene.add(hemi);
   var sun = new THREE.DirectionalLight(R.time === 'sunset' ? '#ffb27a' : R.time === 'night' ? '#9fb3ff' : '#ffffff', SKY[3] * (NEON ? 0.3 : 1.6));
   sun.position.set(40, 70, 25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   var sc_ = sun.shadow.camera; sc_.left = -60; sc_.right = 60; sc_.top = 60; sc_.bottom = -60; sc_.near = 1; sc_.far = 200; sun.shadow.bias = -0.0005;
   scene.add(sun); scene.add(sun.target);
   G.sun = sun;
+  // floating bits that set the mood: embers over lava, snowflakes, candy sparkles, fireflies on forest nights, dust in space
+  var amb = null, AMBN = 0, ambV = null;
+  (function () {
+    var kind = R.genre === 'space' ? 'dust' : R.map === 'lava' ? 'ember' : R.map === 'snow' ? 'snow' : R.map === 'candy' ? 'spark' : (R.time === 'night' && (R.map === 'forest' || R.map === 'castle' || R.map === 'beach')) ? 'fly' : R.map === 'desert' ? 'sand' : null;
+    if (!kind) return;
+    AMBN = kind === 'snow' ? 700 : kind === 'dust' ? 0 : 350; if (!AMBN) return;
+    var pos = new Float32Array(AMBN * 3), r = rng(31); ambV = new Float32Array(AMBN * 3);
+    var sp = { ember: [0.3, 1.6, 0.3], snow: [0.4, -1.8, 0.4], spark: [0.2, 0.25, 0.2], fly: [0.6, 0.3, 0.6], sand: [3, 0.1, 0.8] }[kind];
+    for (var i = 0; i < AMBN; i++) { pos[i * 3] = (r() - 0.5) * 80; pos[i * 3 + 1] = r() * 30; pos[i * 3 + 2] = (r() - 0.5) * 80; ambV[i * 3] = (r() - 0.5 + (kind === 'sand' ? 0.8 : 0)) * sp[0]; ambV[i * 3 + 1] = (kind === 'snow' ? 0.5 + r() * 0.5 : r()) * sp[1]; ambV[i * 3 + 2] = (r() - 0.5) * sp[2]; }
+    var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var col = { ember: '#ffae42', snow: '#ffffff', spark: '#fff0a8', fly: '#d8ff6a', sand: '#e8c98a' }[kind];
+    var dc = document.createElement('canvas'); dc.width = dc.height = 32; var dg = dc.getContext('2d'), gr = dg.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); dg.fillStyle = gr; dg.fillRect(0, 0, 32, 32);
+    amb = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dc), color: col, size: kind === 'snow' ? 0.35 : kind === 'sand' ? 0.16 : 0.3, transparent: true, opacity: kind === 'sand' ? 0.5 : 0.9, depthWrite: false, blending: kind === 'snow' || kind === 'sand' ? THREE.NormalBlending : THREE.AdditiveBlending, fog: true }));
+    amb.frustumCulled = false; scene.add(amb);
+  })();
+  function ambTick(dt) {
+    if (!amb) return; var p = amb.geometry.attributes.position.array, cx = cam.position.x, cz = cam.position.z, cy = cam.position.y, t = G.t;
+    for (var i = 0; i < AMBN; i++) {
+      var k = i * 3; p[k] += (ambV[k] + Math.sin(t * 0.7 + i) * 0.15) * dt; p[k + 1] += ambV[k + 1] * dt; p[k + 2] += (ambV[k + 2] + Math.cos(t * 0.6 + i) * 0.15) * dt;
+      if (p[k] < cx - 40) p[k] += 80; else if (p[k] > cx + 40) p[k] -= 80;
+      if (p[k + 2] < cz - 40) p[k + 2] += 80; else if (p[k + 2] > cz + 40) p[k + 2] -= 80;
+      if (p[k + 1] > cy + 22) p[k + 1] -= 30; else if (p[k + 1] < cy - 8) p[k + 1] += 30;
+    }
+    amb.geometry.attributes.position.needsUpdate = true;
+  }
 
   // ---------- solids: boxes the player can stand on and bump into ----------
   var solids = []; G.solids = solids;
@@ -467,7 +515,7 @@ function start(THREE, recipe, mine) {
 
   // ---------- shared building blocks ----------
   var ctx = { THREE: THREE, G: G, R: R, L: L, K: K, scene: scene, cam: cam, ren: ren, cv: cv, ui: ui, hud: hud, stat: stat, tools: tools, AU: AU, mat: mat, mesh: mesh, BOX: BOX, SPH: SPH, CYL: CYL, CONE: CONE, ICO: ICO,
-    PAL: PAL, NEON: NEON, TOON: TOON, solids: solids, addSolid: addSolid, refreshSolid: refreshSolid, burst: burst, shake: shake, say: say, feedMsg: feedMsg, dmgText: dmgText, hurtFlash: hurtFlash,
+    PAL: PAL, NEON: NEON, TOON: TOON, liquidMat: liquidMat, solids: solids, addSolid: addSolid, refreshSolid: refreshSolid, burst: burst, shake: shake, say: say, feedMsg: feedMsg, dmgText: dmgText, hurtFlash: hurtFlash,
     keys: function () { return keys; }, moveInput: moveInput, takeLook: takeLook, mouse: mouse, joy: joy, tbtns: tbtns, touchBtn: touchBtn, tbtn: tbtn, touch: touch,
     lockMouse: lockMouse, unlockMouse: unlockMouse, isLocked: function () { return locked; }, isShift: function () { return shiftLock; }, sens: function () { return sens; },
     endScreen: endScreen, screen: screen, closeScreen: closeScreen, bossUI: bossUI, el: el, esc: esc, rng: rng, clamp: clamp, lerp: lerp, damp: damp, angDiff: angDiff, S: S, sun: sun, WEAPONS: WEAPONS };
@@ -498,6 +546,7 @@ function start(THREE, recipe, mine) {
     var dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (slowT > 0) { slowT -= dt; dt *= 0.25; }
     AU.tick();
+    for (var li = 0; li < liqTex.length; li++) { liqTex[li].offset.x += dt * 0.012; liqTex[li].offset.y += dt * 0.007; }
     if (G.state === 'play') { G.t += dt; mode.update(dt * S, dt); G.emit('update', dt * S); }
     else if (mode.idle) mode.idle(dt);
     stepParts(dt); stepDmg(dt);
@@ -507,6 +556,7 @@ function start(THREE, recipe, mine) {
     if (shakeA > 0.01) { cam.position.x += (Math.random() - 0.5) * shakeA; cam.position.y += (Math.random() - 0.5) * shakeA; shakeA *= Math.pow(0.02, dt); } else shakeA = 0;
     sky.position.copy(cam.position); if (typeof stars !== 'undefined') stars.position.copy(cam.position);
     sun.position.set(cam.position.x + 40, 70, cam.position.z + 25); sun.target.position.set(cam.position.x, 0, cam.position.z);
+    ambTick(dt);
     ren.render(scene, cam);
   }
   G.hitStop = function (s) { slowT = Math.max(slowT, s || 0.06); };
@@ -666,13 +716,13 @@ function heroMode(c, kind) {
     // jump platforms for fun
     for (var q = 0; q < 6; q++) { var px = (rnd() - 0.5) * arena * 1.4, pz = (rnd() - 0.5) * arena * 1.4; if (Math.hypot(px, pz) < 14) continue;
       for (var s = 0; s < 3; s++) { var st = c.mesh(c.BOX, c.mat(c.PAL.props[1 % c.PAL.props.length]), px + s * 3, 0.8 + s * 1.4, pz, 2.6, 0.5, 2.6); track(st); c.addSolid(st); } }
-    if (R.map === 'lava' || R.map === 'beach') { var liq = c.mesh(c.BOX, c.mat(R.map === 'lava' ? '#ff6a00' : '#3fb7e6', { glow: R.map === 'lava' ? 1 : 0, gi: 0.8, opacity: R.map === 'beach' ? 0.85 : 0 }), 0, -0.2, 0, arena * 2 + 400, 0.2, arena * 2 + 400); liq.position.y = -0.25; track(liq); }
+    if (R.map === 'lava' || R.map === 'beach') { var liq = c.mesh(c.BOX, c.liquidMat(R.map === 'lava' ? 'lava' : 'water', arena * 2 + 400), 0, -0.2, 0, arena * 2 + 400, 0.2, arena * 2 + 400); liq.position.y = -0.25; track(liq); }
   }
 
   // obby: a course of platforms
   function buildCourse() {
     var rnd = c.rng(level * 7919 + 13), segs = 16 + level * 8 + (R.difficulty - 1) * 4, z = 0, x = 0, y = 0, list = [], checks = [], coinsL = [];
-    var below = c.mesh(c.BOX, c.mat(R.map === 'lava' ? '#ff6a00' : R.map === 'candy' ? '#ff6fae' : R.map === 'beach' ? '#3fb7e6' : R.map === 'snow' ? '#bfe3ff' : '#2b2f45', { glow: R.map === 'lava' || R.map === 'candy' ? 1 : 0, gi: 0.5, opacity: 0.9 }), 0, -6, 0, 2000, 1, 2000); track(below);
+    var below = c.mesh(c.BOX, ({ lava: 1, candy: 1, beach: 1, snow: 1 })[R.map] ? c.liquidMat(R.map === 'beach' ? 'water' : R.map === 'snow' ? 'ice' : R.map, 2000) : c.mat('#2b2f45', { opacity: 0.9 }), 0, -6, 0, 2000, 1, 2000); track(below);
     below.castShadow = false;
     var colors = c.PAL.props;
     var plat = function (px, py, pz, w, d, col, opt) { var m = c.mesh(c.BOX, c.mat(col || colors[list.length % colors.length]), px, py - 0.4, pz, w, 0.8, d); track(m); var s = c.addSolid(m, opt); s.base = new THREE.Vector3(px, py - 0.4, pz); list.push(s); return s; };
@@ -1458,7 +1508,7 @@ MODES.defense = function (c) {
   M.wheel = function (d) { dist = c.clamp(dist + d * 0.05, 30, 110); };
   M.key = function (code) { if (code === 'KeyN' && !inWave && G.state === 'play') startWave(); if (code === 'Escape') closePop(); };
   function clearAll() { closePop(); objs.forEach(function (o) { scene.remove(o); }); objs = []; towers = []; enemies.forEach(function (e) { scene.remove(e.m); e.hb.remove(); }); enemies = []; shots.forEach(function (s) { scene.remove(s.m); }); shots = []; bossE = null; c.bossUI.style.display = 'none'; }
-  function setup() { buildMap(); wave = 0; inWave = false; money = 160 + level * 40; nextB.disabled = false; auto = 12; }
+  function setup() { buildMap(); wave = 0; inWave = false; money = (R.money || 160) + level * 40; nextB.disabled = false; auto = 12; }
   M.clear = clearAll;
   M.begin = function () { level = 1; G.level = 1; lives = R.lives; setup(); c.say(K ? '타워를 지어요!' : 'Build towers!', K ? '빈 칸을 눌러요' : 'Click an empty square', 2.4); };
   M.idle = function () { if (!objs.length) buildMap(); var t = performance.now() / 1000; cam.position.set(Math.sin(t * 0.1) * 70, 50, Math.cos(t * 0.1) * 70); cam.lookAt(0, 0, 0); };
