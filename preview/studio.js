@@ -1035,7 +1035,9 @@ window.ZanyStudio = (function () {
     ghostKey = ''; refreshSel(); tools(); insp();
   }
   function tools() {
-    const tb = (on, label, title, fn, extra) => h('button', { class: 'st-tb', type: 'button', 'aria-pressed': String(!!on), title, onclick: fn, ...(extra || {}) }, label);
+    // icon + word; on narrow screens the view and handle buttons show just the icon (the word stays as the tooltip)
+    const il = l => { const m = /^(\S+) (.+)$/.exec(l); return m ? [h('span', { class: 'st-ic', text: m[1] }), h('span', { class: 'st-lb', text: ' ' + m[2] })] : [l]; };
+    const tb = (on, label, title, fn, extra) => h('button', { class: 'st-tb', type: 'button', 'aria-pressed': String(!!on), title, onclick: fn, ...(extra || {}) }, ...il(label));
     $('#st-tools').replaceChildren(...[['select', '🖱️ Select', 'Select and change things (V)'], ['build', '🧱 Build', 'Place things (B)'], ['paint', '🎨 Paint', 'Paint things (P)'], ['erase', '🧽 Erase', 'Erase things (X or right-click)'], ['terrain', '🏔️ Terrain', 'Shape the ground: hills, valleys, beaches (T)']].map(([k, t, ti]) => tb(st.tool === k, t, ti, () => setTool(k))));
     $('#st-gizmo').replaceChildren(...[['move', '✥ Move', 'Move handles (1)'], ['rot', '⟳ Turn', 'Turn handle (2)'], ['size', '⤡ Size', 'Size handles (3)']].map(([k, t, ti]) => tb(st.tool === 'select' && st.gizmo === k, t, ti, () => setGizmo(k))));
     $('#st-views').replaceChildren(tb(false, '◩ Angle', 'Angled view', () => setView('angle')), tb(false, '⬒ Top', 'Look from above', () => setView('top')), tb(false, '▭ Front', 'Look from the front', () => setView('front')), tb(false, '◎ Focus', 'Look at the selected thing (F)', focusSel), tb(st.grid, '▦ Grid', 'Show the grid (G)', toggleGrid), tb(st.boxMode, '⬚ Box', 'Drag to select many things (or Ctrl+drag)', () => { st.boxMode = !st.boxMode; if (st.tool !== 'select') setTool('select'); else tools(); }, { id: 'st-boxbtn' }), tb(false, '⌨️', 'Keyboard shortcuts (?)', keysSheet, { 'aria-label': 'Keyboard shortcuts', id: 'st-keysbtn' }));

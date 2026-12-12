@@ -1678,7 +1678,7 @@ void main(){
 .zp-ask .zp-ans{display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;border-radius:12px;border:2px solid #d9dcef;background:#fff;font:inherit;font-weight:700;font-size:15px;color:#1d2233;cursor:pointer}
 .zp-ask .zp-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#7c5cff;color:#fff;font-size:13px;margin-right:10px;vertical-align:1px}
 .zp-ask .zp-ans:hover,.zp-ask .zp-ans:focus-visible{border-color:#7c5cff;background:#f3efff}
-.zp-intro{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;white-space:nowrap}.zp-intro.on{animation:zpIntro 3s ease-out forwards}.zp-intro b{display:block;font:900 40px system-ui;letter-spacing:.01em}.zp-intro span{display:inline-block;margin-top:6px;font:800 17px system-ui;background:#0006;border-radius:99px;padding:5px 14px}
+.zp-intro{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;white-space:nowrap;width:94%}.zp-intro.on{animation:zpIntro 3s ease-out forwards}.zp-intro b{display:block;font:900 clamp(24px,7.5vw,40px) system-ui;letter-spacing:.01em;white-space:normal;line-height:1.1}.zp-intro span{display:inline-block;margin-top:6px;font:800 17px system-ui;background:#0006;border-radius:99px;padding:5px 14px}
 @keyframes zpIntro{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
 .zp-tools{position:absolute;top:10px;right:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:auto}
 @media (max-width:760px){.zp-top{top:56px;right:12px}.zp-tools button{padding:7px 10px}}
@@ -2364,13 +2364,13 @@ void main(){
 
     let last = performance.now(), raf = 0, alive = true, t = 0;
     const proj = new THREE.Vector3();
-    function onScreen(x, y, z, el) { proj.set(x, y, z).project(cam); const r = cv.getBoundingClientRect(); if (proj.z > 1) { el.style.display = 'none'; return; } el.style.display = 'block'; el.style.left = ((proj.x + 1) / 2 * r.width) + 'px'; el.style.top = ((1 - proj.y) / 2 * r.height) + 'px'; }
+    function onScreen(x, y, z, el) { proj.set(x, y, z).project(cam); const r = cv.getBoundingClientRect(); if (proj.z > 1) { el.style.display = 'none'; return; } el.style.display = 'block'; const hw = Math.min(r.width / 2, el.offsetWidth / 2 + 6), hh = el.offsetHeight + 6; el.style.left = Math.max(hw, Math.min(r.width - hw, (proj.x + 1) / 2 * r.width)) + 'px'; el.style.top = Math.max(hh, Math.min(r.height, (1 - proj.y) / 2 * r.height)) + 'px'; }  // kept inside the screen
     function step(now) {
       if (!alive) return;
       const rdt = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, rdt); last = now; t += dt; autoQ(Math.min(0.25, rdt));
       tick(dt, t, scene, cache, fxs, cam); fxb.update(dt);
       const w = host.clientWidth, h = host.clientHeight;
-      if (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); }
+      if (cv.width !== Math.round(w * ren.getPixelRatio()) || cv.height !== Math.round(h * ren.getPixelRatio())) { ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.fov = cam.aspect < 1 ? Math.min(78, 60 * (1 + (1 - cam.aspect) * 0.6)) : 60; cam.updateProjectionMatrix(); }  // tall phone screens see wider, so the world isn't squeezed
       if (paused) { if (photo) photoCam(); draw(); raf = requestAnimationFrame(step); return; }
       for (const sp of spinners) sp.rotation.y += dt * 2.5;
       for (const tw of turners) tw.rotation.z += dt * 1.2;

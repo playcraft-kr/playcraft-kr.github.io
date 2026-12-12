@@ -1086,3 +1086,6 @@ dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9
 .st-setd input[type=range],.st-insp input[type=range]{accent-color:var(--vi)}
 .st-bhp .st-seg button{flex:1 1 auto;white-space:normal;line-height:1.15;padding:4px 7px;min-height:30px;overflow:visible;text-overflow:clip}
 .st-bhquick{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px}.st-bhquick .chip{font-size:12px;padding:5px 9px}
+@media (max-width:1500px){#st-views .st-lb,#st-gizmo .st-lb{display:none}#st-views .st-tb,#st-gizmo .st-tb{min-width:36px;justify-content:center;padding-left:8px;padding-right:8px}}
+@media (min-width:701px){.st-cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.st-cats .st-cat{width:100%;justify-content:flex-start;text-align:left;font-size:12px;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.st-insp .st-bhquick .chip{background:var(--s2);color:var(--tx);border:1px solid var(--ln)}.st-insp .st-bhquick .chip:hover{border-color:var(--vi)}
