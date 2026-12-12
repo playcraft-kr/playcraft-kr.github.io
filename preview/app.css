@@ -1089,3 +1089,6 @@ dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9
 @media (max-width:1500px){#st-views .st-lb,#st-gizmo .st-lb{display:none}#st-views .st-tb,#st-gizmo .st-tb{min-width:36px;justify-content:center;padding-left:8px;padding-right:8px}}
 @media (min-width:701px){.st-cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.st-cats .st-cat{width:100%;justify-content:flex-start;text-align:left;font-size:12px;padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .st-insp .st-bhquick .chip{background:var(--s2);color:var(--tx);border:1px solid var(--ln)}.st-insp .st-bhquick .chip:hover{border-color:var(--vi)}
+.st-botfold{margin-left:auto;border:0;background:none;color:var(--mu);font-size:14px;padding:4px 10px;cursor:pointer;border-radius:6px}.st-botfold:hover{color:var(--tx);background:var(--s2)}
+@media (min-width:701px){.st-ed.st-botmin{grid-template-rows:auto minmax(0,1fr) 34px}.st-ed.st-botmin .st-hier,.st-ed.st-botmin .st-console{display:none}.st-ed{transition:grid-template-rows .2s ease}}
+@media (max-width:700px){.st-botfold{display:none}}

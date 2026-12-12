@@ -1732,6 +1732,11 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     $('#st-search').addEventListener('input', e => { st.q = e.target.value; lib(); });
     $('#st-hsearch').addEventListener('input', hier);
     $('#st-tab-h').addEventListener('click', () => bottomTab('h')); $('#st-tab-c').addEventListener('click', () => bottomTab('c'));
+    // the list under the world folds down to a thin bar, so the world view gets more room (remembered)
+    { const ed = $('#st-edit'), bt = $('.st-btabs'); let mn = false; try { mn = localStorage.getItem('zany.st.botmin') === '1'; } catch {}
+      const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'st-botfold'; fb.id = 'st-botfold'; bt.append(fb);
+      const setMin = v => { ed.classList.toggle('st-botmin', v); fb.textContent = v ? '▴' : '▾'; fb.title = v ? 'Show the list' : 'Hide the list (more room for the world)'; fb.setAttribute('aria-label', fb.title); try { localStorage.setItem('zany.st.botmin', v ? '1' : '0'); } catch {} };
+      setMin(mn); fb.addEventListener('click', () => setMin(!ed.classList.contains('st-botmin'))); }
     addEventListener('error', e => { if (!$('#v-studio').hidden) log('Error: ' + (e.message || 'something went wrong'), 'err'); });
     addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
