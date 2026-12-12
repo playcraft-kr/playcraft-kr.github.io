@@ -15,6 +15,65 @@
   var SCORE_TO = { '1v1': 10, '2v2': 15, '3v3': 20, '5v5': 30 };
   var MATCH_TIME = 300, QUEUE_WAIT = 20, INVITE_WAIT = 30, RESPAWN = 3.2, SPAWN_SAFE = 1.5;
   var BOT_NAMES = ['VEX', 'NOVA', 'BOLT', 'RIFT', 'ONYX', 'KITE', 'ZERO', 'FLUX', 'ECHO', 'JOLT'];
+  // Online maps: the game has four looks (theme 0-3) and builds the room from a seed, so a look + a fixed seed is a map.
+  var MAPS = [
+    { id: 'lab-a', name: 'Abandoned Lab', theme: 0, seed: 110321, c: ['#1b2a31', '#5f6b72', '#46e0d0'] },
+    { id: 'lab-b', name: 'Lab Depths', theme: 0, seed: 52117, c: ['#1b2a31', '#2b3338', '#ff9a3d'] },
+    { id: 'ind-a', name: 'Industrial Core', theme: 1, seed: 77003, c: ['#2a1f17', '#4b5359', '#ff9a3d'] },
+    { id: 'ind-b', name: 'Foundry Floor', theme: 1, seed: 908411, c: ['#2a1f17', '#2a2f33', '#46e0d0'] },
+    { id: 'rea-a', name: 'Neon Reactor', theme: 2, seed: 31337, c: ['#0c1724', '#29343f', '#3fd0ff'] },
+    { id: 'rea-b', name: 'Reactor Ring', theme: 2, seed: 640229, c: ['#0c1724', '#151c24', '#c46bff'] },
+    { id: 'san-a', name: 'AI Sanctum', theme: 3, seed: 424242, c: ['#160a0d', '#1c1e22', '#ff4d5e'] },
+    { id: 'san-b', name: 'Sanctum Vault', theme: 3, seed: 15551, c: ['#160a0d', '#0c0d10', '#e8f0f2'] }
+  ];
+  var mapPref = 'random';
+  var mapById = function (id) { for (var i = 0; i < MAPS.length; i++) if (MAPS[i].id === id) return MAPS[i]; return null; };
+  var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var onMapPick = null;
+  function mapUI() {
+    var css = document.createElement('style');
+    css.textContent = '#ovMaps{margin:12px 0 6px}#ovMaps h3{margin:0 0 8px;color:#46e0d0;font:700 13px var(--f3,inherit);letter-spacing:3px;text-transform:uppercase}' +
+      '#ovMaps .ov-row{display:grid;grid-template-columns:1.1fr repeat(4,1fr);gap:8px}#ovMaps button[data-ovmap=random]{grid-row:span 2}' +
+      '#ovMaps button{position:relative;min-width:0;padding:9px 12px 8px;text-align:left;color:#fff;cursor:pointer;border:1px solid rgba(255,255,255,.14);font:700 12px inherit;letter-spacing:.5px;' +
+      'clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);transition:border-color .2s,transform .15s}' +
+      '#ovMaps button:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.4)}#ovMaps button.on{border-color:var(--ac,#46e0d0);box-shadow:inset 0 -3px 0 var(--ac,#46e0d0)}' +
+      '#ovMaps button small{display:block;font-weight:500;font-size:10px;opacity:.7;letter-spacing:1px;margin-top:2px}' +
+      '#ovMapBanner{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;pointer-events:none;padding:10px 22px;background:rgba(5,10,14,.78);border:1px solid var(--ac,#46e0d0);color:#fff;font:700 15px inherit;letter-spacing:3px;transition:opacity .6s}' +
+      '#ovMapBanner small{display:block;font-size:10px;letter-spacing:2px;opacity:.7;text-align:center}' +
+      '.ov-invmap{display:block;margin-top:4px;font-size:11px;letter-spacing:2px;opacity:.85}';
+    document.head.appendChild(css);
+    function cards() {
+      var b = '<button data-ovmap="random" class="' + (mapPref === 'random' ? 'on' : '') + '" style="background:linear-gradient(135deg,#ffffff14,#ffffff03)">Random<small>ANY MAP</small></button>';
+      MAPS.forEach(function (m) {
+        b += '<button data-ovmap="' + m.id + '" class="' + (mapPref === m.id ? 'on' : '') + '" style="--ac:' + m.c[2] + ';background:linear-gradient(135deg,' + m.c[1] + ',' + m.c[0] + ')">' +
+          esc(m.name) + '<small style="color:' + m.c[2] + '">' + ['LAB', 'INDUSTRIAL', 'REACTOR', 'SANCTUM'][m.theme] + '</small></button>';
+      });
+      return b;
+    }
+    function decorate() {
+      var panel = document.querySelector('.panel.online');
+      if (panel && !panel.querySelector('#ovMaps')) {
+        var box = document.createElement('div'); box.id = 'ovMaps';
+        box.innerHTML = '<h3>Map</h3><div class="ov-row">' + cards() + '</div>';
+        var sub = panel.querySelector('.h2s'); if (sub) sub.after(box); else panel.prepend(box);
+        box.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-ovmap]'); if (!btn) return;
+          mapPref = btn.getAttribute('data-ovmap');
+          box.querySelectorAll('[data-ovmap]').forEach(function (x) { x.classList.toggle('on', x === btn); });
+          if (onMapPick) onMapPick();
+        });
+      }
+    }
+    new MutationObserver(decorate).observe(document.body, { childList: true, subtree: true });
+  }
+  function mapBanner(m) {
+    var old = document.getElementById('ovMapBanner'); if (old) old.remove();
+    var b = document.createElement('div'); b.id = 'ovMapBanner'; b.style.setProperty('--ac', m.c[2]);
+    b.innerHTML = '<small>MAP</small>' + esc(m.name.toUpperCase());
+    document.body.appendChild(b);
+    setTimeout(function () { b.style.opacity = '0'; }, 3200); setTimeout(function () { b.remove(); }, 4000);
+  }
+  if (document.body) mapUI(); else addEventListener('DOMContentLoaded', mapUI);
   var now = function () { return Date.now() / 1000; };
   var rid = function () { return Math.random().toString(36).slice(2, 10); };
   var clean = function (s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, '').slice(0, n || 18); };
@@ -44,7 +103,7 @@
       return out;
     }
     function others() { return people().filter(function (p) { return p.id !== me.id; }); }
-    function track() { if (lobby && lobbyReady) lobby.track({ id: me.id, uid: me.uid, name: me.name, status: me.status, mode: me.mode, qAt: me.qAt }); }
+    function track() { if (lobby && lobbyReady) lobby.track({ id: me.id, uid: me.uid, name: me.name, status: me.status, mode: me.mode, qAt: me.qAt, map: mapPref }); }
     function dm(to, type, body) { if (lobby) lobby.send({ type: 'broadcast', event: 'dm', payload: { to: to, from: me.id, type: type, body: body || {} } }); }
     function setStatus(s, mode) { me.status = s; me.mode = mode || null; if (s === 'queue') me.qAt = now(); track(); }
 
@@ -66,6 +125,7 @@
       }
     });
 
+    onMapPick = function () { if (me.status === 'queue') track(); };
     function welcome() {
       if (welcomed) return; welcomed = true;
       toGame({ t: 'welcome', id: me.id, online: people().length });
@@ -76,6 +136,13 @@
         if (me.status !== 'idle' || match) { dm(from, 'inviteReply', { inv: b.inv, accept: false, why: me.status === 'match' ? 'in a match' : 'busy' }); return; }
         invIn[b.inv] = { from: from, name: clean(b.name) };
         toGame({ t: 'invite', id: b.inv, from: { id: from, name: clean(b.name) }, mode: '1v1' });
+        var bm = mapById(b.map);
+        setTimeout(function () {
+          var pop = document.getElementById('invitePop'); if (!pop) return;
+          var tag = pop.querySelector('.ov-invmap') || document.createElement('span'); tag.className = 'ov-invmap';
+          tag.textContent = 'MAP · ' + (bm ? bm.name.toUpperCase() : 'RANDOM');
+          var span = pop.querySelector('span'); if (!tag.parentNode) { if (span) span.after(tag); else pop.appendChild(tag); }
+        }, 30);
       } else if (type === 'inviteGone') {
         if (invIn[b.inv]) { delete invIn[b.inv]; toGame({ t: 'inviteGone', id: b.inv }); }
       } else if (type === 'inviteReply') {
@@ -84,7 +151,7 @@
         if (!b.accept) { toGame({ t: 'inviteResult', ok: false, why: b.why || 'declined', name: o.name }); return; }
         var target = others().find(function (p) { return p.id === from; });
         if (!target) { toGame({ t: 'inviteResult', ok: false, why: 'offline', name: o.name }); return; }
-        startMatch('1v1', [{ id: me.id, name: me.name }, { id: target.id, name: target.name || o.name }], true);
+        startMatch('1v1', [{ id: me.id, name: me.name }, { id: target.id, name: target.name || o.name }], true, o.map);
       } else if (type === 'match') {
         if (match) return;
         if (b.friendly ? me.status !== 'match' : me.status !== 'queue') return;
@@ -138,7 +205,8 @@
             dm(t.id, 'inviteGone', { inv: inv }); invOut = null;
             toGame({ t: 'inviteResult', ok: false, why: 'no answer', name: nm });
           }, INVITE_WAIT * 1000) };
-          dm(t.id, 'invite', { inv: inv, name: me.name });
+          invOut.map = mapPref;
+          dm(t.id, 'invite', { inv: inv, name: me.name, map: mapPref });
           toGame({ t: 'inviteSent', name: nm });
           break;
         }
@@ -169,18 +237,22 @@
       if (!q.length || q[0].id !== me.id) return;
       if (q.length >= need || now() - me.qAt >= QUEUE_WAIT) {
         clearInterval(qTimer);
-        startMatch(mode, q.slice(0, need).map(function (p) { return { id: p.id, name: clean(p.name) }; }), false);
+        var group = q.slice(0, need), votes = {};
+        group.forEach(function (p) { if (mapById(p.map)) votes[p.map] = (votes[p.map] || 0) + 1 + Math.random() * 0.5; });
+        var pick = Object.keys(votes).sort(function (a, b) { return votes[b] - votes[a]; })[0] || 'random';
+        startMatch(mode, group.map(function (p) { return { id: p.id, name: clean(p.name) }; }), false, pick);
       }
     }
 
-    function startMatch(mode, humans, friendly) {
+    function startMatch(mode, humans, friendly, mapId) {
+      var map = mapById(mapId) || MAPS[Math.floor(Math.random() * MAPS.length)];
       var n = MODES[mode], order = humans.slice();
       for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = order[i]; order[i] = order[j]; order[j] = x; }
       if (friendly) order = humans.slice();
       var players = [], cnt = [0, 0], names = BOT_NAMES.slice().sort(function () { return Math.random() - 0.5; });
       order.forEach(function (p, k) { var team = k % 2; players.push({ id: p.id, name: p.name, team: team, spawn: cnt[team]++, bot: false }); });
       for (var t = 0; t < 2; t++) while (cnt[t] < n) players.push({ id: 'b' + rid(), name: names.pop() + ' (bot)', team: t, spawn: cnt[t]++, bot: true });
-      var d = { mid: rid() + rid(), host: me.id, players: players, seed: Math.floor(Math.random() * 2147483647), theme: Math.floor(Math.random() * 8),
+      var d = { mid: rid() + rid(), host: me.id, players: players, seed: map.seed, theme: map.theme, map: map.id,
                 mode: mode, time: MATCH_TIME, scoreTo: SCORE_TO[mode], friendly: !!friendly, startIn: 5, at: now() + 1 };
       players.forEach(function (p) { if (!p.bot && p.id !== me.id) dm(p.id, 'match', d); });
       joinMatch(d);
@@ -313,6 +385,7 @@
       }, 100);
       M.lastSent = 0;
 
+      var mm = mapById(d.map); if (mm) setTimeout(function () { mapBanner(mm); }, 600);
       toGame({ t: 'match', you: me.id, host: d.host, players: d.players, seed: d.seed, theme: d.theme, mode: d.mode, time: d.time,
                scoreTo: d.scoreTo, friendly: d.friendly, startIn: Math.max(1, M.startAt - now()) });
     }
