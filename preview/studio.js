@@ -4,6 +4,7 @@
 window.ZanyStudio = (function () {
   const LKEY = 'zany.studio', SLUG = 'zany-studio', MAXW = 24;
   const P = () => window.ZanyPlay, $ = s => document.querySelector(s);
+  let TRD = null, trMesh = null;
   let THREE, ren, scene, cam, raf = 0, ghost, ghostM = null, ghostKey = '', ground, grid, gscene, gizmo, gz, selBox, preview = null, pick = null;
   let meshes = new Map(), cache = {}, gcache = {}, geo = {}, thumbs = new Map(), dragType = null, sel = null, multi = new Set(), clip = null, boxSel = null, clickShift = false;
   let st = { tool: 'build', gizmo: 'move', type: 'block', color: 3, rot: 0, size: [1, 1, 1], cat: 'all', q: '', grid: true }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
@@ -231,7 +232,8 @@ window.ZanyStudio = (function () {
     try {
       for (const [k, w] of list) {
         const sc = new THREE.Scene(); P().lights(THREE, sc, w.sky, { fog: 0, dome: false }); sc.background = new THREE.Color(P().SKY[w.sky] ? P().SKY[w.sky].hor : '#8fd3ff');
-        const grp = new THREE.Group(); for (const b of w.blocks) if (b[3] !== 'spawn') grp.add(P().makeBlock(THREE, b, tc, tg)); sc.add(grp);
+        const grp = new THREE.Group(); for (const b of w.blocks) if (b[3] !== 'spawn') grp.add(P().makeBlock(THREE, b, tc, tg));
+        { const D = P().terrainData(w.terrain); if (D) grp.add(P().terrainMesh(THREE, D, tc)); } sc.add(grp);
         const bb = new THREE.Box3().setFromObject(grp), c = bb.getCenter(new THREE.Vector3()), rad = Math.max(4, bb.getSize(new THREE.Vector3()).length() / 2);
         const fit = W / H < 1.4 ? 1.25 : 1; camS.position.set(c.x + rad * 0.9 * fit, c.y + rad * 0.75 * fit, c.z + rad * 1.05 * fit); camS.lookAt(c);
         r.render(sc, camS); done(k, cv.toDataURL('image/jpeg', 0.8));
@@ -303,11 +305,12 @@ window.ZanyStudio = (function () {
     const aim = e => { const r = cv.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); return ray; };
     pick = e => {
       aim(e);
-      const hits = ray.intersectObjects([...[...meshes.values()].filter(m => m.visible), ground], true);
+      const hits = ray.intersectObjects([...[...meshes.values()].filter(m => m.visible), ...(trMesh ? [trMesh] : []), ground], true);
       if (!hits.length) return null;
       let o = hits[0].object; while (o && !o.userData.block && o !== ground) o = o.parent;
       const pt = hits[0].point;
-      if (!o || o === ground) return { place: [Math.round(pt.x), 0, Math.round(pt.z)], on: null };
+      if (hits[0].object === trMesh) return { place: [Math.round(pt.x), Math.max(0, Math.round(pt.y - 0.2)), Math.round(pt.z)], on: null, pt };
+      if (!o || o === ground) return { place: [Math.round(pt.x), 0, Math.round(pt.z)], on: null, pt };
       const b = o.userData.block, n = hits[0].face ? hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld) : new THREE.Vector3(0, 1, 0);
       const ax = Math.abs(n.x) > 0.5 ? Math.sign(n.x) : 0, ay = Math.abs(n.y) > 0.5 ? Math.sign(n.y) : 0, az = Math.abs(n.z) > 0.5 ? Math.sign(n.z) : 0;
       // the space just outside the face you clicked (works for big things too)
@@ -450,6 +453,7 @@ window.ZanyStudio = (function () {
     ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }));
     ghost.visible = false; scene.add(ghost); ghostM = null; ghostKey = ''; preview = null;
     for (const b of world.blocks) addMesh(b);
+    trMesh = null; TRD = P().terrainData(world.terrain); drawTerrain();
     refreshSel();
   }
   // a little icon over things that have behaviors (only while building)
@@ -556,7 +560,7 @@ window.ZanyStudio = (function () {
   function setSel(k) { multi.clear(); sel = k; if (k) for (const x of groupKeys(blockAt(k))) if (x !== k) multi.add(x); refreshSel(); insp(); hierSoon(); }
   const find = (x, y, z) => world.blocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z);
   function change(fn) {
-    const before = JSON.stringify(world.blocks); if (fn() === false) return false;
+    const before = snap(); if (fn() === false) return false;
     undo.push(before); if (undo.length > 60) undo.shift(); redo = []; dirty = true; count(); autosave(); hierSoon(); return true;
   }
   // put a changed copy of one thing in place of the old one (moving checks the space is free)
@@ -735,7 +739,7 @@ window.ZanyStudio = (function () {
   }
   function keysSheet() {
     const K = [['Click', 'Select a thing'], ['Shift + click', 'Add or remove from the selection'], ['Ctrl + drag (or ⬚ Box)', 'Select everything in a box'], ['Ctrl + A', 'Select everything'], ['Ctrl + C / X / V', 'Copy / cut / paste'], ['Ctrl + D', 'Duplicate'], ['Delete', 'Delete what is selected'], ['Ctrl + G / Ctrl + Shift + G', 'Group / ungroup'], ['Alt + arrows, Alt + PgUp/PgDn', 'Nudge the selection one block'], ['1 / 2 / 3', 'Move, turn or size handles'], ['R (Shift + R)', 'Turn 90° (15°)'], ['F', 'Focus on the selection'], ['V / B / P / X / T', 'Select, build, paint, erase, terrain tool'], ['W A S D, Q / E', 'Move the view, down / up'], ['Right-drag or Shift-drag', 'Pan the view'], ['Wheel or pinch', 'Zoom'], ['G', 'Show or hide the grid'], ['Ctrl + Z / Ctrl + Y', 'Undo / redo'], ['Ctrl + S', 'Save'], ['?', 'This list']];
-    const dl = h('dialog', { class: 'confirm st-keys' }, h('h3', { text: '⌨️ Keyboard shortcuts' }), h('div', { class: 'st-keyl' }, ...K.flatMap(([k, d]) => [h('kbd', { text: k }), h('span', { text: d })])), h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
+    const dl = h('dialog', { class: 'confirm st-keys' }, h('h3', { text: '⌨️ Keyboard shortcuts' }), h('div', { class: 'st-keyl' }, ...K.flatMap(([k, d]) => [h('kbd', { text: k }), h('span', { text: d })])), h('div', { class: 'si-actions' }, h('button', { class: 'btn ghost', id: 'st-tourbtn', onclick: () => { dl.close(); startTour(true); } }, '🧭 Show me the tour'), h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
     dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
   }
   // panel for many selected things
@@ -780,48 +784,75 @@ window.ZanyStudio = (function () {
   // ---------- terrain: shape the ground with a brush (columns of grass, dirt, sand, stone or snow blocks) ----------
   const TERR = ['grass', 'dirt', 'sand', 'stone', 'snow'];
   const TB = { mode: 'raise', size: 3, mat: 'grass' };
+  // old block hills (columns of 1×1×1 ground blocks) can be turned into smooth ground
   const isTerr = b => TERR.includes(b[3]) && (!Array.isArray(b[7]) || b[7].every(n => n === 1));
-  // the top of each ground column under the brush
-  function colTop(x, z) { let top = -1, tb = null; for (const b of world.blocks) if (b[0] === x && b[2] === z && isTerr(b) && b[1] > top) { top = b[1]; tb = b; } return { h: top + 1, b: tb }; }
-  function brushCols(cx, cz) { const r = TB.size - 1, out = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (dx * dx + dz * dz <= r * r + r) out.push([cx + dx, cz + dz]); return out; }
-  const terrAdd = (x, y, z, t) => { if (find(x, y, z) >= 0 || world.blocks.length >= P().MAX) return false; const b = [x, y, z, t, T()[t].c || 0, 0]; world.blocks.push(b); addMesh(b); return true; };
-  const terrSet = (b, t) => { if (b[3] === t) return; const i = find(b[0], b[1], b[2]); const nb = [b[0], b[1], b[2], t, T()[t].c || 0, 0]; world.blocks[i] = nb; delMesh(b[0], b[1], b[2]); addMesh(nb); };
-  const terrDel = b => { const i = find(b[0], b[1], b[2]); if (i >= 0) { world.blocks.splice(i, 1); delMesh(b[0], b[1], b[2]); } };
-  function raiseCol(x, z) { const { h: hh, b } = colTop(x, z); if (hh > 40) return; if (b && b[3] === 'grass' && TB.mat === 'grass') terrSet(b, 'dirt'); return terrAdd(x, hh, z, TB.mat); }
-  function lowerCol(x, z) { const { b } = colTop(x, z); if (!b) return false; terrDel(b); const n = colTop(x, z).b; if (n && n[3] === 'dirt' && b[3] === 'grass') terrSet(n, 'grass'); return true; }
+  const TRAD = [1.5, 2.5, 4, 6, 9];
+  function drawTerrain() {
+    if (!scene) return; if (trMesh) { scene.remove(trMesh); trMesh.geometry.dispose(); trMesh = null; }
+    if (TRD && TRD.m.some(v => v)) { trMesh = P().terrainMesh(THREE, TRD, cache); scene.add(trMesh); }
+  }
+  function newTerrain(x, z) { const n = P().TN; return { n, x0: Math.round(x) - (n - 1) / 2, z0: Math.round(z) - (n - 1) / 2, h: new Array(n * n).fill(0), m: new Array(n * n).fill(0) }; }
   let stroke = null;
   function terrBrush(p) {
-    if (!p) return; const cx = p.on && isTerr(p.on) ? p.on[0] : p.place[0], cz = p.on && isTerr(p.on) ? p.on[2] : p.place[2];
-    const cols = brushCols(cx, cz), hs = new Map(cols.map(([x, z]) => [x + ',' + z, colTop(x, z).h]));
-    const target = TB.mode === 'flatten' ? (stroke && stroke.flat != null ? stroke.flat : hs.get(cx + ',' + cz)) : null; if (stroke && TB.mode === 'flatten' && stroke.flat == null) stroke.flat = target;
-    let n = 0, full = false;
-    for (const [x, z] of cols) {
-      const hh = hs.get(x + ',' + z);
-      // raise/lower with a slope: the middle goes first, the edges follow, so hills and bowls get round
-      const ch = hs.get(cx + ',' + cz), dist = Math.floor(Math.hypot(x - cx, z - cz));
-      if (TB.mode === 'raise') { if (hh < ch + 1 - dist) { if (raiseCol(x, z)) n++; else if (world.blocks.length >= P().MAX) full = true; } }
-      else if (TB.mode === 'lower') { if (hh > ch - 1 + dist && lowerCol(x, z)) n++; }
-      else if (TB.mode === 'flatten') { if (hh < target) { if (raiseCol(x, z)) n++; } else if (hh > target && lowerCol(x, z)) n++; }
-      else if (TB.mode === 'smooth') {
-        let s = 0, c = 0; for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { s += hs.has((x + ax) + ',' + (z + az)) ? hs.get((x + ax) + ',' + (z + az)) : colTop(x + ax, z + az).h; c++; }
-        const avg = Math.round((s + hh) / (c + 1)); if (avg > hh) { if (raiseCol(x, z)) n++; } else if (avg < hh && lowerCol(x, z)) n++;
-      } else if (TB.mode === 'paint') { const { b } = colTop(x, z); if (b && b[3] !== TB.mat) { terrSet(b, TB.mat); n++; } }
+    if (!p) return; const pt = p.pt || (p.on ? { x: p.on[0], z: p.on[2] } : { x: p.place[0], z: p.place[2] });
+    if (!TRD) TRD = newTerrain(pt.x, pt.z);
+    const D = TRD, n = D.n, R = TRAD[TB.size - 1], mat = TERR.indexOf(TB.mat) + 1, Z = P();
+    const ci = pt.x - D.x0 + 0.5, cj = pt.z - D.z0 + 0.5;
+    if (ci < 0 || cj < 0 || ci > n - 1 || cj > n - 1) { if (!stroke || !stroke.warned) ctx.toast('Smooth ground is 96 × 96 blocks; that spot is outside it.'); if (stroke) stroke.warned = true; return; }
+    const here = Z.terrainAt(D, pt.x, pt.z);
+    if (stroke && TB.mode === 'flatten' && stroke.flat == null) stroke.flat = here == null ? 0 : Math.round((here - 0.01) * 4);
+    let n0 = 0; const H = D.h, M = D.m, old = TB.mode === 'smooth' ? H.slice() : null;
+    for (let j = Math.max(0, Math.floor(cj - R - 1)); j <= Math.min(n - 1, Math.ceil(cj + R + 1)); j++) for (let i = Math.max(0, Math.floor(ci - R - 1)); i <= Math.min(n - 1, Math.ceil(ci + R + 1)); i++) {
+      const d = Math.hypot(i - ci, j - cj), k = j * n + i; if (d > R + 1) continue;
+      const w = d >= R ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / R)), h0 = H[k], m0 = M[k];
+      if (TB.mode === 'paint') { if (w > 0.15 && M[k] && M[k] !== mat) M[k] = mat; }
+      else {
+        if (!M[k] && TB.mode !== 'lower') M[k] = mat;
+        if (TB.mode === 'raise') H[k] = Math.min(Z.THMAX, H[k] + Math.round(w * 4));
+        else if (TB.mode === 'lower') H[k] = Math.max(0, H[k] - Math.round(w * 4));
+        else if (TB.mode === 'flatten') H[k] = Math.round(H[k] + (stroke.flat - H[k]) * Math.min(1, w * 1.5));
+        else if (TB.mode === 'smooth' && w > 0) { let sm = 0, c = 0; for (const [a, b2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b2; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; sm += old[jj * n + ii]; c++; } H[k] = Math.round(H[k] + (sm / c - H[k]) * w * 0.8); }
+      }
+      if (H[k] !== h0 || M[k] !== m0) n0++;
     }
-    if (full) ctx.toast(`A world can have up to ${P().MAX} things.`);
-    if (n) { dirty = true; count(); autosave(); if (stroke) stroke.n += n; }
+    if (!n0) return;
+    world.terrain = Z.packTerrain(D) || undefined; if (!world.terrain) { delete world.terrain; TRD = null; }
+    drawTerrain(); dirty = true; count(); autosave(); if (stroke) stroke.n += n0;
   }
-  function strokeStart(p) { stroke = { before: JSON.stringify(world.blocks), n: 0, flat: null, t: performance.now() }; terrBrush(p); }
+  function strokeStart(p) { stroke = { before: snap(), n: 0, flat: null, t: performance.now() }; terrBrush(p); }
   function strokeEnd() {
     if (!stroke) return; const s = stroke; stroke = null;
-    if (s.n) { undo.push(s.before); if (undo.length > 60) undo.shift(); redo = []; count(); hierSoon(); log(`Terrain: ${{ raise: 'raised', lower: 'lowered', flatten: 'flattened', smooth: 'smoothed', paint: 'painted' }[TB.mode]} the ground (${s.n} changes)`); }
+    if (s.n) { undo.push(s.before); if (undo.length > 60) undo.shift(); redo = []; count(); hierSoon(); log(`Terrain: ${{ raise: 'raised', lower: 'lowered', flatten: 'flattened', smooth: 'smoothed', paint: 'painted' }[TB.mode]} the ground`); }
   }
+  // turn old block hills into smooth ground (one undo step)
+  function blocksToSmooth() {
+    const cols = new Map(); for (const b of world.blocks) if (isTerr(b) && b[1] >= 0) { const k = b[0] + ',' + b[2], c = cols.get(k); if (!c || b[1] + 1 > c.h) cols.set(k, { x: b[0], z: b[2], h: b[1] + 1, t: b[3] }); }
+    if (!cols.size) return;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const c of cols.values()) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
+    const D = TRD || newTerrain((x0 + x1) / 2, (z0 + z1) / 2), n = D.n; let moved = 0;
+    change(() => {
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        // a corner touches four columns: its height is their average, its ground the tallest one's
+        const vx = D.x0 + i - 0.5, vz = D.z0 + j - 0.5; let sm = 0, cnt = 0, top = null;
+        for (const [a, b2] of [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) { const c = cols.get((vx + a) + ',' + (vz + b2)); sm += c ? c.h : 0; cnt++; if (c && (!top || c.h > top.h)) top = c; }
+        if (!top) continue; const k = j * n + i; D.h[k] = Math.max(D.h[k], Math.min(P().THMAX, Math.round(sm / cnt * 4))); D.m[k] = TERR.indexOf(top.t) + 1;
+      }
+      const keep = []; for (const b of world.blocks) { const ix = b[0] - D.x0 + 0.5, iz = b[2] - D.z0 + 0.5; if (isTerr(b) && b[1] >= 0 && ix >= 0 && iz >= 0 && ix < n - 1 && iz < n - 1) { delMesh(b[0], b[1], b[2]); moved++; } else keep.push(b); }
+      world.blocks = keep; TRD = D; world.terrain = P().packTerrain(D); drawTerrain();
+    });
+    log(`Made ${moved} ground blocks into smooth ground`); ctx.toast(`✨ ${moved} blocks became smooth ground.`); refreshSel(); insp();
+  }
+  function clearSmooth() { if (!world.terrain) return; change(() => { delete world.terrain; TRD = null; drawTerrain(); }); log('Removed the smooth ground'); insp(); }
   function terrPanel(sec) {
     const seg = (id, list, cur, set) => h('div', { class: 'st-seg', id }, ...list.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(cur === k), onclick: () => { set(k); insp(); } }, n)));
-    return [h('div', { class: 'st-ihead' }, h('span', { class: 'st-ico', text: '🏔️' }), h('div', {}, h('b', { text: 'Terrain brush' }), h('small', { text: 'Click or drag on the ground. Each drag is one undo.' }))),
+    const old = world.blocks.filter(b => isTerr(b) && b[1] >= 0).length;
+    return [h('div', { class: 'st-ihead' }, h('span', { class: 'st-ico', text: '🏔️' }), h('div', {}, h('b', { text: 'Terrain brush' }), h('small', { text: 'Click or drag on the ground to shape smooth hills. Each drag is one undo.' }))),
       sec('Brush', seg('st-tmode', [['raise', '⬆️ Raise'], ['lower', '⬇️ Lower'], ['flatten', '▬ Flatten'], ['smooth', '〰️ Smooth'], ['paint', '🎨 Paint']], TB.mode, k => { TB.mode = k; })),
       sec('Size', seg('st-tsize', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], TB.size, k => { TB.size = k; })),
       sec('Ground', seg('st-tmat', TERR.map(k => [k, T()[k].icon + ' ' + T()[k].name]), TB.mat, k => { TB.mat = k; })),
-      h('p', { class: 'st-tip', text: 'Tip: Raise with Grass makes hills (the grass stays on top). Paint Snow on the peaks, Sand by the water.' })];
+      h('p', { class: 'st-tip', text: 'Tip: drag Raise to grow a hill, Smooth to round it, Paint Snow on the top and Sand by the water. Smooth ground doesn’t count toward the 4000 things.' }),
+      old ? sec('Old block hills', h('button', { class: 'btn ghost small', type: 'button', id: 'st-tconv', onclick: blocksToSmooth }, `✨ Make ${old} ground blocks smooth`)) : null,
+      world.terrain ? h('button', { class: 'btn ghost small', type: 'button', id: 'st-tclear', onclick: async () => { if (await ctx.ask('Remove all the smooth ground? (Ctrl+Z brings it back.)')) clearSmooth(); } }, '🧹 Remove smooth ground') : null];
   }
   async function act(p, right, force) {
     if (linkFrom) { if (p && p.on && !right) doLink(p.on); else stopLink(); return; }
@@ -888,9 +919,10 @@ window.ZanyStudio = (function () {
     if (v === 'top') { view.pitch = 1.54; } else if (v === 'front') { view.yaw = 0; view.pitch = 0.1; } else { view.yaw = 0.8; view.pitch = 0.75; }
     tools();
   }
-  function reload(blocks) { world.blocks = blocks; for (const k of [...meshes.keys()]) scene.remove(meshes.get(k)); meshes.clear(); for (const b of world.blocks) addMesh(b); dirty = true; count(); autosave(); refreshSel(); insp(); hierSoon(); }
-  function doUndo() { if (!undo.length) { log('Nothing to undo.'); return; } redo.push(JSON.stringify(world.blocks)); reload(JSON.parse(undo.pop())); log('Undo'); }
-  function doRedo() { if (!redo.length) { log('Nothing to redo.'); return; } undo.push(JSON.stringify(world.blocks)); reload(JSON.parse(redo.pop())); log('Redo'); }
+  const snap = () => JSON.stringify(world.terrain ? { b: world.blocks, t: world.terrain } : world.blocks);
+  function reload(x) { const blocks = Array.isArray(x) ? x : x.b; if (Array.isArray(x)) delete world.terrain; else world.terrain = x.t; TRD = P().terrainData(world.terrain); drawTerrain(); world.blocks = blocks; for (const k of [...meshes.keys()]) scene.remove(meshes.get(k)); meshes.clear(); for (const b of world.blocks) addMesh(b); dirty = true; count(); autosave(); refreshSel(); insp(); hierSoon(); }
+  function doUndo() { if (!undo.length) { log('Nothing to undo.'); return; } redo.push(snap()); reload(JSON.parse(undo.pop())); log('Undo'); }
+  function doRedo() { if (!redo.length) { log('Nothing to redo.'); return; } undo.push(snap()); reload(JSON.parse(redo.pop())); log('Redo'); }
   function count() { const c = $('#st-count'); if (c) c.textContent = String(world.blocks.length); const u = $('#st-undo'), r = $('#st-redo'); if (u) u.disabled = !undo.length; if (r) r.disabled = !redo.length; }
   function loop() {
     cancelAnimationFrame(raf);
@@ -976,7 +1008,7 @@ window.ZanyStudio = (function () {
     thumbsBusy = false;
   }
   // ---- behaviors: what a thing does in the game, no code needed ----
-  const BHL = { spin: { y: '↻ Like a top', x: '⤵ Flip over', z: '↺ Cartwheel' }, slide: { x: '↔ Sideways', z: '↕ Forward', y: '⬆ Up and down' }, door: { 'slides up': '⬆ Slides up', disappears: '💨 Disappears', appears: '✨ Appears' } };
+  const BHL = { spin: { y: '↻ Like a top', x: '⤵ Flip over', z: '↺ Cartwheel' }, slide: { x: '↔ Sideways', z: '↕ Forward', y: '⬆ Up and down' }, door: { 'slides up': '⬆ Slides up', disappears: '💨 Disappears', appears: '✨ Appears' }, chase: { walks: '🚶 Walks', hops: '🐸 Hops', dashes: '💨 Dashes', throws: '🟣 Throws goo' }, quest: { stars: '⭐ Stars', coins: '🪙 Coins', enemies: '💥 Beat enemies', nothing: 'Nothing more', win: '🏆 You win' } };
   function linkCount(b, x) {
     const want = LINK[x.k][0], n = world.blocks.filter(o => o !== b && (o[8] && o[8].bh || []).some(y => y.k === want && y.ch === x.ch)).length, w = want === 'teleport' ? 'teleporter' : want;
     return n ? `Linked to ${n} ${w}${n > 1 ? 's' : ''} (dashed line).` : `Not linked to a ${w} yet.`;
@@ -1107,6 +1139,50 @@ window.ZanyStudio = (function () {
     $('#st-hier').hidden = k !== 'h'; $('#st-console').hidden = k !== 'c';
     if (k === 'c') { delete $('#st-tab-c').dataset.alert; drawLog(); } else hier();
   }
+  // ---------- first-run tour: "make your first game in 2 minutes" (a small coach bubble; never blocks the world) ----------
+  const TKEY = 'zany.studio.tour';
+  let tour = null;
+  const TOUR = [
+    { el: '#st-types', t: '1 / 5 · Pick something', d: 'Click a block or a thing in the library. Try the Trees or a Coin!', ok: () => st.tool === 'build' && tour.type0 !== st.type },
+    { el: '#st-canvas', t: '2 / 5 · Put it in your world', d: 'Click on the ground to place it. Click more to build. Right-click erases.', ok: () => world.blocks.length > tour.n0 },
+    { el: '#st-canvas', t: '3 / 5 · Look around', d: 'Drag to turn the camera, scroll (or pinch) to zoom, right-drag to slide.', next: true },
+    { el: '#st-test', t: '4 / 5 · Play it!', d: 'Press ▶ Play to try your game as your robot. Press Stop to come back.', ok: () => !!player },
+    { el: '#st-publish', t: '5 / 5 · Share it', d: 'When it’s fun, press 📤 Publish to send it in. A grown-up checks it first. Have fun building!', next: 'Got it!' },
+  ];
+  function startTour(force) {
+    if (tour || (!force && (() => { try { return localStorage.getItem(TKEY); } catch { return '1'; } })())) return;
+    tour = { i: 0, n0: world.blocks.length, type0: st.type, iv: 0 };
+    tour.box = h('div', { class: 'st-tour', role: 'dialog', 'aria-label': 'Quick tour' });
+    tour.ring = h('div', { class: 'st-tring', 'aria-hidden': 'true' });
+    document.body.append(tour.ring, tour.box); showTour(); tour.iv = setInterval(tickTour, 400);
+  }
+  function endTour(done) { if (!tour) return; clearInterval(tour.iv); tour.box.remove(); tour.ring.remove(); tour = null; try { localStorage.setItem(TKEY, done ? 'done' : 'skip'); } catch {} }
+  function showTour() {
+    const S = TOUR[tour.i];
+    tour.box.replaceChildren(h('b', { text: S.t }), h('p', { text: S.d }),
+      h('div', { class: 'st-tacts' }, h('button', { class: 'btn ghost small', type: 'button', onclick: () => endTour(false) }, 'Skip tour'), S.next ? h('button', { class: 'btn primary small', type: 'button', onclick: () => stepTour() }, S.next === true ? 'Next →' : S.next) : h('small', { text: '…waiting for you' })));
+    placeTour();
+  }
+  function placeTour() {
+    if (!tour) return; const S = TOUR[tour.i], el = $(S.el), r = el && !el.closest('[hidden]') ? el.getBoundingClientRect() : null;
+    if (!r || !r.width) { tour.box.style.display = tour.ring.style.display = 'none'; return; }
+    tour.box.style.display = tour.ring.style.display = '';
+    const big = r.width > 400 && r.height > 300;
+    Object.assign(tour.ring.style, big ? { left: r.left + 8 + 'px', top: r.top + 8 + 'px', width: r.width - 16 + 'px', height: r.height - 16 + 'px' } : { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
+    const bw = Math.min(300, innerWidth - 24), bh = tour.box.offsetHeight || 130;
+    let x, y;
+    if (big) { x = r.left + 20; y = r.bottom - bh - 60; }
+    else if (r.right + bw + 16 < innerWidth) { x = r.right + 14; y = r.top; }
+    else if (r.left - bw - 16 > 0) { x = r.left - bw - 14; y = r.top; }
+    else { x = Math.min(innerWidth - bw - 12, Math.max(12, r.left)); y = r.bottom + 12; }
+    if (y + bh > innerHeight - 8) y = Math.max(8, r.top - bh - 12);
+    Object.assign(tour.box.style, { left: Math.max(12, x) + 'px', top: Math.max(8, y) + 'px', width: bw + 'px' });
+  }
+  function stepTour() { if (!tour) return; tour.i++; if (tour.i >= TOUR.length) return endTour(true); tour.n0 = world.blocks.length; tour.type0 = st.type; showTour(); }
+  function tickTour() {
+    if (!tour) return; if ($('#v-studio').hidden || ($('#st-edit').hidden && $('#st-play').hidden)) return endTour(false);
+    const S = TOUR[tour.i]; if (S.ok && S.ok()) stepTour(); else placeTour();
+  }
   function open(w) {
     world = w; undo = []; redo = []; dirty = false; sel = null; view = { yaw: 0.8, pitch: 0.75, dist: 26, tx: 0, ty: 0, tz: 4 };
     try { const u = JSON.parse(sessionStorage.getItem(UKEY) || 'null'); if (u && u.id === w.id) { undo = u.undo || []; redo = u.redo || []; } } catch {}
@@ -1138,9 +1214,9 @@ window.ZanyStudio = (function () {
   }
   // pictures of your worlds on the My games cards (drawn once per change, kept while the page is open)
   const cardPics = new Map(); let picsBusy = false;
-  const picKey = w => w.id + ':' + (w.updated || 0) + ':' + w.blocks.length + ':' + w.sky;
+  const picKey = w => w.id + ':' + (w.updated || 0) + ':' + w.blocks.length + ':' + w.sky + ':' + (w.terrain ? w.terrain.h.length : 0);
   async function drawCardPics() {
-    if (picsBusy) return; const todo = worlds.filter(w => !cardPics.has(picKey(w)) && w.blocks.some(b => b[3] !== 'spawn')).slice(0, 24);
+    if (picsBusy) return; const todo = worlds.filter(w => !cardPics.has(picKey(w)) && (w.terrain || w.blocks.some(b => b[3] !== 'spawn'))).slice(0, 24);
     if (!todo.length) return; picsBusy = true;
     try {
       await worldShots(todo.map(w => [picKey(w), w]), (k, url) => {
@@ -1208,7 +1284,7 @@ window.ZanyStudio = (function () {
       h('h3', { text: 'Or start from a template' }),
       h('div', { class: 'st-pick-grid' }, ...Object.keys(G).map(k => h('button', { class: 'st-card', onclick: async () => {
         dl.close(); const w = fromTemplate(k, `My ${G[k].name.toLowerCase()} ${worlds.filter(x => x.game.type === k).length + 1}`);
-        worlds.unshift(w); await persist(true); open(w);
+        worlds.unshift(w); await persist(true); open(w); setTimeout(() => startTour(), 600);
       } }, h('span', { class: 'st-big', text: G[k].icon }), h('b', { text: G[k].name }), h('small', { text: G[k].blurb })))),
       h('h3', { text: '🎮 Or a ready-made game to change' }),
       h('div', { class: 'st-start-grid' }, ...Object.entries(STARTERS).map(([k, S]) => h('button', { class: 'st-card st-sc', 'data-k': k, onclick: async () => {
@@ -1512,6 +1588,11 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   let wired = false;
   function wire() {
     if (wired) return; wired = true;
+    // phones: the library, properties and list open as sheets over the world (one at a time)
+    const phone = () => matchMedia('(max-width:700px)').matches;
+    const sheet = k => { const ed = $('#st-edit'); for (const x of ['lib', 'insp', 'bot']) { const on = x === k && !ed.classList.contains('ph-' + x); ed.classList.toggle('ph-' + x, on); $('#st-ph-' + x).setAttribute('aria-pressed', String(on)); } };
+    for (const x of ['lib', 'insp', 'bot']) $('#st-ph-' + x).addEventListener('click', () => sheet(x));
+    $('#st-types').addEventListener('click', e => { if (phone() && e.target.closest('.st-type')) setTimeout(() => sheet(null), 120); });
     $('#st-homebtn').addEventListener('click', async () => { if (dirty) await save(true); home(); });
     $('#st-name').addEventListener('change', e => { world.name = P().clean({ name: e.target.value }).name; e.target.value = world.name; dirty = true; autosave(); log('Renamed to “' + world.name + '”'); });
     $('#st-save').addEventListener('click', () => save());
@@ -1534,7 +1615,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     addEventListener('beforeunload', e => { flush(); if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _here: () => herePoint(), _html: () => gameHtml(), _open: i => open(worlds[i]), _cover: async () => { let u = null; await worldShots([['c', P().clean(world)]], (k, x) => { u = x; }, 600, 450); return u; }, _ready: () => readyToSend(), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
+  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _here: () => herePoint(), _tour: f => startTour(f), _tourState: () => tour && { i: tour.i, t: TOUR[tour.i].t }, _html: () => gameHtml(), _open: i => open(worlds[i]), _cover: async () => { let u = null; await worldShots([['c', P().clean(world)]], (k, x) => { u = x; }, 600, 450); return u; }, _ready: () => readyToSend(), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
     _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
