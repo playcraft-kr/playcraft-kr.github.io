@@ -1,0 +1,338 @@
+// Online play for PROJECT: OVERLOAD (a player-made game, community slug project-overload-*).
+// The game talks to a game server over a WebSocket (window.OVERLOAD_MP). Zanycade has no game server,
+// so this file plays that server inside the browser: players meet in a Supabase Realtime room
+// (who is online, search, 1v1 challenges, quick match), and in a match one player (the host) keeps the
+// score: health, kills, respawns, the timer and the result. If the host leaves, the next player takes over.
+// app.js puts this file into the game's frame only for signed-in players who may play online,
+// after the Supabase script and window.ZANY_NET = { url, key }.
+(function () {
+  'use strict';
+  var CFG = window.ZANY_NET, URL_ = 'zany://overload';
+  if (!CFG || !window.supabase) return;
+  window.OVERLOAD_MP = URL_;
+
+  var MODES = { '1v1': 1, '2v2': 2, '3v3': 3, '5v5': 5 };
+  var SCORE_TO = { '1v1': 10, '2v2': 15, '3v3': 20, '5v5': 30 };
+  var MATCH_TIME = 300, QUEUE_WAIT = 20, INVITE_WAIT = 30, RESPAWN = 3.2, SPAWN_SAFE = 1.5;
+  var BOT_NAMES = ['VEX', 'NOVA', 'BOLT', 'RIFT', 'ONYX', 'KITE', 'ZERO', 'FLUX', 'ECHO', 'JOLT'];
+  var now = function () { return Date.now() / 1000; };
+  var rid = function () { return Math.random().toString(36).slice(2, 10); };
+  var clean = function (s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, '').slice(0, n || 18); };
+
+  var RealWS = window.WebSocket;
+  var sb = window.supabase.createClient(CFG.url, CFG.key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    realtime: { params: { eventsPerSecond: 30 }, transport: RealWS }
+  });
+
+  function FakeSocket() {
+    var ws = this;
+    ws.readyState = 0; ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+    var me = { id: 'p' + rid(), uid: null, name: 'Operative', status: 'idle', mode: null, qAt: 0 };
+    var lobby = null, lobbyReady = false, welcomed = false, closed = false;
+    var invOut = null, invIn = {}, match = null, qTimer = null;
+
+    if (CFG.debug) { window.__ov = ws; ws.log = {}; }
+    function toGame(msg) {
+      if (closed) return;
+      if (ws.log) ws.log[msg.t] = (ws.log[msg.t] || 0) + 1, ws.last = msg;
+      setTimeout(function () { if (!closed && ws.onmessage) ws.onmessage({ data: JSON.stringify(msg) }); }, 0);
+    }
+    function people() {
+      var out = [], st = lobby ? lobby.presenceState() : {};
+      Object.keys(st).forEach(function (k) { var p = st[k] && st[k][0]; if (p && p.id) out.push(p); });
+      return out;
+    }
+    function others() { return people().filter(function (p) { return p.id !== me.id; }); }
+    function track() { if (lobby && lobbyReady) lobby.track({ id: me.id, uid: me.uid, name: me.name, status: me.status, mode: me.mode, qAt: me.qAt }); }
+    function dm(to, type, body) { if (lobby) lobby.send({ type: 'broadcast', event: 'dm', payload: { to: to, from: me.id, type: type, body: body || {} } }); }
+    function setStatus(s, mode) { me.status = s; me.mode = mode || null; if (s === 'queue') me.qAt = now(); track(); }
+
+    // ---------- the lobby room ----------
+    var ROOM = CFG.room || 'overload';
+    lobby = sb.channel(ROOM + ':lobby', { config: { presence: { key: me.id }, broadcast: { self: false } } });
+    var synced = false;
+    lobby.on('presence', { event: 'sync' }, function () { synced = true; if (me.status === 'queue') matchmake(); });
+    lobby.on('broadcast', { event: 'dm' }, function (m) {
+      var d = m.payload; if (!d || d.to !== me.id) return;
+      onDirect(d.from, d.type, d.body || {});
+    });
+    lobby.subscribe(function (s) {
+      if (s === 'SUBSCRIBED') {
+        lobbyReady = true; track();
+        if (ws.readyState === 0) { ws.readyState = 1; if (ws.onopen) ws.onopen({}); }
+      } else if ((s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') && !lobbyReady) {
+        shut();
+      }
+    });
+
+    function welcome() {
+      if (welcomed) return; welcomed = true;
+      toGame({ t: 'welcome', id: me.id, online: people().length });
+    }
+
+    function onDirect(from, type, b) {
+      if (type === 'invite') {
+        if (me.status !== 'idle' || match) { dm(from, 'inviteReply', { inv: b.inv, accept: false, why: me.status === 'match' ? 'in a match' : 'busy' }); return; }
+        invIn[b.inv] = { from: from, name: clean(b.name) };
+        toGame({ t: 'invite', id: b.inv, from: { id: from, name: clean(b.name) }, mode: '1v1' });
+      } else if (type === 'inviteGone') {
+        if (invIn[b.inv]) { delete invIn[b.inv]; toGame({ t: 'inviteGone', id: b.inv }); }
+      } else if (type === 'inviteReply') {
+        if (!invOut || invOut.inv !== b.inv) return;
+        var o = invOut; clearTimeout(o.timer); invOut = null;
+        if (!b.accept) { toGame({ t: 'inviteResult', ok: false, why: b.why || 'declined', name: o.name }); return; }
+        var target = others().find(function (p) { return p.id === from; });
+        if (!target) { toGame({ t: 'inviteResult', ok: false, why: 'offline', name: o.name }); return; }
+        startMatch('1v1', [{ id: me.id, name: me.name }, { id: target.id, name: target.name || o.name }], true);
+      } else if (type === 'match') {
+        if (match) return;
+        if (b.friendly ? me.status !== 'match' : me.status !== 'queue') return;
+        joinMatch(b);
+      }
+    }
+
+    // ---------- what the game sends ----------
+    ws.send = function (raw) {
+      if (closed) return;
+      var m; try { m = JSON.parse(raw); } catch (e) { return; }
+      if (!m || typeof m.t !== 'string') return;
+      if (match && match.handles[m.t]) { match.fromGame(m); return; }
+      switch (m.t) {
+        case 'hello':
+          me.uid = m.uid ? clean(m.uid, 64) : null; me.name = clean(m.name) || 'Operative'; track();
+          (function wait(n) { if (lobbyReady && (synced || n > 15)) welcome(); else setTimeout(function () { wait(n + 1); }, 100); })(0);
+          break;
+        case 'search': {
+          var list = others().map(function (p) { return { id: p.id, uid: p.uid, name: clean(p.name), status: p.status || 'idle' }; });
+          var q = clean(m.q).toLowerCase();
+          if (Array.isArray(m.uids) && !q) { var want = m.uids.map(String); list = list.filter(function (p) { return p.uid && want.indexOf(p.uid) >= 0; }); }
+          else list = q ? list.filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 20) : [];
+          var rank = { idle: 0, queue: 1, match: 2 };
+          list.sort(function (a, b) { return (rank[a.status] || 0) - (rank[b.status] || 0); });
+          var seen = {}; list = list.filter(function (p) { var k = p.uid || p.id; if (seen[k]) return false; seen[k] = 1; return true; });
+          toGame({ t: 'results', q: m.q == null ? '' : String(m.q), list: list });
+          break;
+        }
+        case 'queue':
+          if (!MODES[m.mode] || match) return;
+          setStatus('queue', m.mode); queuedNote();
+          clearInterval(qTimer); qTimer = setInterval(function () { if (me.status === 'queue') { queuedNote(); matchmake(); } else clearInterval(qTimer); }, 1000);
+          break;
+        case 'unqueue':
+          if (me.status === 'queue') { setStatus('idle'); clearInterval(qTimer); }
+          toGame({ t: 'unqueued' });
+          break;
+        case 'invite': {
+          if (invOut || match) return;
+          var all = others(), t = null;
+          if (m.to) t = all.find(function (p) { return p.id === m.to; });
+          if (!t && m.toUid) t = all.filter(function (p) { return p.uid === String(m.toUid); }).sort(function (a, b) { return (a.status === 'idle' ? 0 : 1) - (b.status === 'idle' ? 0 : 1); })[0];
+          var nm = t ? clean(t.name) : 'That player';
+          if (!t) { toGame({ t: 'inviteResult', ok: false, why: 'offline', name: nm }); return; }
+          if (t.status !== 'idle') { toGame({ t: 'inviteResult', ok: false, why: t.status === 'match' ? 'in a match' : 'searching a match', name: nm }); return; }
+          if (me.status === 'queue') { setStatus('idle'); clearInterval(qTimer); }
+          var inv = me.id + ':' + rid();
+          invOut = { inv: inv, to: t.id, name: nm, timer: setTimeout(function () {
+            if (!invOut || invOut.inv !== inv) return;
+            dm(t.id, 'inviteGone', { inv: inv }); invOut = null;
+            toGame({ t: 'inviteResult', ok: false, why: 'no answer', name: nm });
+          }, INVITE_WAIT * 1000) };
+          dm(t.id, 'invite', { inv: inv, name: me.name });
+          toGame({ t: 'inviteSent', name: nm });
+          break;
+        }
+        case 'cancelInvite':
+          if (invOut) { clearTimeout(invOut.timer); dm(invOut.to, 'inviteGone', { inv: invOut.inv }); invOut = null; }
+          break;
+        case 'inviteReply': {
+          var i = invIn[m.id]; if (!i) return; delete invIn[m.id];
+          if (m.accept) setStatus('match');   // keep others from grabbing us until the match arrives
+          dm(i.from, 'inviteReply', { inv: m.id, accept: !!m.accept });
+          if (m.accept) setTimeout(function () { if (!match && me.status === 'match') setStatus('idle'); }, 8000);
+          break;
+        }
+      }
+    };
+
+    function queuedNote() {
+      var mode = me.mode, need = MODES[mode] * 2;
+      var n = people().filter(function (p) { return p.status === 'queue' && p.mode === mode; }).length;
+      toGame({ t: 'queued', mode: mode, n: Math.max(1, n), need: need, wait: Math.max(0, Math.ceil(QUEUE_WAIT - (now() - me.qAt))) });
+    }
+    // The player who has waited longest in a mode makes the match: when the room is full, or after the wait with bots.
+    function matchmake() {
+      if (me.status !== 'queue' || match) return;
+      var mode = me.mode, need = MODES[mode] * 2;
+      var q = people().filter(function (p) { return p.status === 'queue' && p.mode === mode; })
+        .sort(function (a, b) { return (a.qAt - b.qAt) || (a.id < b.id ? -1 : 1); });
+      if (!q.length || q[0].id !== me.id) return;
+      if (q.length >= need || now() - me.qAt >= QUEUE_WAIT) {
+        clearInterval(qTimer);
+        startMatch(mode, q.slice(0, need).map(function (p) { return { id: p.id, name: clean(p.name) }; }), false);
+      }
+    }
+
+    function startMatch(mode, humans, friendly) {
+      var n = MODES[mode], order = humans.slice();
+      for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = order[i]; order[i] = order[j]; order[j] = x; }
+      if (friendly) order = humans.slice();
+      var players = [], cnt = [0, 0], names = BOT_NAMES.slice().sort(function () { return Math.random() - 0.5; });
+      order.forEach(function (p, k) { var team = k % 2; players.push({ id: p.id, name: p.name, team: team, spawn: cnt[team]++, bot: false }); });
+      for (var t = 0; t < 2; t++) while (cnt[t] < n) players.push({ id: 'b' + rid(), name: names.pop() + ' (bot)', team: t, spawn: cnt[t]++, bot: true });
+      var d = { mid: rid() + rid(), host: me.id, players: players, seed: Math.floor(Math.random() * 2147483647), theme: Math.floor(Math.random() * 8),
+                mode: mode, time: MATCH_TIME, scoreTo: SCORE_TO[mode], friendly: !!friendly, startIn: 5, at: now() + 1 };
+      players.forEach(function (p) { if (!p.bot && p.id !== me.id) dm(p.id, 'match', d); });
+      joinMatch(d);
+    }
+
+    // ---------- a match ----------
+    function joinMatch(d) {
+      setStatus('match'); invIn = {};
+      var players = {}; d.players.forEach(function (p) { players[p.id] = { id: p.id, name: clean(p.name), team: p.team | 0, bot: !!p.bot, hp: 100, alive: true, safeTill: 0, k: 0, d: 0, a: 0, dealt: 0, by: {} }; });
+      var M = match = { d: d, host: d.host, players: players, score: [0, 0], over: false, startAt: d.at + (d.startIn || 4), out: [], timers: [], lastSt: 0,
+                        handles: { st: 1, hit: 1, fx: 1, leave: 1 } };
+      var ch = sb.channel(ROOM + ':m:' + d.mid, { config: { presence: { key: me.id }, broadcast: { self: false } } });
+      M.ch = ch;
+      var isHost = function () { return M.host === me.id; };
+      var deliver = function (msg) { applyMirror(msg); toGame(msg); };
+      function tl() { return Math.max(0, d.time - Math.max(0, now() - M.startAt)); }
+
+      // Everyone keeps the same copy of the score, so a new host can carry on.
+      function applyMirror(m) {
+        var p;
+        if (m.t === 'hp' && (p = players[m.v])) p.hp = m.hp;
+        else if (m.t === 'kill') {
+          M.score = m.score.slice();
+          if ((p = players[m.v])) { p.alive = false; p.d++; p.hp = 0; }
+          if ((p = players[m.k])) p.k++;
+          (m.as || []).forEach(function (id) { if (players[id]) players[id].a++; });
+        } else if (m.t === 'spawn' && (p = players[m.id])) { p.alive = true; p.hp = 100; p.by = {}; p.safeTill = now() + SPAWN_SAFE; }
+        else if (m.t === 'left' && (p = players[m.id])) { p.bot = true; p.name = m.name; }
+        else if (m.t === 'host') M.host = m.id;
+      }
+      // Messages to the others leave in small bundles, ten times a second.
+      function push(ev) { M.out.push(ev); M.lastPush = now(); }
+      function flush() {
+        if (!M.out.length || !M.joined) return;
+        var list = M.out; M.out = [];
+        ch.send({ type: 'broadcast', event: 'b', payload: { from: me.id, list: list } });
+      }
+      function hostSay(ev) { push(ev); deliver(ev); }
+
+      function onHit(from, m) {
+        if (!isHost() || M.over || now() < M.startAt) return;
+        var by = m.by && players[m.by] && players[m.by].bot ? m.by : from;
+        var v = players[m.v], k = players[by];
+        if (!v || !k || !v.alive || v.team === k.team || now() < v.safeTill) return;
+        var dmg = Math.max(1, Math.min(150, Math.round(+m.d || 0)));
+        v.hp = Math.max(0, v.hp - dmg); k.dealt += dmg; v.by[by] = 1;
+        hostSay({ t: 'hp', v: v.id, by: by, hp: v.hp, h: !!m.h });
+        if (v.hp > 0) return;
+        var score = M.score.slice(); score[k.team]++;
+        var as = Object.keys(v.by).filter(function (id) { return id !== by && players[id] && players[id].team === k.team; });
+        hostSay({ t: 'kill', k: by, v: v.id, h: !!m.h, w: clean(m.w, 12), score: score, as: as });
+        if (score[k.team] >= d.scoreTo) { end(); return; }
+        var vid = v.id;
+        M.timers.push(setTimeout(function () {
+          if (M.over || !isHost() || !players[vid]) return;
+          hostSay({ t: 'spawn', id: vid, s: Math.floor(Math.random() * 8) });
+        }, RESPAWN * 1000));
+      }
+      function end() {
+        if (M.over) return;
+        var w = M.score[0] > M.score[1] ? 0 : M.score[1] > M.score[0] ? 1 : -1;
+        var stats = Object.keys(players).map(function (id) { var p = players[id]; return { id: id, name: p.name, team: p.team, k: p.k, d: p.d, a: p.a, dealt: p.dealt }; });
+        var mvp = stats.slice().sort(function (a, b) { return (b.k - a.k) || (b.dealt - a.dealt); })[0];
+        hostSay({ t: 'end', winner: w, score: M.score.slice(), stats: stats, mvp: mvp ? mvp.id : null });
+        flush(); setTimeout(finish, 600);
+      }
+      function finish() {
+        if (match !== M) return;
+        M.over = true; clearInterval(M.tick); M.timers.forEach(clearTimeout);
+        setTimeout(function () { try { sb.removeChannel(ch); } catch (e) {} }, 1500);
+        match = null; setStatus('idle');
+      }
+      function leaveOf(id) {
+        var p = players[id]; if (!p || p.bot || M.over) return;
+        var ev = { t: 'left', id: id, name: p.name + ' (bot)' };
+        applyMirror(ev); toGame(ev);
+        if (M.host === id) {
+          var next = Object.keys(players).filter(function (k) { return !players[k].bot; }).sort()[0];
+          if (next) { var h = { t: 'host', id: next }; applyMirror(h); toGame(h); }
+        }
+      }
+
+      M.fromGame = function (m) {
+        if (M.over && m.t !== 'leave') return;
+        if (m.t === 'st') {
+          if (m.id == null) { var t = now(); if (t - M.lastSt < 0.09) return; M.lastSt = t; }
+          push({ t: 'st', id: m.id || me.id, p: m.p, y: m.y, x: m.x, a: m.a, w: m.w });
+        } else if (m.t === 'hit') {
+          var ev = { t: 'hit', v: m.v, d: m.d, h: !!m.h, w: m.w, by: m.by || null };
+          if (isHost()) onHit(me.id, ev); else push(ev);
+        } else if (m.t === 'fx') {
+          var f = { t: 'fx', by: m.by || me.id, k: m.k, a: m.a, b: m.b, w: m.w };
+          push(f);
+        } else if (m.t === 'leave') {
+          push({ t: 'bye' }); flush(); finish();
+        }
+      };
+
+      ch.on('broadcast', { event: 'b' }, function (msg) {
+        var b = msg.payload; if (!b || !players[b.from] || !Array.isArray(b.list)) return;
+        var from = b.from, states = []; M.seen[from] = now();
+        b.list.forEach(function (e) {
+          if (!e || typeof e.t !== 'string') return;
+          if (e.t === 'st') {
+            var id = e.id || from;
+            if (id !== from && !(players[id] && players[id].bot && from === M.host)) return;
+            states.push({ id: id, p: e.p, y: e.y, x: e.x, a: e.a, w: e.w });
+          } else if (e.t === 'hit') onHit(from, e);
+          else if (e.t === 'fx') toGame({ t: 'fx', by: e.by, k: e.k, a: e.a, b: e.b, w: e.w });
+          else if (e.t === 'bye') leaveOf(from);
+          else if (from === M.host && /^(hp|kill|spawn|end)$/.test(e.t)) { deliver(e); if (e.t === 'end') finish(); }
+        });
+        if (states.length) toGame({ t: 'ps', tl: tl(), s: states });
+      });
+      ch.on('presence', { event: 'leave' }, function (x) {
+        (x.leftPresences || []).forEach(function (p) { if (p && p.id && p.id !== me.id) leaveOf(p.id); });
+      });
+      ch.subscribe(function (s) {
+        if (s === 'SUBSCRIBED') { M.joined = true; ch.track({ id: me.id }); }
+      });
+
+      // A player we have not heard from for a while has left (closing a window does not always say goodbye).
+      M.seen = {}; Object.keys(players).forEach(function (id) { M.seen[id] = now() + 10; });
+      M.tick = setInterval(function () {
+        if (!M.over && M.out.length === 0 && now() - (M.lastPush || 0) > 2) push({ t: 'ka' });
+        flush();
+        Object.keys(players).forEach(function (id) { var p = players[id]; if (!p.bot && id !== me.id && now() - (M.seen[id] || 0) > 15) leaveOf(id); });
+        if (isHost() && !M.over && now() >= M.startAt && tl() <= 0) end();
+        if (!M.over && now() - M.lastSent > 0.5) { M.lastSent = now(); toGame({ t: 'ps', tl: tl(), s: [] }); }
+      }, 100);
+      M.lastSent = 0;
+
+      toGame({ t: 'match', you: me.id, host: d.host, players: d.players, seed: d.seed, theme: d.theme, mode: d.mode, time: d.time,
+               scoreTo: d.scoreTo, friendly: d.friendly, startIn: Math.max(1, M.startAt - now()) });
+    }
+
+    addEventListener('pagehide', function () { try { if (match) match.fromGame({ t: 'leave' }); } catch (e) {} });
+    function shut() {
+      if (closed) return;
+      closed = true; ws.readyState = 3; clearInterval(qTimer);
+      try { if (match) match.fromGame({ t: 'leave' }); } catch (e) {}
+      try { sb.removeChannel(lobby); } catch (e) {}
+      if (ws.onclose) ws.onclose({});
+    }
+    ws.close = shut;
+  }
+
+  function ZanyWS(url, proto) {
+    if (url === URL_) return new FakeSocket();
+    return proto === undefined ? new RealWS(url) : new RealWS(url, proto);
+  }
+  ZanyWS.CONNECTING = 0; ZanyWS.OPEN = 1; ZanyWS.CLOSING = 2; ZanyWS.CLOSED = 3;
+  ZanyWS.prototype = RealWS.prototype;
+  window.WebSocket = ZanyWS;
+})();

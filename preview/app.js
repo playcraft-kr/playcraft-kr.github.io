@@ -1038,7 +1038,7 @@ async function playGameInner() {
   let f;
   if (current.community) {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
-    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + avatarShim() + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
+    fetch(current.fileUrl, { cache: 'no-cache' }).then(r => r.text()).then(html => { f.srcdoc = SANDBOX_SHIM + avatarShim() + onlineShim(html) + html; }).catch(() => toast('We couldn’t load this game. Try again.'));
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
   $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
@@ -1062,6 +1062,26 @@ new ResizeObserver(fitFrame).observe(document.querySelector('#stage'));
 const SANDBOX_SHIM = '<script>(function(){var m={};var s={getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}};try{window.localStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(_){}}})();<\/script>';
 // Player games can't read the site's storage, so hand them the player's avatar (only allowed choices, see avatar.js)
 function avatarShim() { try { return '<script>window.ZANY_AVATAR=' + JSON.stringify(window.ZanyAvatar.local()).replace(/</g, '\\u003c') + ';</' + 'script>'; } catch { return ''; } }
+// PROJECT: OVERLOAD (player-made) brings its own online menu that needs a game server. overload-net.js plays that server
+// over Supabase Realtime. Only for signed-in players who may battle friends (same rule as "Beat my score!").
+const mayPlayOnline = () => signedIn() && !isWaiting() && !(ACC.profile && ACC.profile.blocked);
+function onlineShim(html) {
+  if (!html.includes('OVERLOAD_MP') || !mayPlayOnline()) return '';
+  const tag = (document.querySelector('script[src*="app.js"]') || {}).src || '', v = (tag.match(/[?&]v=(\d+)/) || [])[1] || '1';
+  const net = new URL(ROOT + 'preview/overload-net.js?v=' + v, location.href).href;
+  return '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" crossorigin="anonymous"></' + 'script>' +
+    '<script>window.ZANY_NET=' + JSON.stringify({ url: SUPABASE_URL, key: SUPABASE_KEY }) + ';</' + 'script><script src="' + net + '"></' + 'script>';
+}
+// The game says hello: give it the player's nickname and Zanycade friends (never the sign-in ID).
+addEventListener('message', async e => {
+  if (!e.data || e.data.type !== 'overload:hello' || !current || !current.community) return;
+  const f = $('#stage iframe'); if (!f || e.source !== f.contentWindow || !mayPlayOnline()) return;
+  const send = m => { try { f.contentWindow.postMessage(m, '*'); } catch {} };
+  send({ type: 'zanycade:user', user: { id: ACC.user.id, name: (ACC.profile && ACC.profile.nickname) || 'Player' } });
+  let friends = [];
+  try { friends = (await ACC.friendsList()).filter(x => x.status === 'accepted').map(x => ({ id: x.id, name: x.nickname || 'Friend' })); } catch { /* friends not turned on yet */ }
+  send({ type: 'zanycade:friends', friends });
+});
 function stopGame() { stopCoinTimer(); endSession(); guestStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
 // "Big screen": the game fills the browser window, with a slim bar ABOVE the game (never on top of it).
 // We don't use the browser's own full screen, because there Esc both frees the mouse and exits full screen.
