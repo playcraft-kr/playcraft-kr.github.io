@@ -905,6 +905,7 @@ button.st-card{cursor:pointer}button.st-card:hover{border-color:var(--violet)}
 .st-echo3d .cd-chips{padding:0 8px 6px}
 
 .st-card-code{border-color:#cfc6ff}
+.st-start-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:10px 0}.st-sc{padding:8px 8px 12px}.st-scimg{width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:linear-gradient(#8fd3ff,#cfeeff);display:grid;place-items:center}.st-scimg img{width:100%;height:100%;object-fit:cover;display:block}
 .st-welcome{grid-column:1/-1;display:grid;gap:4px;justify-items:start;padding:14px;border-radius:18px;border:2px dashed var(--line);background:linear-gradient(135deg,#f3f0ff,#fff7d6);color:var(--ink)}.st-welcome small{color:var(--muted,#667);font-size:13px}
 #v-studio.st-loading #st-home::before{content:"Loading Zany Studio…";display:block;padding:30px;text-align:center;color:var(--ink-2,#555);font-weight:800}
 #v-studio.st-loading #st-cards{visibility:hidden}

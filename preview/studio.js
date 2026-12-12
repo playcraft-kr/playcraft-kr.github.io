@@ -83,6 +83,164 @@ window.ZanyStudio = (function () {
       return { sky: 'sunset', game: { type: 'hangout' }, blocks: b };
     },
   };
+  // ---------- ready-made games: bigger starter worlds that show off behaviors, rules and looks ----------
+  // q(x, y, z, type, color, turn, size, props) – one thing; bh(...) – its behaviors
+  const q = (x, y, z, t, c = 0, r = 0, sz = null, pr = null, say = null) => { const o = [x, y, z, t, c, r, say, sz]; if (pr) o.push(pr); return o; };
+  const bh = (...list) => ({ bh: list });
+  const pad = (b, x0, z0, w, d, c, y = 0, pr = null) => { for (let x = 0; x < w; x += 8) for (let z = 0; z < d; z += 8) b.push(q(x0 + x, y, z0 + z, 'block', c, 0, [Math.min(8, w - x), 1, Math.min(8, d - z)], pr)); };
+  const ring = (b, x0, z0, w, d, y, t, c, pr) => { for (let x = x0; x < x0 + w; x++) { b.push(q(x, y, z0, t, c, 0, null, pr), q(x, y, z0 + d - 1, t, c, 0, null, pr)); } for (let z = z0 + 1; z < z0 + d - 1; z++) { b.push(q(x0, y, z, t, c, 1, null, pr), q(x0 + w - 1, y, z, t, c, 1, null, pr)); } };
+  const STARTERS = {
+    skyobby: { icon: '🌈', name: 'Rainbow Sky Obby', blurb: 'Moving and floating platforms, vanishing steps, lava, jump pads and checkpoints.', make: () => {
+      const b = []; pad(b, -4, -4, 8, 8, 0); b.push(q(0, 1, -1, 'spawn'));
+      b.push(q(-3, 1, -3, 'bot', 5, 1, null, null, 'Reach the golden flag! Red is lava. Green pads save your spot.'), q(3, 1, -3, 'tree', 1), q(-3, 1, 2, 'flower', 6), q(3, 1, 2, 'flower', 10));
+      [[5, 1, 7], [9, 2, 3], [13, 3, 10]].forEach(([z, y, c]) => b.push(q(-1, y, z, 'block', c, 0, [3, 1, 3], { tex: 'tiles' }), q(0, y + 1, z + 1, 'coin')));
+      b.push(q(-1, 3, 17, 'block', 10, 0, [3, 1, 3], { mat: 'shiny', ...bh({ k: 'slide', ax: 'x', d: 5, s: 3 }) }));
+      b.push(q(-1, 3, 22, 'check', 0, 0, [3, 1, 3]));
+      for (let i = 0; i < 3; i++) b.push(q(-1 + (i % 2) * 2, 3, 26 + i * 2, 'vanish', 5, 0, [2, 1, 2]));
+      b.push(q(-5, 0, 32, 'lava', 0, 0, [8, 1, 8]), q(3, 0, 32, 'lava', 0, 0, [4, 1, 8]));
+      b.push(q(-1, 3, 33, 'block', 2, 0, [2, 1, 2], bh({ k: 'float', h: 2, s: 3 })), q(2, 3, 36, 'block', 4, 0, [2, 1, 2], bh({ k: 'float', h: 3, s: 4 })), q(-1, 3, 39, 'block', 6, 0, [2, 1, 2], bh({ k: 'orbit', r: 2, s: 3 })));
+      b.push(q(-2, 2, 42, 'block', 8, 0, [4, 1, 4], { tex: 'stripes' }), q(-1, 3, 43, 'jump'), q(0, 3, 44, 'coin'));
+      b.push(q(-2, 6, 47, 'block', 10, 0, [4, 1, 4], { mat: 'shiny', tex: 'stars' }), q(0, 7, 49, 'goal'), q(-2, 7, 50, 'confetti', 10), q(1, 7, 50, 'sparkles', 10));
+      for (const [x, y, z] of [[-9, 6, 8], [7, 8, 18], [-10, 9, 30], [8, 7, 40], [-7, 12, 46]]) b.push(q(x, y, z, 'cloud', 13, 0, [3, 1, 3]));
+      return { sky: 'day', game: { type: 'obby', music: 'happy' }, blocks: b };
+    } },
+    arena: { icon: '🔫', name: 'Neon Blaster Arena', blurb: 'Survive 4 waves from the portals with a blaster. Neon lights, cover and jump pads.', make: () => {
+      const b = [], floorPr = { tex: 'hex' };
+      pad(b, -12, -12, 24, 24, 15, 0, floorPr); b.push(q(0, 1, -2, 'spawn'));
+      for (let i = -12; i < 12; i += 4) b.push(q(i, 1, -12, 'block', 4, 0, [4, 1, 1], { mat: 'neon' }), q(i, 1, 11, 'block', 6, 0, [4, 1, 1], { mat: 'neon' }));
+      for (let i = -11; i < 11; i += 4) b.push(q(-12, 1, i, 'block', 2, 0, [1, 1, Math.min(4, 11 - i)], { mat: 'neon' }), q(11, 1, i, 'block', 2, 0, [1, 1, Math.min(4, 11 - i)], { mat: 'neon' }));
+      for (const [x, z] of [[-9, 8], [8, 8], [-9, -9], [8, -9]]) b.push(q(x, 1, z, 'spawner'));
+      for (const [x, z] of [[-5, 4], [4, 4], [-5, -6], [4, -6]]) b.push(q(x, 1, z, 'crate', 12, 0, [2, 2, 1]));
+      for (const [x, z] of [[-1, 6], [-8, -1], [7, -1]]) b.push(q(x, 1, z, 'barrel', 7));
+      b.push(q(-2, 3, -2, 'block', 14, 0, [4, 1, 4], { mat: 'metal', tex: 'metal' }), q(-4, 1, 0, 'jump'), q(2, 1, 0, 'jump'));
+      for (const [x, z] of [[-11, -11], [10, -11], [-11, 10], [10, 10]]) b.push(q(x, 1, z, 'pillar', 14, 0, [1, 3, 1], { mat: 'metal' }), q(x, 4, z, 'block', 6, 0, null, { mat: 'neon' }));
+      b.push(q(-8, 1, 4, 'heart'), q(7, 1, 4, 'heart'), q(0, 4, -1, 'heart'));
+      b.push(q(0, 1, -5, 'bot', 7, 0, null, null, 'Robots come out of the portals. Blast them all! Grab hearts to heal.'));
+      for (const [x, z] of [[-6, 0], [6, 0]]) b.push(q(x, 1, z, 'sparkles', 2));
+      return { sky: 'night', fog: 2, game: { type: 'action', weapon: 'blaster', wcolor: 4, wglow: true, waves: 4, music: 'battle' }, blocks: b };
+    } },
+    race: { icon: '🏁', name: 'Sunset Speedway', blurb: 'A big loop with speed pads, a ramp jump and 4 checkpoints. How fast can you go?', make: () => {
+      const b = [], road = { tex: 'stripes' };
+      for (const x of [-20, -12, -4, 4, 12]) b.push(q(x, 0, -20, 'block', 15, 0, [8, 1, 6], road), q(x, 0, 14, 'block', 15, 0, [8, 1, 6], road));
+      for (const z of [-14, -6, 2, 10]) b.push(q(-20, 0, z, 'block', 15, 0, [6, 1, Math.min(8, 14 - z)], road), q(14, 0, z, 'block', 15, 0, [6, 1, Math.min(8, 14 - z)], road));
+      pad(b, -14, -14, 28, 28, 1);
+      b.push(q(-18, 1, -18, 'spawn'), q(-20, 0, -12, 'goal', 0, 0, [6, 1, 2]));
+      b.push(q(-8, 0, -20, 'check', 0, 0, [2, 1, 6]), q(14, 0, -2, 'check', 0, 0, [6, 1, 2]), q(8, 0, 14, 'check', 0, 0, [2, 1, 6]), q(-20, 0, 4, 'check', 0, 0, [6, 1, 2]));
+      b.push(q(-19, 0, -4, 'boost', 0, 0, [3, 1, 3]), q(-12, 0, 15, 'boost', 0, 1, [3, 1, 3]), q(15, 0, 4, 'boost', 0, 2, [3, 1, 3]), q(4, 0, -19, 'boost', 0, 3, [3, 1, 3]));
+      b.push(q(-4, 1, 14, 'wedge', 8, 1, [6, 2, 3]), q(-1, 0, 14, 'water', 2, 0, [3, 1, 6]), q(2, 1, 14, 'wedge', 8, 3, [6, 2, 3]));
+      for (let i = -20; i <= 18; i += 4) b.push(q(i, 1, -21, 'cone', 8), q(i, 1, 20, 'cone', 8));
+      for (const [x, z] of [[-8, -8], [6, -6], [-6, 6], [7, 7], [0, 0]]) b.push(q(x, 1, z, 'tree', 1, 0, [2, 2, 2]));
+      for (const [x, z] of [[-22, -15], [-22, 0], [21, -15], [21, 0], [-10, 21], [10, 21]]) b.push(q(x, 1, z, 'streetlight', 14));
+      b.push(q(-10, 0, -25, 'stairs', 3, 2, [8, 3, 3]), q(-9, 3, -25, 'flag', 7), q(-4, 3, -25, 'flag', 10));
+      return { sky: 'sunset', game: { type: 'race', speed: 8, music: 'race' }, blocks: b };
+    } },
+    quest: { icon: '🗝️', name: 'Key Quest', blurb: 'Find the red key on the sky island, open the vault and grab the treasure.', make: () => {
+      const b = []; pad(b, -16, -16, 32, 32, 0); b.push(q(0, 1, -12, 'spawn'));
+      house(b, -14, -13, 11, 7);
+      b.push(q(-2, 1, -10, 'bot', 9, 0, null, null, 'Vault locked! The red key is on the sky island. Use the purple teleporter.'));
+      // vault: walls with a red door in front
+      for (let y = 1; y <= 3; y++) for (let x = 6; x < 14; x++) for (let z = 6; z < 14; z++) {
+        if (x > 6 && x < 13 && z > 6 && z < 13) continue; if (z === 6 && (x === 9 || x === 10)) continue;
+        b.push(q(x, y, z, 'block', 14, 0, null, { tex: 'stone' }));
+      }
+      b.push(q(9, 1, 6, 'block', 7, 0, [2, 3, 1], { mat: 'metal', ...bh({ k: 'door', ch: 1, how: 'slides up' }) }), q(6, 4, 6, 'block', 14, 0, [8, 1, 8], { tex: 'stone' }));
+      b.push(q(9, 1, 10, 'chest', 10, 2), q(10, 1, 11, 'block', 10, 0, null, { mat: 'glow', ...bh({ k: 'win' }, { k: 'spin', s: 2, ax: 'y' }) }), q(8, 1, 11, 'sparkles', 10), q(11, 1, 8, 'torch'), q(7, 1, 8, 'torch'));
+      // sky island
+      b.push(q(-3, 1, -4, 'block', 4, 0, [2, 1, 2], { mat: 'glow', ...bh({ k: 'teleport', ch: 5 }, { k: 'say', text: 'Teleporter to the sky island' }) }));
+      pad(b, -14, 2, 7, 7, 0, 10, { tex: 'checker' });
+      b.push(q(-14, 9, 2, 'block', 12, 0, [7, 1, 7]), q(-12, 11, 4, 'block', 4, 0, [2, 1, 2], { mat: 'glow', ...bh({ k: 'teleport', ch: 5 }) }));
+      b.push(q(-9, 11, 6, 'crystal', 7, 0, null, bh({ k: 'collect', pts: 10, ch: 1 }, { k: 'float', h: 1, s: 3 }, { k: 'spin', s: 3, ax: 'y' })), q(-13, 11, 7, 'tree', 1), q(-9, 11, 3, 'heart'), q(-11, 11, 8, 'magic', 7));
+      for (const [x, z] of [[4, -6], [-6, 8], [2, 10]]) b.push(q(x, 1, z, 'zombie', 0, 2));
+      for (const [x, z, t] of [[12, -12, 'tree'], [14, -4, 'pine'], [-15, 13, 'pine'], [3, 14, 'tree'], [-6, -2, 'pine'], [14, 14, 'tree']]) b.push(q(x, 1, z, t, 1));
+      for (const [x, z] of [[2, -6], [-8, 12], [5, 3], [12, 2], [0, 4]]) b.push(q(x, 1, z, 'coin'));
+      b.push(q(-1, 1, 0, 'water', 2, 0, [4, 1, 3]), q(3, 1, -2, 'rock'), q(-10, 1, -3, 'campfire'), q(-8, 1, -3, 'log', 12, 1));
+      for (let i = 0; i < 6; i++) b.push(q(-5 + i * 3, 1, -15, 'fence', 12));
+      return { sky: 'day', game: { type: 'adventure', weapon: 'sword', wcolor: 7, music: 'adventure' }, blocks: b };
+    } },
+    mine: { icon: '💎', name: 'Gem Mine Tycoon', blurb: 'Grab gems from the moving belts, step on upgrade pads to open new mines, reach 100 points.', make: () => {
+      const b = []; pad(b, -12, -12, 24, 32, 12, 0, { tex: 'planks' }); b.push(q(0, 1, -10, 'spawn'));
+      b.push(q(-3, 1, -9, 'bot', 10, 0, null, null, 'Grab gems for points! Upgrade pads open new mines. Reach 100 to win.'));
+      const zone = (z0, c, ch, pts, open) => {
+        for (let x = -12; x < 12; x++) if (x < -1 || x > 1) b.push(q(x, 1, z0, 'block', 14, 0, [1, 2, 1], { tex: 'stone' }));
+        if (open) b.push(q(-1, 1, z0, 'block', c, 0, [3, 2, 1], { mat: 'metal', ...bh({ k: 'door', ch: open, how: 'slides up' }) }));
+        b.push(q(-9, 1, z0 + 2, 'block', 15, 0, [8, 1, 1], { tex: 'stripes' }), q(4, 1, z0 + 2, 'block', 15, 0, [6, 1, 1], { tex: 'stripes' }));
+        for (let i = 0; i < 4; i++) b.push(q(-9 + i * 2, 2, z0 + 2, 'crystal', c, 0, null, bh({ k: 'collect', pts, ch: 0 }, { k: 'slide', ax: 'x', d: 3, s: 2 })));
+        for (let i = 0; i < 3; i++) b.push(q(4 + i * 2, 2, z0 + 2, 'crystal', c, 0, null, bh({ k: 'collect', pts, ch: 0 }, { k: 'spin', s: 3, ax: 'y' })));
+        if (ch) b.push(q(8, 1, z0 + 5, 'block', 10, 0, [2, 1, 2], { mat: 'glow', ...bh({ k: 'button', ch }, { k: 'say', text: 'Upgrade pad: opens the next mine' }) }), q(9, 2, z0 + 6, 'sparkles', 10));
+      };
+      zone(-6, 2, 1, 2, 0); zone(2, 4, 2, 5, 1); zone(10, 7, 0, 10, 2);
+      b.push(q(-11, 1, -11, 'lamp'), q(10, 1, -11, 'lamp'), q(-11, 1, 18, 'torch'), q(10, 1, 18, 'torch'), q(-6, 1, 16, 'crate', 12), q(5, 1, 16, 'barrel', 12), q(-10, 1, -2, 'campfire'));
+      return { sky: 'cloudy', game: { type: 'hangout', sgoal: 100, music: 'chill' }, blocks: b };
+    } },
+    spooky: { icon: '🎃', name: 'Spooky Candy Hunt', blurb: 'A foggy night in a pumpkin patch. Find 8 candies while a friendly ghost follows you.', make: () => {
+      const b = []; pad(b, -16, -16, 32, 32, 15, 0, { tex: 'dots' }); b.push(q(0, 1, -12, 'spawn'));
+      b.push(q(2, 1, -11, 'cloud', 13, 0, null, { op: 70, ...bh({ k: 'follow', r: 30, s: 5 }, { k: 'float', h: 1, s: 4 }, { k: 'say', text: 'Boo! Just kidding. Find 8 candies!' }) }));
+      // the old house
+      for (let y = 1; y <= 4; y++) for (let x = -5; x <= 5; x++) for (let z = 4; z <= 11; z++) {
+        if (x > -5 && x < 5 && z > 4 && z < 11) continue; if (z === 4 && x >= -1 && x <= 0 && y <= 2) continue;
+        b.push(q(x, y, z, (y === 2 || y === 3) && (x === -3 || x === 3) && z === 4 ? 'window' : 'block', 4, 0, null, { tex: 'brick' }));
+      }
+      b.push(q(-5, 5, 4, 'wedge', 15, 1, [8, 2, 6]), q(1, 5, 4, 'wedge', 15, 3, [8, 2, 5]));
+      b.push(q(-2, 1, 7, 'table', 12), q(2, 1, 9, 'bookshelf', 12, 2), q(-4, 1, 9, 'torch'), q(3, 1, 6, 'fireflies', 10));
+      const candy = [[-1, 1, 8], [10, 1, -6], [-12, 1, -2], [12, 1, 12], [-10, 1, 13], [6, 1, 1], [-13, 1, -13], [14, 1, -14]];
+      candy.forEach(([x, y, z], i) => b.push(q(x, y, z, 'crystal', [6, 8, 10, 2, 5][i % 5], 0, null, bh({ k: 'collect', pts: 1, ch: 0 }, { k: 'spin', s: 4, ax: 'y' }, { k: 'sound', snd: 'magic' }))));
+      for (const [x, z] of [[-8, -8], [-6, -5], [7, -9], [9, -4], [-11, 6], [11, 7], [4, 14], [-4, 14]]) b.push(q(x, 1, z, 'pumpkin', 8));
+      for (const [x, z] of [[-14, -6], [13, 0], [-13, 10], [14, 10], [0, 13]]) b.push(q(x, 1, z, 'autumn', 8, 0, [2, 2, 2]));
+      for (let i = 0; i < 6; i++) b.push(q(-14 + i * 2, 1, -9, 'rock', 14, i % 4));
+      b.push(q(8, 1, -12, 'campfire'), q(-8, 1, -12, 'fireflies', 10), q(10, 1, 9, 'fireflies', 10), q(-15, 1, -15, 'smoke'));
+      for (let i = -16; i < 16; i += 2) b.push(q(i, 1, -16, 'fence', 12), q(i, 1, 15, 'fence', 12));
+      return { sky: 'night', fog: 3, weather: 'leaves', game: { type: 'hangout', sgoal: 8, music: 'spooky' }, blocks: b };
+    } },
+    parkour: { icon: '🧗', name: 'Rooftop Parkour', blurb: 'Run across city roofs: a beam, a moving crane, bounce and speed pads. 3 minutes!', make: () => {
+      const b = [], roof = (x, z, w, d, h, c, tex) => { b.push(q(x, 0, z, 'block', c, 0, [w, Math.min(8, h), d], { tex: tex || 'brick' })); if (h > 8) b.push(q(x, 8, z, 'block', c, 0, [w, h - 8, d], { tex: tex || 'brick' })); };
+      roof(-3, -8, 6, 6, 6, 11); b.push(q(0, 6, -6, 'spawn'), q(-2, 6, -7, 'bot', 3, 0, null, null, 'Get to the gold roof in 3 minutes! Falling costs a life.'), q(2, 6, -8, 'barrel', 14));
+      b.push(q(0, 5, -2, 'block', 15, 0, [1, 1, 5], { mat: 'metal' }));
+      roof(-3, 3, 6, 5, 6, 8); b.push(q(-3, 6, 3, 'pillar', 14, 0, [1, 2, 1]));
+      roof(-3, 10, 6, 6, 7, 3, 'tiles'); b.push(q(-1, 7, 11, 'check', 0, 0, [2, 1, 2]), q(0, 7, 14, 'block', 10, 0, [2, 1, 1], { mat: 'glow', ...bh({ k: 'bounce', p: 7 }) }));
+      roof(-3, 18, 6, 6, 11, 4); b.push(q(-1, 11, 21, 'boost', 0, 0, [2, 1, 2]));
+      b.push(q(-1, 10, 25, 'block', 10, 0, [3, 1, 3], { mat: 'shiny', ...bh({ k: 'slide', ax: 'z', d: 5, s: 3 }) }));
+      roof(-3, 33, 6, 6, 11, 6); b.push(q(-1, 11, 34, 'check', 0, 0, [2, 1, 2]), q(1, 11, 36, 'ice', 0, 0, [2, 1, 2]));
+      b.push(q(5, 10, 35, 'block', 2, 0, [2, 1, 2], bh({ k: 'orbit', r: 1, s: 2 })), q(9, 10, 35, 'block', 2, 0, [2, 1, 2], bh({ k: 'float', h: 3, s: 3 })));
+      roof(12, 33, 6, 6, 12, 10, 'stars'); b.push(q(15, 12, 36, 'goal'), q(13, 12, 34, 'flag', 7), q(16, 12, 38, 'confetti', 10));
+      for (const [x, z, h, c] of [[-14, -6, 10, 5], [-13, 9, 14, 13], [-15, 24, 9, 9], [9, 0, 12, 1], [10, 15, 16, 11], [-12, 38, 13, 7]]) roof(x, z, 5, 5, h, c);
+      for (const [x, y, z] of [[-20, 3, 0], [16, 4, -6], [-22, 5, 30], [24, 6, 24]]) b.push(q(x, y, z, 'cloud', 13, 0, [4, 1, 3]));
+      return { sky: 'sunset', game: { type: 'obby', lives: 5, tlimit: 180, music: 'race' }, blocks: b };
+    } },
+    seek: { icon: '🙈', name: 'Hide and Seek Park', blurb: 'Six pets are hiding around the park. Find them all before time runs out!', make: () => {
+      const b = []; pad(b, -20, -20, 40, 40, 0); b.push(q(0, 1, 0, 'spawn'));
+      b.push(q(-2, 1, 1, 'bot', 6, 0, null, null, 'Six pets are hiding! Look behind trees, in the maze and in the houses.'));
+      house(b, -18, -18, 13, 7); house(b, 10, -18, 9, 3);
+      for (const [x, z, w, d] of [[-16, 6, 1, 10], [-16, 6, 8, 1], [-12, 10, 1, 6], [-9, 6, 1, 6], [-16, 15, 9, 1], [-6, 9, 1, 7]]) for (let i = 0; i < Math.max(w, d); i++) b.push(q(x + (w > 1 ? i : 0), 1, z + (d > 1 ? i : 0), 'hedge', 1));
+      b.push(q(6, 1, 6, 'fountain'), q(10, 1, 12, 'swings', 7), q(-4, 1, -6, 'picnic', 7), q(4, 1, -6, 'bench', 12), q(12, 1, 4, 'umbrella', 6), q(-2, 1, 14, 'water', 2, 0, [6, 1, 5]), q(0, 1, 13, 'lilypad', 1));
+      for (const [x, z, t] of [[14, 14, 'tree'], [17, 8, 'pine'], [-18, -4, 'pine'], [3, 18, 'tree'], [-6, -14, 'tree'], [16, -6, 'birch'], [8, -12, 'birch'], [-10, 18, 'tree']]) b.push(q(x, 1, z, t, 1, 0, [2, 2, 2]));
+      const pets = [['bunny', -14, 1, 13], ['cat', -15, 1, -15], ['dog', 12, 1, -15], ['duck', 1, 1, 15], ['chicken', 18, 1, 9], ['penguin', -7, 1, -16]];
+      for (const [t, x, y, z] of pets) b.push(q(x, y, z, t, 0, 2, null, bh({ k: 'collect', pts: 1, ch: 0 }, { k: 'say', text: 'You found me!' }, { k: 'sound', snd: 'bell' })));
+      for (const [x, z] of [[-10, -6], [12, 0], [-2, -12], [16, 16]]) b.push(q(x, 1, z, 'bush', 1));
+      for (const [x, z] of [[-6, 2], [6, -2], [0, -16], [-16, 0]]) b.push(q(x, 1, z, 'streetlight', 14));
+      return { sky: 'day', game: { type: 'hangout', sgoal: 6, tlimit: 180, music: 'happy' }, blocks: b };
+    } },
+  };
+  function fromStarter(k) { const S = STARTERS[k], t = S.make(); return { ...P().clean({ ...t, name: S.name }), id: uid(), updated: Date.now() }; }
+  // a small picture of a world (for the ready-made game cards), drawn one at a time in the background
+  async function worldShots(list, done) {
+    THREE = THREE || await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').catch(() => null); if (!THREE) return;
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 200;
+    let r; try { r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); } catch { return; }
+    r.setPixelRatio(1); r.setSize(320, 200, false); r.shadowMap.enabled = true;
+    const camS = new THREE.PerspectiveCamera(40, 1.6, 0.1, 600), tc = {}, tg = {};
+    try {
+      for (const [k, w] of list) {
+        const sc = new THREE.Scene(); P().lights(THREE, sc, w.sky, { fog: 0, dome: false }); sc.background = new THREE.Color(P().SKY[w.sky] ? P().SKY[w.sky].hor : '#8fd3ff');
+        const grp = new THREE.Group(); for (const b of w.blocks) if (b[3] !== 'spawn') grp.add(P().makeBlock(THREE, b, tc, tg)); sc.add(grp);
+        const bb = new THREE.Box3().setFromObject(grp), c = bb.getCenter(new THREE.Vector3()), rad = Math.max(4, bb.getSize(new THREE.Vector3()).length() / 2);
+        camS.position.set(c.x + rad * 0.9, c.y + rad * 0.75, c.z + rad * 1.05); camS.lookAt(c);
+        r.render(sc, camS); done(k, cv.toDataURL('image/jpeg', 0.8));
+        await new Promise(rs => setTimeout(rs, 0));
+      }
+    } catch (e) { log('Couldn’t draw the game pictures: ' + (e && e.message || e), 'warn'); }
+    r.dispose(); if (r.forceContextLoss) r.forceContextLoss();
+  }
+  const starterShots = new Map();
   function fromTemplate(type, name) { const t = TEMPLATES[type](); return { ...P().clean({ ...t, name }), id: uid(), updated: Date.now() }; }
 
   function readLocal() { try { const d = JSON.parse(localStorage.getItem(LKEY) || 'null'); return Array.isArray(d && d.worlds) ? d.worlds : []; } catch { return []; } }
@@ -890,8 +1048,14 @@ window.ZanyStudio = (function () {
         dl.close(); const w = fromTemplate(k, `My ${G[k].name.toLowerCase()} ${worlds.filter(x => x.game.type === k).length + 1}`);
         worlds.unshift(w); await persist(true); open(w);
       } }, h('span', { class: 'st-big', text: G[k].icon }), h('b', { text: G[k].name }), h('small', { text: G[k].blurb })))),
+      h('h3', { text: '🎮 Or a ready-made game to change' }),
+      h('div', { class: 'st-start-grid' }, ...Object.entries(STARTERS).map(([k, S]) => h('button', { class: 'st-card st-sc', 'data-k': k, onclick: async () => {
+        dl.close(); const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); ctx.toast(`${S.icon} ${S.name}: press ▶ Play to try it, then change anything!`);
+      } }, h('div', { class: 'st-scimg' }, starterShots.has(k) ? h('img', { src: starterShots.get(k), alt: '' }) : h('span', { class: 'st-big', text: S.icon })), h('b', { text: `${S.icon} ${S.name}` }), h('small', { text: S.blurb })))),
       h('div', { class: 'si-actions' }, h('button', { class: 'btn ghost', onclick: () => dl.close() }, 'Cancel')));
     dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
+    const need = Object.keys(STARTERS).filter(k => !starterShots.has(k)).map(k => [k, P().clean(STARTERS[k].make())]);
+    if (need.length) worldShots(need, (k, url) => { starterShots.set(k, url); const box = dl.querySelector(`.st-sc[data-k="${k}"] .st-scimg`); if (box) box.replaceChildren(h('img', { src: url, alt: '' })); });
   }
   const C = () => window.ZanyCode;
   function codeGame(first) {
@@ -1203,7 +1367,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     addEventListener('beforeunload', e => { flush(); if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
+  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
     _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
