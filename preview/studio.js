@@ -5,7 +5,7 @@ window.ZanyStudio = (function () {
   const LKEY = 'zany.studio', SLUG = 'zany-studio', MAXW = 24;
   const P = () => window.ZanyPlay, $ = s => document.querySelector(s);
   let THREE, ren, scene, cam, raf = 0, ghost, ghostM = null, ghostKey = '', ground, grid, gscene, gizmo, gz, selBox, preview = null, pick = null;
-  let meshes = new Map(), cache = {}, gcache = {}, geo = {}, thumbs = new Map(), dragType = null, sel = null;
+  let meshes = new Map(), cache = {}, gcache = {}, geo = {}, thumbs = new Map(), dragType = null, sel = null, multi = new Set(), clip = null, boxSel = null, clickShift = false;
   let st = { tool: 'build', gizmo: 'move', type: 'block', color: 3, rot: 0, size: [1, 1, 1], cat: 'all', q: '', grid: true }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
   let player = null, ctx = null, dirty = false, net = null, lastDesc = '', roll = 0;
   const key = (x, y, z) => x + ',' + y + ',' + z;
@@ -145,7 +145,7 @@ window.ZanyStudio = (function () {
     const aim = e => { const r = cv.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam); return ray; };
     pick = e => {
       aim(e);
-      const hits = ray.intersectObjects([...meshes.values(), ground], true);
+      const hits = ray.intersectObjects([...[...meshes.values()].filter(m => m.visible), ground], true);
       if (!hits.length) return null;
       let o = hits[0].object; while (o && !o.userData.block && o !== ground) o = o.parent;
       const pt = hits[0].point;
@@ -165,21 +165,35 @@ window.ZanyStudio = (function () {
     // which way the pointer is from the center, on the flat plane through it (degrees, counter-clockwise from above)
     const angleAt = (e, o) => { aim(e); const d = ray.ray.direction, q = ray.ray.origin; if (Math.abs(d.y) < 1e-3) return null; const t = (o.y - q.y) / d.y; if (t <= 0) return null; return Math.atan2(-(q.z + d.z * t - o.z), q.x + d.x * t - o.x) * 180 / Math.PI; };
     const pts = new Map(); let down = null, moved = false, drag = null, pinch = null;
+    // box select: Ctrl/Alt + drag (or the ⬚ Box button), Shift adds to what is selected
+    const boxDraw = () => { const b = boxSel, pr = cv.parentElement.getBoundingClientRect(); Object.assign(b.el.style, { left: Math.min(b.x0, b.x1) - pr.left + 'px', top: Math.min(b.y0, b.y1) - pr.top + 'px', width: Math.abs(b.x1 - b.x0) + 'px', height: Math.abs(b.y1 - b.y0) + 'px' }); };
+    const boxStart = e => { const el = h('div', { class: 'st-boxsel' }); cv.parentElement.append(el); boxSel = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, add: e.shiftKey, el }; boxDraw(); };
+    const boxEnd = () => {
+      const b = boxSel; boxSel = null; b.el.remove(); const r = cv.getBoundingClientRect();
+      const lx = Math.min(b.x0, b.x1), hx = Math.max(b.x0, b.x1), ly = Math.min(b.y0, b.y1), hy = Math.max(b.y0, b.y1);
+      if (hx - lx < 4 && hy - ly < 4) { if (!b.add) setSel(null); return; }
+      const v = new THREE.Vector3(), ks = new Set();
+      for (const o of world.blocks) { if (isLocked(o) || (o[8] && o[8].eh)) continue; const E = P().ext(o); v.set(E.cx, o[1] + E.ey / 2, E.cz).project(cam); if (v.z > 1) continue; const sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height; if (sx >= lx && sx <= hx && sy >= ly && sy <= hy) for (const k of groupKeys(o)) ks.add(k); }
+      selectKeys([...ks], b.add); log(ks.size ? `Selected ${selKeys().length} things` : 'Nothing in the box.');
+    };
     cv.addEventListener('pointerdown', e => {
       cv.focus({ preventScroll: true });
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; down = null; drag = null; endPreview(); return; }
-      const h = e.button === 0 && st.tool === 'select' && selBlock() && pickHandle(e);
+      const h = e.button === 0 && st.tool === 'select' && selBlock() && !(e.shiftKey && st.gizmo !== 'rot') && pickHandle(e);
       if (h) {
         const b = selBlock(), E = P().ext(b), o = new THREE.Vector3(E.cx, b[1] + E.ey / 2, E.cz), a = new THREE.Vector3(...h.axis || [0, 1, 0]);
         drag = { h, b: b.slice(), o, a, t0: h.kind === 'rot' ? 0 : along(e, o, a), x0: e.clientX, step: 0 };
         if (h.kind === 'rot') { drag.a0 = angleAt(e, o); drag.last = drag.a0; drag.turn = 0; }
+        if (multi.size && h.kind === 'move') drag.others = [...multi].map(k => meshes.get(k)).filter(Boolean).map(me => ({ me, p: me.position.clone() }));
         down = null; return;
       }
+      if (e.button === 0 && st.tool === 'select' && (st.boxMode || e.ctrlKey || e.metaKey || e.altKey)) { boxStart(e); down = null; return; }
       down = { x: e.clientX, y: e.clientY, id: e.pointerId, b: e.button, pan: e.button === 1 || e.button === 2 || e.shiftKey }; moved = false;
     });
     cv.addEventListener('pointermove', e => {
       if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (boxSel) { boxSel.x1 = e.clientX; boxSel.y1 = e.clientY; boxDraw(); return; }
       if (pinch && pts.size === 2) {
         const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         view.dist = Math.max(4, Math.min(120, view.dist * pinch.d / Math.max(20, d))); pan(mx - pinch.mx, my - pinch.my); pinch = { d, mx, my }; return;
@@ -195,7 +209,10 @@ window.ZanyStudio = (function () {
           step = to - base;
         }
         else { const t = along(e, drag.o, drag.a); if (t == null || drag.t0 == null) return; step = Math.round(t - drag.t0); }
-        if (step !== drag.step) { drag.step = step; drag.nb = handleResult(drag.b, drag.h, step); previewBlock(drag.nb); }
+        if (step !== drag.step) {
+          drag.step = step; drag.nb = handleResult(drag.b, drag.h, step); previewBlock(drag.nb);
+          if (drag.others) { const dx = drag.nb[0] - drag.b[0], dy = drag.nb[1] - drag.b[1], dz = drag.nb[2] - drag.b[2]; for (const o of drag.others) o.me.position.set(o.p.x + dx, o.p.y + dy, o.p.z + dz); }
+        }
         return;
       }
       if (down && down.id === e.pointerId) {
@@ -208,8 +225,13 @@ window.ZanyStudio = (function () {
     });
     const up = e => {
       pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
-      if (drag) { const d = drag; drag = null; endPreview(); if (d.nb && d.step) replaceAt(key(d.b[0], d.b[1], d.b[2]), d.nb, { move: 'Moved', rot: 'Turned', size: 'Resized' }[d.h.kind]); return; }
-      if (down && down.id === e.pointerId && !moved && e.type === 'pointerup') act(pick(e), down.b === 2);
+      if (boxSel) { boxEnd(); return; }
+      if (drag) {
+        const d = drag; drag = null; if (d.others) for (const o of d.others) o.me.position.copy(o.p); endPreview();
+        if (d.nb && d.step) { if (d.others) moveMany(d.nb[0] - d.b[0], d.nb[1] - d.b[1], d.nb[2] - d.b[2]); else replaceAt(key(d.b[0], d.b[1], d.b[2]), d.nb, { move: 'Moved', rot: 'Turned', size: 'Resized' }[d.h.kind]); }
+        return;
+      }
+      if (down && down.id === e.pointerId && !moved && e.type === 'pointerup') { clickShift = e.shiftKey; act(pick(e), down.b === 2); clickShift = false; }
       down = null;
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -228,7 +250,14 @@ window.ZanyStudio = (function () {
     else if (mod && e.code === 'KeyY') doRedo();
     else if (mod && e.code === 'KeyS') save();
     else if (mod && e.code === 'KeyD') dupSel();
+    else if (mod && e.code === 'KeyC') copySel();
+    else if (mod && e.code === 'KeyX') copySel(true);
+    else if (mod && e.code === 'KeyV') pasteClip();
+    else if (mod && e.code === 'KeyA') selectAll();
+    else if (mod && e.code === 'KeyG') { if (e.shiftKey) ungroupSel(); else groupSel(); }
     else if (mod) return;
+    else if (e.key === '?') keysSheet();
+    else if (e.altKey && /^(Arrow|Page)/.test(e.code)) nudge(e.code);
     else if (e.code === 'Delete' || e.code === 'Backspace') { if (!selBlock()) return; delSel(); }
     else if (e.code === 'Escape') { setSel(null); if (st.tool !== 'select') setTool('select'); }
     else if (e.code === 'KeyV') setTool('select'); else if (e.code === 'KeyB') setTool('build'); else if (e.code === 'KeyP') setTool('paint'); else if (e.code === 'KeyX') setTool('erase');
@@ -261,7 +290,7 @@ window.ZanyStudio = (function () {
     for (const b of world.blocks) addMesh(b);
     refreshSel();
   }
-  function addMesh(b) { const me = P().makeBlock(THREE, b, cache, geo, true); scene.add(me); meshes.set(key(b[0], b[1], b[2]), me); }
+  function addMesh(b) { const me = P().makeBlock(THREE, b, cache, geo, true); if (b[8] && b[8].eh) me.visible = false; scene.add(me); meshes.set(key(b[0], b[1], b[2]), me); }
   function delMesh(x, y, z) { const k = key(x, y, z), me = meshes.get(k); if (me) { scene.remove(me); meshes.delete(k); } }
   // the see-through copy of what you are about to place
   function ghostModel(b) {
@@ -335,21 +364,25 @@ window.ZanyStudio = (function () {
     preview = P().makeBlock(THREE, nb, cache, geo, true); scene.add(preview);
     placeGizmo(nb);
   }
-  function endPreview() { if (preview) { scene.remove(preview); preview = null; const me = meshes.get(sel); if (me) me.visible = true; placeGizmo(selBlock()); } }
+  function endPreview() { if (preview) { scene.remove(preview); preview = null; const me = meshes.get(sel); if (me) me.visible = !(me.userData.block[8] && me.userData.block[8].eh); placeGizmo(selBlock()); } }
   function placeGizmo(b) {
     if (!gizmo) return;
     const show = !!b && st.tool === 'select';
     gizmo.visible = show; selBox.visible = !!b;
     if (!b) return;
     const E = P().ext(b); gizmo.position.set(E.cx, b[1] + E.ey / 2, E.cz); gz.rot.rotation.y = (b[5] || 0) * Math.PI / 2;
-    for (const k in gz) gz[k].visible = st.gizmo === k;
+    for (const k in gz) gz[k].visible = st.gizmo === k && (!multi.size || k === 'move');
     // resize handles sit on the far faces so they grow the thing that way
     if (st.gizmo === 'size') gz.size.position.set(E.ex / 2, E.ey / 2, E.ez / 2).divideScalar(gizmo.scale.x || 1); else gz.size.position.set(0, 0, 0);
     gz.size.children.forEach(a => { a.visible = !T()[b[3]].char || a.children[0].userData.h.name === 'y'; });
     const me = preview || meshes.get(key(b[0], b[1], b[2])); if (me) { selBox.setFromObject(me); }
   }
-  function refreshSel() { if (sel && !selBlock()) sel = null; placeGizmo(selBlock()); }
-  function setSel(k) { sel = k; refreshSel(); insp(); hierSoon(); }
+  function refreshSel() {
+    if (sel && !selBlock()) sel = null; for (const k of [...multi]) if (k === sel || !blockAt(k)) multi.delete(k);
+    if (!sel && multi.size) { sel = multi.values().next().value; multi.delete(sel); }
+    placeGizmo(selBlock()); drawMulti();
+  }
+  function setSel(k) { multi.clear(); sel = k; if (k) for (const x of groupKeys(blockAt(k))) if (x !== k) multi.add(x); refreshSel(); insp(); hierSoon(); }
   const find = (x, y, z) => world.blocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z);
   function change(fn) {
     const before = JSON.stringify(world.blocks); if (fn() === false) return false;
@@ -369,10 +402,160 @@ window.ZanyStudio = (function () {
     refreshSel(); insp(); return true;
   }
   let botSay = 'Hi! Good luck!';
+  // ---------- many things at once: shift-click, box select, group, copy/paste, line up, lock and hide ----------
+  const blockAt = k => { if (!k) return null; const [x, y, z] = k.split(',').map(Number), i = find(x, y, z); return i >= 0 ? world.blocks[i] : null; };
+  const selKeys = () => (sel ? [sel, ...multi] : []).filter(k => blockAt(k));
+  const selBlocks = () => selKeys().map(blockAt);
+  const isLocked = b => !!(b && b[8] && b[8].lk);
+  const groupKeys = b => { const g = b && b[8] && b[8].g; return g ? world.blocks.filter(o => o[8] && o[8].g === g).map(o => key(o[0], o[1], o[2])) : b ? [key(b[0], b[1], b[2])] : []; };
+  function toggleSel(k) {
+    const b = blockAt(k); if (!b) return;
+    const ks = groupKeys(b), on = sel === k || multi.has(k);
+    for (const x of ks) { if (on) { if (sel === x) sel = null; multi.delete(x); } else if (!sel) sel = x; else if (x !== sel) multi.add(x); }
+    if (!sel && multi.size) { sel = multi.values().next().value; multi.delete(sel); }
+    refreshSel(); insp(); hierSoon();
+  }
+  function selectKeys(ks, add) {
+    if (!add) { sel = null; multi.clear(); }
+    for (const k of ks) { if (!sel) sel = k; else if (k !== sel) multi.add(k); }
+    refreshSel(); insp(); hierSoon();
+  }
+  const mboxes = [];
+  function drawMulti() {
+    if (!gscene) return; let i = 0;
+    for (const k of multi) {
+      if (i >= 300) break; const me = meshes.get(k); if (!me) continue;
+      let bh = mboxes[i]; if (!bh) { bh = new THREE.BoxHelper(undefined, 0x7ad7ff); bh.material.depthTest = false; bh.material.transparent = true; bh.renderOrder = 9; gscene.add(bh); mboxes.push(bh); }
+      bh.setFromObject(me); bh.visible = true; i++;
+    }
+    for (; i < mboxes.length; i++) mboxes[i].visible = false;
+  }
+  // move/copy many things: every new place must be free (or one of the moving things) and inside the world
+  function relocate(pairs, what, keep) {
+    const from = new Set(keep ? [] : pairs.map(([b]) => key(b[0], b[1], b[2]))), to = new Set();
+    for (const [, nb] of pairs) {
+      const k = key(nb[0], nb[1], nb[2]);
+      if (nb[1] < 0 || nb[1] > 200 || Math.abs(nb[0]) > 200 || Math.abs(nb[2]) > 200) { ctx.toast('That would go outside the world.'); return null; }
+      if (to.has(k) || (!from.has(k) && find(nb[0], nb[1], nb[2]) >= 0)) { ctx.toast('Something is in the way.'); return null; }
+      to.add(k);
+    }
+    if (keep && world.blocks.length + pairs.length > P().MAX) { ctx.toast(`A world can have up to ${P().MAX} things.`); return null; }
+    const out = [];
+    change(() => {
+      if (!keep) for (const [b] of pairs) { const i = find(b[0], b[1], b[2]); if (i >= 0) { world.blocks.splice(i, 1); delMesh(b[0], b[1], b[2]); } }
+      for (const [, nb] of pairs) { const c = P().clean({ blocks: [nb] }).blocks[0]; if (c) { world.blocks.push(c); addMesh(c); out.push(key(c[0], c[1], c[2])); } }
+    });
+    log(`${what} ${pairs.length} ${pairs.length === 1 ? 'thing' : 'things'}`);
+    return out;
+  }
+  function moveMany(dx, dy, dz, what) {
+    if (!dx && !dy && !dz) return null;
+    const out = relocate(selBlocks().map(b => { const nb = b.slice(); nb[0] += dx; nb[1] += dy; nb[2] += dz; return [b, nb]; }), what || 'Moved');
+    if (out) selectKeys(out); return out;
+  }
+  // change settings on every selected thing (color, material, lock...) as one undo step
+  function editMany(fn, what) {
+    const ks = selKeys(); let n = 0;
+    change(() => {
+      for (const k of ks) {
+        const b = blockAt(k); if (!b) continue; const nb = b.slice(); while (nb.length < 9) nb.push(null); fn(nb);
+        const c = P().clean({ blocks: [nb] }).blocks[0]; if (!c || key(c[0], c[1], c[2]) !== k || JSON.stringify(c) === JSON.stringify(b)) continue;
+        world.blocks[find(b[0], b[1], b[2])] = c; delMesh(b[0], b[1], b[2]); addMesh(c); n++;
+      }
+      if (!n) return false;
+    });
+    if (n) log(`${what} ${n} ${n === 1 ? 'thing' : 'things'}`); refreshSel(); insp();
+  }
+  const setPrMany = (k, v, what) => editMany(nb => { const p = { ...(nb[8] || {}) }; if (v === undefined) delete p[k]; else p[k] = v; nb[8] = p; }, what);
+  const newGroupId = () => world.blocks.reduce((m, b) => Math.max(m, (b[8] && b[8].g) || 0), 0) + 1;
+  function groupSel() { if (selKeys().length < 2) { ctx.toast('Select 2 or more things first (Shift-click).'); return; } const g = newGroupId(); setPrMany('g', g, 'Grouped'); }
+  function ungroupSel() { if (!selBlocks().some(b => b[8] && b[8].g)) { ctx.toast('Nothing here is in a group.'); return; } setPrMany('g', undefined, 'Ungrouped'); }
+  // line up: same x / z / height as the first one picked; spread: even spaces between the first and last
+  function keepAfter(pairs, label) {
+    if (!pairs.length) { ctx.toast('They are already lined up.'); return; }
+    const moving = new Set(pairs.map(([b]) => key(b[0], b[1], b[2]))), stay = selKeys().filter(k => !moving.has(k)), out = relocate(pairs, label);
+    if (out) selectKeys([...stay, ...out]);
+  }
+  function lineUp(i, label) {
+    const p0 = selBlock(); if (!p0 || !multi.size) return;
+    keepAfter(selBlocks().filter(b => b !== p0).map(b => { const nb = b.slice(); nb[i] = p0[i]; return [b, nb]; }).filter(([b, nb]) => b[i] !== nb[i]), label);
+  }
+  function spread(i, label) {
+    const bl = selBlocks().slice().sort((a, b) => a[i] - b[i]); if (bl.length < 3) { ctx.toast('Select 3 or more things to spread them out.'); return; }
+    const lo = bl[0][i], hi = bl[bl.length - 1][i];
+    keepAfter(bl.map((b, j) => { const nb = b.slice(); nb[i] = Math.round(lo + (hi - lo) * j / (bl.length - 1)); return [b, nb]; }).filter(([b, nb]) => b[i] !== nb[i]), label);
+  }
+  // copy and paste (also between your games, on this device)
+  const CLIP = 'zany.studio.clip';
+  function copySel(cut) {
+    const bl = selBlocks().filter(b => b[3] !== 'spawn'); if (!bl.length) { ctx.toast(selBlocks().length ? 'The ⭐ Start can’t be copied.' : 'Select something to copy.'); return false; }
+    const a = bl[0], data = { at: a.slice(0, 3), blocks: bl.map(b => b.slice()) };
+    try { localStorage.setItem(CLIP, JSON.stringify(data)); } catch {}
+    clip = data;
+    if (cut) { change(() => { for (const b of bl) { world.blocks.splice(find(b[0], b[1], b[2]), 1); delMesh(b[0], b[1], b[2]); } }); log(`Cut ${bl.length} ${bl.length === 1 ? 'thing' : 'things'}`); sel = null; multi.clear(); refreshSel(); insp(); }
+    else { log(`Copied ${bl.length} ${bl.length === 1 ? 'thing' : 'things'} (Ctrl+V to paste)`); ctx.toast(`Copied ${bl.length}. Press Ctrl+V to paste.`); }
+    return true;
+  }
+  function pasteClip() {
+    let data = clip; try { data = JSON.parse(localStorage.getItem(CLIP) || 'null') || clip; } catch {}
+    if (!data || !Array.isArray(data.blocks) || !data.blocks.length) { ctx.toast('Copy something first (Ctrl+C).'); return; }
+    const bl = P().clean({ blocks: data.blocks }).blocks.filter(b => b[3] !== 'spawn'); if (!bl.length) return;
+    const gmap = new Map(); let gn = newGroupId();
+    const ax = Math.round(view.tx), az = Math.round(view.tz), [ox, , oz] = data.at;
+    for (let tr = 0; tr < 40; tr++) {
+      const sx = ax + (tr % 8) * 2, sz = az + Math.floor(tr / 8) * 2;
+      const pairs = bl.map(b => { const nb = b.slice(); nb[0] = b[0] - ox + sx; nb[1] = b[1]; nb[2] = b[2] - oz + sz; return [b, nb]; });
+      if (pairs.some(([, nb]) => find(nb[0], nb[1], nb[2]) >= 0 || nb[1] < 0)) continue;
+      for (const [, nb] of pairs) if (nb[8] && nb[8].g) { if (!gmap.has(nb[8].g)) gmap.set(nb[8].g, gn++); nb[8] = { ...nb[8], g: gmap.get(nb[8].g) }; }
+      const out = relocate(pairs, 'Pasted', true); if (out) selectKeys(out); return;
+    }
+    ctx.toast('No free space here to paste. Move the view and try again.');
+  }
+  function selectAll() { selectKeys(world.blocks.filter(b => !isLocked(b) && !(b[8] && b[8].eh)).map(b => key(b[0], b[1], b[2]))); log(`Selected ${selKeys().length} things`); }
+  function nudge(code) {
+    const c = Math.cos(view.yaw), s = Math.sin(view.yaw), ax = v => Math.abs(v[0]) >= Math.abs(v[1]) ? [Math.sign(v[0]), 0] : [0, Math.sign(v[1])];
+    const r = ax([c, -s]), f = ax([-s, -c]);
+    const d = { ArrowRight: [r[0], 0, r[1]], ArrowLeft: [-r[0], 0, -r[1]], ArrowUp: [f[0], 0, f[1]], ArrowDown: [-f[0], 0, -f[1]], PageUp: [0, 1, 0], PageDown: [0, -1, 0] }[code];
+    if (d && selKeys().length) moveMany(d[0], d[1], d[2], 'Nudged');
+  }
+  function keysSheet() {
+    const K = [['Click', 'Select a thing'], ['Shift + click', 'Add or remove from the selection'], ['Ctrl + drag (or ⬚ Box)', 'Select everything in a box'], ['Ctrl + A', 'Select everything'], ['Ctrl + C / X / V', 'Copy / cut / paste'], ['Ctrl + D', 'Duplicate'], ['Delete', 'Delete what is selected'], ['Ctrl + G / Ctrl + Shift + G', 'Group / ungroup'], ['Alt + arrows, Alt + PgUp/PgDn', 'Nudge the selection one block'], ['1 / 2 / 3', 'Move, turn or size handles'], ['R (Shift + R)', 'Turn 90° (15°)'], ['F', 'Focus on the selection'], ['V / B / P / X', 'Select, build, paint, erase tool'], ['W A S D, Q / E', 'Move the view, down / up'], ['Right-drag or Shift-drag', 'Pan the view'], ['Wheel or pinch', 'Zoom'], ['G', 'Show or hide the grid'], ['Ctrl + Z / Ctrl + Y', 'Undo / redo'], ['Ctrl + S', 'Save'], ['?', 'This list']];
+    const dl = h('dialog', { class: 'confirm st-keys' }, h('h3', { text: '⌨️ Keyboard shortcuts' }), h('div', { class: 'st-keyl' }, ...K.flatMap(([k, d]) => [h('kbd', { text: k }), h('span', { text: d })])), h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
+    dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
+  }
+  // panel for many selected things
+  function inspMany(box, sec, swatches) {
+    const bl = selBlocks(), n = bl.length, grouped = bl.some(b => b[8] && b[8].g), locked = bl.some(isLocked), hid = bl.some(b => b[8] && b[8].eh);
+    const btn = (label, fn, title, id) => h('button', { class: 'st-tb', type: 'button', title: title || '', onclick: fn, ...(id ? { id } : {}) }, label);
+    const rows = [
+      h('div', { class: 'st-ihead' }, h('span', { class: 'st-ico', text: '🧩' }), h('div', {}, h('b', { text: `${n} things selected` }), h('small', { text: 'Shift-click to add or remove. Drag the arrows to move them all.' }))),
+      sec('Color', swatches(null, i => editMany(nb => { nb[4] = i; }, 'Painted'), 'st-mcol')),
+      sec('Material', h('div', { class: 'st-seg', id: 'st-mmat' }, ...MATS.map(([k, nm]) => h('button', { type: 'button', onclick: () => setPrMany('mat', k || undefined, 'Material:') }, nm)))),
+      sec('Line up', h('div', { class: 'st-seg', id: 'st-align' }, btn('⇥ Same X', () => lineUp(0, 'Lined up'), 'Same left-right spot as the first one'), btn('⤓ Same Z', () => lineUp(2, 'Lined up'), 'Same front-back spot as the first one'), btn('⬍ Same height', () => lineUp(1, 'Lined up'), 'Same height as the first one')),
+        h('div', { class: 'st-seg', style: 'margin-top:4px' }, btn('↔ Spread evenly', () => spread(0, 'Spread out'), 'Even spaces left to right'), btn('↕ Spread evenly', () => spread(2, 'Spread out'), 'Even spaces front to back'))),
+      sec('Group', h('div', { class: 'st-seg' }, btn('🔗 Group', groupSel, 'Ctrl+G: click one to pick them all', 'st-group'), btn('⛓️‍💥 Ungroup', ungroupSel, 'Ctrl+Shift+G', 'st-ungroup')), grouped ? h('small', { class: 'st-tip', text: 'Grouped things are picked together.' }) : ''),
+      sec('While building', h('div', { class: 'st-seg' }, btn(locked ? '🔓 Unlock' : '🔒 Lock', () => setPrMany('lk', locked ? undefined : true, locked ? 'Unlocked' : 'Locked'), 'Locked things can’t be clicked in the world'), btn(hid ? '👁 Show' : '🙈 Hide', () => setPrMany('eh', hid ? undefined : true, hid ? 'Showing' : 'Hid while building'), 'Hide them while you build (they still show in the game)'))),
+      h('div', { class: 'st-iacts' }, btn('⧉ Duplicate', dupSel, 'Ctrl+D'), btn('📋 Copy', () => copySel(), 'Ctrl+C'), btn('◎ Focus', focusSel, 'F'), h('button', { class: 'st-tb st-danger', type: 'button', onclick: delSel, title: 'Delete' }, '🗑 Delete all')),
+    ];
+    box.replaceChildren(h('h3', { class: 'st-ph', text: 'Properties' }), ...rows);
+  }
+  function dupMany() {
+    const bl = selBlocks().filter(b => b[3] !== 'spawn'); if (!bl.length) { ctx.toast('A game has one ⭐ Start.'); return; }
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const b of bl) { const E = P().ext(b); x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[0] + E.ex); y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[1] + E.ey); z0 = Math.min(z0, b[2]); z1 = Math.max(z1, b[2] + E.ez); }
+    const gmap = new Map(); let gn = newGroupId();
+    for (const [dx, dy, dz] of [[x1 - x0, 0, 0], [0, 0, z1 - z0], [x0 - x1, 0, 0], [0, 0, z0 - z1], [0, y1 - y0, 0]]) {
+      const pairs = bl.map(b => { const nb = b.slice(); nb[0] += dx; nb[1] += dy; nb[2] += dz; return [b, nb]; });
+      if (pairs.some(([, nb]) => find(nb[0], nb[1], nb[2]) >= 0)) continue;
+      for (const [, nb] of pairs) if (nb[8] && nb[8].g) { if (!gmap.has(nb[8].g)) gmap.set(nb[8].g, gn++); nb[8] = { ...nb[8], g: gmap.get(nb[8].g) }; }
+      const out = relocate(pairs, 'Copied', true); if (out) selectKeys(out); return;
+    }
+    ctx.toast('No free space next to them.');
+  }
   async function act(p, right, force) {
-    if (!p) { if (st.tool === 'select' && !force) setSel(null); return; }
+    if (!p) { if (st.tool === 'select' && !force && !clickShift) setSel(null); return; }
     const tool = right ? 'erase' : force || st.tool;
-    if (tool === 'select') { setSel(p.on ? key(p.on[0], p.on[1], p.on[2]) : null); return; }
+    if (tool === 'select') { const k = p.on && !isLocked(p.on) ? key(p.on[0], p.on[1], p.on[2]) : null; if (clickShift) { if (k) toggleSel(k); } else setSel(k); return; }
     if (tool === 'build' && st.type === 'bot' && !ctx.quiet) {
       const v = await ctx.askText('What does this bot say? (up to 80 letters)', botSay, 'Place bot');
       if (v == null) return; botSay = P().sayText(v) || 'Hi!';
@@ -387,12 +570,14 @@ window.ZanyStudio = (function () {
       });
       log(`Placed ${T()[b[3]].name} (${x}, ${y}, ${z})`);
     } else if (p.on) {
+      if (isLocked(p.on)) { ctx.toast('That is locked 🔒. Unlock it in Properties first.'); return; }
       const [x, y, z] = p.on, i = find(x, y, z); if (i < 0) return;
       if (tool === 'erase') { const name = T()[world.blocks[i][3]].name; change(() => { world.blocks.splice(i, 1); delMesh(x, y, z); }); if (sel === key(x, y, z)) sel = null; log(`Erased ${name} (${x}, ${y}, ${z})`); refreshSel(); insp(); }
       else if (tool === 'paint') { if (world.blocks[i][4] === st.color) return; const nb = world.blocks[i].slice(); nb[4] = st.color; replaceAt(key(x, y, z), nb, 'Painted'); }
     }
   }
   function dupSel() {
+    if (multi.size) return dupMany();
     const b = selBlock(); if (!b) return;
     if (b[3] === 'spawn') { ctx.toast('A game has one ⭐ Start.'); return; }
     if (world.blocks.length >= P().MAX) { ctx.toast(`A world can have up to ${P().MAX} things.`); return; }
@@ -407,11 +592,13 @@ window.ZanyStudio = (function () {
     ctx.toast('No free space next to it.');
   }
   function delSel() {
+    const many = selBlocks(); if (many.length > 1) { change(() => { for (const o of many) { world.blocks.splice(find(o[0], o[1], o[2]), 1); delMesh(o[0], o[1], o[2]); } }); log(`Deleted ${many.length} things`); setSel(null); return; }
     const b = selBlock(); if (!b) return; const i = find(b[0], b[1], b[2]);
     change(() => { world.blocks.splice(i, 1); delMesh(b[0], b[1], b[2]); });
     log(`Deleted ${T()[b[3]].name} (${b[0]}, ${b[1]}, ${b[2]})`); setSel(null);
   }
   function focusSel() {
+    const many = selBlocks(); if (many.length > 1) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const o of many) { const E = P().ext(o); x0 = Math.min(x0, o[0] - 0.5); x1 = Math.max(x1, o[0] - 0.5 + E.ex); y0 = Math.min(y0, o[1]); y1 = Math.max(y1, o[1] + E.ey); z0 = Math.min(z0, o[2] - 0.5); z1 = Math.max(z1, o[2] - 0.5 + E.ez); } view.tx = (x0 + x1) / 2; view.ty = (y0 + y1) / 2; view.tz = (z0 + z1) / 2; view.dist = Math.max(8, Math.min(120, Math.max(x1 - x0, y1 - y0, z1 - z0) * 1.8)); return; }
     const b = selBlock();
     if (!b) { const sp = world.blocks.find(o => o[3] === 'spawn'); view.tx = sp ? sp[0] : 0; view.ty = 0; view.tz = sp ? sp[2] : 0; view.dist = 26; return; }
     const E = P().ext(b); view.tx = E.cx; view.ty = b[1] + E.ey / 2; view.tz = E.cz; view.dist = Math.max(7, Math.max(E.ex, E.ey, E.ez) * 3.2);
@@ -440,7 +627,7 @@ window.ZanyStudio = (function () {
         cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(tx, ty, tz);
         if (gizmo.visible) { const s = Math.max(0.5, cam.position.distanceTo(gizmo.position) * 0.09); gizmo.scale.setScalar(s); if (st.gizmo === 'size') { const b = preview ? preview.userData.block : selBlock(); if (b) { const E = P().ext(b); gz.size.position.set(E.ex / 2 / s, E.ey / 2 / s, E.ez / 2 / s); } } }
         ren.render(scene, cam);
-        if (gizmo.visible || selBox.visible) { ren.autoClear = false; ren.clearDepth(); ren.render(gscene, cam); ren.autoClear = true; }
+        if (gizmo.visible || selBox.visible || multi.size) { ren.autoClear = false; ren.clearDepth(); ren.render(gscene, cam); ren.autoClear = true; }
       }
       raf = requestAnimationFrame(step);
     };
@@ -461,7 +648,7 @@ window.ZanyStudio = (function () {
     const tb = (on, label, title, fn, extra) => h('button', { class: 'st-tb', type: 'button', 'aria-pressed': String(!!on), title, onclick: fn, ...(extra || {}) }, label);
     $('#st-tools').replaceChildren(...[['select', '🖱️ Select', 'Select and change things (V)'], ['build', '🧱 Build', 'Place things (B)'], ['paint', '🎨 Paint', 'Paint things (P)'], ['erase', '🧽 Erase', 'Erase things (X or right-click)']].map(([k, t, ti]) => tb(st.tool === k, t, ti, () => setTool(k))));
     $('#st-gizmo').replaceChildren(...[['move', '✥ Move', 'Move handles (1)'], ['rot', '⟳ Turn', 'Turn handle (2)'], ['size', '⤡ Size', 'Size handles (3)']].map(([k, t, ti]) => tb(st.tool === 'select' && st.gizmo === k, t, ti, () => setGizmo(k))));
-    $('#st-views').replaceChildren(tb(false, '◩ Angle', 'Angled view', () => setView('angle')), tb(false, '⬒ Top', 'Look from above', () => setView('top')), tb(false, '▭ Front', 'Look from the front', () => setView('front')), tb(false, '◎ Focus', 'Look at the selected thing (F)', focusSel), tb(st.grid, '▦ Grid', 'Show the grid (G)', toggleGrid));
+    $('#st-views').replaceChildren(tb(false, '◩ Angle', 'Angled view', () => setView('angle')), tb(false, '⬒ Top', 'Look from above', () => setView('top')), tb(false, '▭ Front', 'Look from the front', () => setView('front')), tb(false, '◎ Focus', 'Look at the selected thing (F)', focusSel), tb(st.grid, '▦ Grid', 'Show the grid (G)', toggleGrid), tb(st.boxMode, '⬚ Box', 'Drag to select many things (or Ctrl+drag)', () => { st.boxMode = !st.boxMode; if (st.tool !== 'select') setTool('select'); else tools(); }, { id: 'st-boxbtn' }), tb(false, '⌨️', 'Keyboard shortcuts (?)', keysSheet, { 'aria-label': 'Keyboard shortcuts', id: 'st-keysbtn' }));
     const GT = P().GAME_TYPES[world.game.type]; $('#st-gtype').textContent = `${GT.icon} ${GT.name}`;
     lib(); count();
   }
@@ -557,6 +744,7 @@ window.ZanyStudio = (function () {
         h('label', { class: 'st-num st-deg' }, h('span', { text: 'Angle °' }), i));
     };
     const tog = (label, on, set, id) => { const i = h('input', { type: 'checkbox', ...(id ? { id } : {}) }); i.checked = on; i.addEventListener('change', () => set(i.checked)); return h('label', { class: 'st-tog' }, i, h('span', { text: label })); };
+    if (b && multi.size) return inspMany(box, sec, swatches);
     if (b) {
       const k0 = key(b[0], b[1], b[2]), t = TT[b[3]], pr = { ...(b[8] || {}) }, sz = Array.isArray(b[7]) ? b[7] : [1, 1, 1];
       const edit = (fn, what) => { const nb = b.slice(); while (nb.length < 9) nb.push(null); fn(nb); replaceAt(k0, nb, what); };
@@ -579,6 +767,7 @@ window.ZanyStudio = (function () {
       if (P().canHide(b[3])) opts.push(tog('Shows in the game', !pr.hide, on => setPr('hide', on ? undefined : true, on ? 'Visible:' : 'Hidden in game:'), 'st-ivis'));
       opts.push(tog('Casts a shadow', !pr.ns, on => setPr('ns', on ? undefined : true, 'Shadow:'), 'st-ishadow'));
       rows.push(sec('In the game', ...opts));
+      rows.push(sec('While building', tog('🔒 Locked (clicks go through it)', !!pr.lk, on => setPr('lk', on || undefined, on ? 'Locked' : 'Unlocked'), 'st-ilock'), tog('🙈 Hidden while building', !!pr.eh, on => setPr('eh', on || undefined, on ? 'Hid while building' : 'Showing'), 'st-ieh')));
 
       if (P().canBh(b[3])) rows.splice(5, 0, behaviorsSec(b, pr, setPr, sec));
       if (b[3] === 'bot') { const ti = h('input', { type: 'text', maxlength: '80', class: 'st-text', 'aria-label': 'What the bot says' }); ti.value = b[6] || ''; ti.addEventListener('change', () => edit(nb => { nb[6] = P().sayText(ti.value) || 'Hi!'; }, 'Bot words:')); rows.push(sec('Bot says', ti)); }
@@ -613,7 +802,7 @@ window.ZanyStudio = (function () {
     const q = ($('#st-hsearch') && $('#st-hsearch').value || '').trim().toLowerCase(), TT = T();
     const rows = world.blocks.filter(b => !q || (TT[b[3]].name + ' ' + b[3]).toLowerCase().includes(q));
     const MAXR = 300;
-    list.replaceChildren(...rows.slice(0, MAXR).map(b => { const k = key(b[0], b[1], b[2]); return h('button', { type: 'button', class: 'st-row', 'aria-pressed': String(sel === k), onclick: () => { if (st.tool !== 'select') setTool('select'); setSel(k); focusSel(); } }, h('span', { 'aria-hidden': 'true', text: TT[b[3]].icon }), h('span', { text: TT[b[3]].name }), h('small', { text: `${b[0]}, ${b[1]}, ${b[2]}` }), b[8] && b[8].hide ? h('small', { class: 'st-flag', text: 'hidden' }) : ''); }));
+    list.replaceChildren(...rows.slice(0, MAXR).map(b => { const k = key(b[0], b[1], b[2]); return h('button', { type: 'button', class: 'st-row', 'aria-pressed': String(sel === k || multi.has(k)), onclick: e => { if (st.tool !== 'select') setTool('select'); if (e.shiftKey) toggleSel(k); else { setSel(k); focusSel(); } } }, h('span', { 'aria-hidden': 'true', text: TT[b[3]].icon }), h('span', { text: TT[b[3]].name }), h('small', { text: `${b[0]}, ${b[1]}, ${b[2]}` }), b[8] && b[8].hide ? h('small', { class: 'st-flag', text: 'hidden' }) : '', b[8] && b[8].eh ? h('small', { class: 'st-flag', text: '🙈' }) : '', b[8] && b[8].lk ? h('small', { class: 'st-flag', text: '🔒' }) : '', b[8] && b[8].g ? h('small', { class: 'st-flag', text: '🔗' + b[8].g }) : ''); }));
     $('#st-hier-more').textContent = rows.length > MAXR ? `Showing ${MAXR} of ${rows.length}. Search to find more.` : `${rows.length} of ${world.blocks.length} things`;
   }
   const logs = [];
@@ -975,7 +1164,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
 
   async function show(c) {
     ctx = c;
-    $('#st-hint').textContent = 'Click to place or select · Drag to turn the camera · Right-drag or Shift-drag to slide · Scroll to zoom · Del deletes · Ctrl+Z undo · Ctrl+D copy · F focus';
+    $('#st-hint').textContent = 'Click to place or select · Drag to turn the camera · Right-drag or Shift-drag to slide · Scroll to zoom · Shift-click picks many · Ctrl-drag box-selects · Del deletes · Ctrl+Z undo · ? all keys';
     $('#v-studio').classList.add('st-loading');
     const three = stage().then(() => true, () => false);
     await Promise.all([load(), C() ? C().load({ ...ctx, home: () => home() }) : null]);
@@ -1014,7 +1203,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     addEventListener('beforeunload', e => { flush(); if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
+  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
     _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },

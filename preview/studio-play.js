@@ -275,6 +275,8 @@
     if (p.nc === true) o.nc = true;
     if (p.hide === true) o.hide = true;
     if (p.ns === true) o.ns = true;
+    // Studio only (the game ignores them): locked, hidden while building, group number
+    if (p.lk === true) o.lk = true; if (p.eh === true) o.eh = true; if (Number.isInteger(p.g) && p.g >= 1 && p.g <= 99999) o.g = p.g;
     const bh = cleanBh(p.bh, t); if (bh) o.bh = bh;
     return Object.keys(o).length ? o : null;
   }
