@@ -346,12 +346,14 @@ window.ZanyStudio = (function () {
         if (multi.size && h.kind === 'move') drag.others = [...multi].map(k => meshes.get(k)).filter(Boolean).map(me => ({ me, p: me.position.clone() }));
         down = null; return;
       }
+      if (e.button === 0 && st.tool === 'terrain' && !e.shiftKey) { strokeStart(pick(e)); down = { terr: true, id: e.pointerId }; return; }
       if (e.button === 0 && st.tool === 'select' && (st.boxMode || e.ctrlKey || e.metaKey || e.altKey)) { boxStart(e); down = null; return; }
       down = { x: e.clientX, y: e.clientY, id: e.pointerId, b: e.button, pan: e.button === 1 || e.button === 2 || e.shiftKey }; moved = false;
     });
     cv.addEventListener('pointermove', e => {
       if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (boxSel) { boxSel.x1 = e.clientX; boxSel.y1 = e.clientY; boxDraw(); return; }
+      if (down && down.terr) { if (down.id === e.pointerId && stroke && performance.now() - stroke.t > 110) { stroke.t = performance.now(); terrBrush(pick(e)); } return; }
       if (pinch && pts.size === 2) {
         const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         view.dist = Math.max(4, Math.min(120, view.dist * pinch.d / Math.max(20, d))); pan(mx - pinch.mx, my - pinch.my); pinch = { d, mx, my }; return;
@@ -379,11 +381,12 @@ window.ZanyStudio = (function () {
         if (moved) { if (down.pan) pan(dx, dy); else { view.yaw -= dx * 0.008; view.pitch = Math.max(0.08, Math.min(1.54, view.pitch + dy * 0.006)); } down.x = e.clientX; down.y = e.clientY; }
         return;
       }
-      if (e.pointerType === 'mouse') { const h = st.tool === 'select' && pickHandle(e); hoverHandle(h); cv.style.cursor = h ? 'grab' : st.tool === 'select' ? 'pointer' : 'crosshair'; showGhost(h ? null : pick(e)); }
+      if (e.pointerType === 'mouse') { const h = st.tool === 'select' && pickHandle(e); hoverHandle(h); cv.style.cursor = h ? 'grab' : st.tool === 'select' ? 'pointer' : 'crosshair'; showGhost(h || st.tool === 'terrain' ? null : pick(e)); }
     });
     const up = e => {
       pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
       if (boxSel) { boxEnd(); return; }
+      if (down && down.terr) { strokeEnd(); down = null; return; }
       if (drag) {
         const d = drag; drag = null; if (d.others) for (const o of d.others) o.me.position.copy(o.p); endPreview();
         if (d.nb && d.step) { if (d.others) moveMany(d.nb[0] - d.b[0], d.nb[1] - d.b[1], d.nb[2] - d.b[2]); else replaceAt(key(d.b[0], d.b[1], d.b[2]), d.nb, { move: 'Moved', rot: 'Turned', size: 'Resized' }[d.h.kind]); }
@@ -418,7 +421,7 @@ window.ZanyStudio = (function () {
     else if (e.altKey && /^(Arrow|Page)/.test(e.code)) nudge(e.code);
     else if (e.code === 'Delete' || e.code === 'Backspace') { if (!selBlock()) return; delSel(); }
     else if (e.code === 'Escape') { setSel(null); if (st.tool !== 'select') setTool('select'); }
-    else if (e.code === 'KeyV') setTool('select'); else if (e.code === 'KeyB') setTool('build'); else if (e.code === 'KeyP') setTool('paint'); else if (e.code === 'KeyX') setTool('erase');
+    else if (e.code === 'KeyV') setTool('select'); else if (e.code === 'KeyB') setTool('build'); else if (e.code === 'KeyP') setTool('paint'); else if (e.code === 'KeyX') setTool('erase'); else if (e.code === 'KeyT') setTool('terrain');
     else if (e.code === 'Digit1') setGizmo('move'); else if (e.code === 'Digit2') setGizmo('rot'); else if (e.code === 'Digit3') setGizmo('size');
     else if (e.code === 'KeyF') focusSel();
     else if (e.code === 'KeyG') toggleGrid();
@@ -686,7 +689,7 @@ window.ZanyStudio = (function () {
     if (d && selKeys().length) moveMany(d[0], d[1], d[2], 'Nudged');
   }
   function keysSheet() {
-    const K = [['Click', 'Select a thing'], ['Shift + click', 'Add or remove from the selection'], ['Ctrl + drag (or ⬚ Box)', 'Select everything in a box'], ['Ctrl + A', 'Select everything'], ['Ctrl + C / X / V', 'Copy / cut / paste'], ['Ctrl + D', 'Duplicate'], ['Delete', 'Delete what is selected'], ['Ctrl + G / Ctrl + Shift + G', 'Group / ungroup'], ['Alt + arrows, Alt + PgUp/PgDn', 'Nudge the selection one block'], ['1 / 2 / 3', 'Move, turn or size handles'], ['R (Shift + R)', 'Turn 90° (15°)'], ['F', 'Focus on the selection'], ['V / B / P / X', 'Select, build, paint, erase tool'], ['W A S D, Q / E', 'Move the view, down / up'], ['Right-drag or Shift-drag', 'Pan the view'], ['Wheel or pinch', 'Zoom'], ['G', 'Show or hide the grid'], ['Ctrl + Z / Ctrl + Y', 'Undo / redo'], ['Ctrl + S', 'Save'], ['?', 'This list']];
+    const K = [['Click', 'Select a thing'], ['Shift + click', 'Add or remove from the selection'], ['Ctrl + drag (or ⬚ Box)', 'Select everything in a box'], ['Ctrl + A', 'Select everything'], ['Ctrl + C / X / V', 'Copy / cut / paste'], ['Ctrl + D', 'Duplicate'], ['Delete', 'Delete what is selected'], ['Ctrl + G / Ctrl + Shift + G', 'Group / ungroup'], ['Alt + arrows, Alt + PgUp/PgDn', 'Nudge the selection one block'], ['1 / 2 / 3', 'Move, turn or size handles'], ['R (Shift + R)', 'Turn 90° (15°)'], ['F', 'Focus on the selection'], ['V / B / P / X / T', 'Select, build, paint, erase, terrain tool'], ['W A S D, Q / E', 'Move the view, down / up'], ['Right-drag or Shift-drag', 'Pan the view'], ['Wheel or pinch', 'Zoom'], ['G', 'Show or hide the grid'], ['Ctrl + Z / Ctrl + Y', 'Undo / redo'], ['Ctrl + S', 'Save'], ['?', 'This list']];
     const dl = h('dialog', { class: 'confirm st-keys' }, h('h3', { text: '⌨️ Keyboard shortcuts' }), h('div', { class: 'st-keyl' }, ...K.flatMap(([k, d]) => [h('kbd', { text: k }), h('span', { text: d })])), h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', onclick: () => dl.close() }, 'Done')));
     dl.addEventListener('close', () => setTimeout(() => dl.remove(), 0)); document.body.append(dl); dl.showModal();
   }
@@ -718,6 +721,52 @@ window.ZanyStudio = (function () {
       const out = relocate(pairs, 'Copied', true); if (out) selectKeys(out); return;
     }
     ctx.toast('No free space next to them.');
+  }
+  // ---------- terrain: shape the ground with a brush (columns of grass, dirt, sand, stone or snow blocks) ----------
+  const TERR = ['grass', 'dirt', 'sand', 'stone', 'snow'];
+  const TB = { mode: 'raise', size: 3, mat: 'grass' };
+  const isTerr = b => TERR.includes(b[3]) && (!Array.isArray(b[7]) || b[7].every(n => n === 1));
+  // the top of each ground column under the brush
+  function colTop(x, z) { let top = -1, tb = null; for (const b of world.blocks) if (b[0] === x && b[2] === z && isTerr(b) && b[1] > top) { top = b[1]; tb = b; } return { h: top + 1, b: tb }; }
+  function brushCols(cx, cz) { const r = TB.size - 1, out = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (dx * dx + dz * dz <= r * r + r) out.push([cx + dx, cz + dz]); return out; }
+  const terrAdd = (x, y, z, t) => { if (find(x, y, z) >= 0 || world.blocks.length >= P().MAX) return false; const b = [x, y, z, t, T()[t].c || 0, 0]; world.blocks.push(b); addMesh(b); return true; };
+  const terrSet = (b, t) => { if (b[3] === t) return; const i = find(b[0], b[1], b[2]); const nb = [b[0], b[1], b[2], t, T()[t].c || 0, 0]; world.blocks[i] = nb; delMesh(b[0], b[1], b[2]); addMesh(nb); };
+  const terrDel = b => { const i = find(b[0], b[1], b[2]); if (i >= 0) { world.blocks.splice(i, 1); delMesh(b[0], b[1], b[2]); } };
+  function raiseCol(x, z) { const { h: hh, b } = colTop(x, z); if (hh > 40) return; if (b && b[3] === 'grass' && TB.mat === 'grass') terrSet(b, 'dirt'); return terrAdd(x, hh, z, TB.mat); }
+  function lowerCol(x, z) { const { b } = colTop(x, z); if (!b) return false; terrDel(b); const n = colTop(x, z).b; if (n && n[3] === 'dirt' && b[3] === 'grass') terrSet(n, 'grass'); return true; }
+  let stroke = null;
+  function terrBrush(p) {
+    if (!p) return; const cx = p.on && isTerr(p.on) ? p.on[0] : p.place[0], cz = p.on && isTerr(p.on) ? p.on[2] : p.place[2];
+    const cols = brushCols(cx, cz), hs = new Map(cols.map(([x, z]) => [x + ',' + z, colTop(x, z).h]));
+    const target = TB.mode === 'flatten' ? (stroke && stroke.flat != null ? stroke.flat : hs.get(cx + ',' + cz)) : null; if (stroke && TB.mode === 'flatten' && stroke.flat == null) stroke.flat = target;
+    let n = 0, full = false;
+    for (const [x, z] of cols) {
+      const hh = hs.get(x + ',' + z);
+      // raise/lower with a slope: the middle goes first, the edges follow, so hills and bowls get round
+      const ch = hs.get(cx + ',' + cz), dist = Math.floor(Math.hypot(x - cx, z - cz));
+      if (TB.mode === 'raise') { if (hh < ch + 1 - dist) { if (raiseCol(x, z)) n++; else if (world.blocks.length >= P().MAX) full = true; } }
+      else if (TB.mode === 'lower') { if (hh > ch - 1 + dist && lowerCol(x, z)) n++; }
+      else if (TB.mode === 'flatten') { if (hh < target) { if (raiseCol(x, z)) n++; } else if (hh > target && lowerCol(x, z)) n++; }
+      else if (TB.mode === 'smooth') {
+        let s = 0, c = 0; for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { s += hs.has((x + ax) + ',' + (z + az)) ? hs.get((x + ax) + ',' + (z + az)) : colTop(x + ax, z + az).h; c++; }
+        const avg = Math.round((s + hh) / (c + 1)); if (avg > hh) { if (raiseCol(x, z)) n++; } else if (avg < hh && lowerCol(x, z)) n++;
+      } else if (TB.mode === 'paint') { const { b } = colTop(x, z); if (b && b[3] !== TB.mat) { terrSet(b, TB.mat); n++; } }
+    }
+    if (full) ctx.toast(`A world can have up to ${P().MAX} things.`);
+    if (n) { dirty = true; count(); autosave(); if (stroke) stroke.n += n; }
+  }
+  function strokeStart(p) { stroke = { before: JSON.stringify(world.blocks), n: 0, flat: null, t: performance.now() }; terrBrush(p); }
+  function strokeEnd() {
+    if (!stroke) return; const s = stroke; stroke = null;
+    if (s.n) { undo.push(s.before); if (undo.length > 60) undo.shift(); redo = []; count(); hierSoon(); log(`Terrain: ${{ raise: 'raised', lower: 'lowered', flatten: 'flattened', smooth: 'smoothed', paint: 'painted' }[TB.mode]} the ground (${s.n} changes)`); }
+  }
+  function terrPanel(sec) {
+    const seg = (id, list, cur, set) => h('div', { class: 'st-seg', id }, ...list.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(cur === k), onclick: () => { set(k); insp(); } }, n)));
+    return [h('div', { class: 'st-ihead' }, h('span', { class: 'st-ico', text: '🏔️' }), h('div', {}, h('b', { text: 'Terrain brush' }), h('small', { text: 'Click or drag on the ground. Each drag is one undo.' }))),
+      sec('Brush', seg('st-tmode', [['raise', '⬆️ Raise'], ['lower', '⬇️ Lower'], ['flatten', '▬ Flatten'], ['smooth', '〰️ Smooth'], ['paint', '🎨 Paint']], TB.mode, k => { TB.mode = k; })),
+      sec('Size', seg('st-tsize', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], TB.size, k => { TB.size = k; })),
+      sec('Ground', seg('st-tmat', TERR.map(k => [k, T()[k].icon + ' ' + T()[k].name]), TB.mat, k => { TB.mat = k; })),
+      h('p', { class: 'st-tip', text: 'Tip: Raise with Grass makes hills (the grass stays on top). Paint Snow on the peaks, Sand by the water.' })];
   }
   async function act(p, right, force) {
     if (!p) { if (st.tool === 'select' && !force && !clickShift) setSel(null); return; }
@@ -813,7 +862,7 @@ window.ZanyStudio = (function () {
   }
   function tools() {
     const tb = (on, label, title, fn, extra) => h('button', { class: 'st-tb', type: 'button', 'aria-pressed': String(!!on), title, onclick: fn, ...(extra || {}) }, label);
-    $('#st-tools').replaceChildren(...[['select', '🖱️ Select', 'Select and change things (V)'], ['build', '🧱 Build', 'Place things (B)'], ['paint', '🎨 Paint', 'Paint things (P)'], ['erase', '🧽 Erase', 'Erase things (X or right-click)']].map(([k, t, ti]) => tb(st.tool === k, t, ti, () => setTool(k))));
+    $('#st-tools').replaceChildren(...[['select', '🖱️ Select', 'Select and change things (V)'], ['build', '🧱 Build', 'Place things (B)'], ['paint', '🎨 Paint', 'Paint things (P)'], ['erase', '🧽 Erase', 'Erase things (X or right-click)'], ['terrain', '🏔️ Terrain', 'Shape the ground: hills, valleys, beaches (T)']].map(([k, t, ti]) => tb(st.tool === k, t, ti, () => setTool(k))));
     $('#st-gizmo').replaceChildren(...[['move', '✥ Move', 'Move handles (1)'], ['rot', '⟳ Turn', 'Turn handle (2)'], ['size', '⤡ Size', 'Size handles (3)']].map(([k, t, ti]) => tb(st.tool === 'select' && st.gizmo === k, t, ti, () => setGizmo(k))));
     $('#st-views').replaceChildren(tb(false, '◩ Angle', 'Angled view', () => setView('angle')), tb(false, '⬒ Top', 'Look from above', () => setView('top')), tb(false, '▭ Front', 'Look from the front', () => setView('front')), tb(false, '◎ Focus', 'Look at the selected thing (F)', focusSel), tb(st.grid, '▦ Grid', 'Show the grid (G)', toggleGrid), tb(st.boxMode, '⬚ Box', 'Drag to select many things (or Ctrl+drag)', () => { st.boxMode = !st.boxMode; if (st.tool !== 'select') setTool('select'); else tools(); }, { id: 'st-boxbtn' }), tb(false, '⌨️', 'Keyboard shortcuts (?)', keysSheet, { 'aria-label': 'Keyboard shortcuts', id: 'st-keysbtn' }));
     const GT = P().GAME_TYPES[world.game.type]; $('#st-gtype').textContent = `${GT.icon} ${GT.name}`;
@@ -952,7 +1001,8 @@ window.ZanyStudio = (function () {
         sec('Turn', turns(st.rot, r => { st.rot = r; ghostKey = ''; insp(); }, 'st-rot', 'st-rotn')),
         sec('Size', h('div', { class: 'st-size', id: 'st-size' }, stepper(0, '↔ Wide'), stepper(1, '↕ Tall'), stepper(2, '⤢ Deep'), h('button', { class: 'st-tb', type: 'button', onclick: () => { st.size = (t.def || [1, 1, 1]).slice(); ghostKey = ''; insp(); } }, '↺ Normal size'))));
       rows.push(sec(st.tool === 'paint' ? 'Paint color' : 'Color', swatches(st.color, i => { st.color = i; ghostKey = ''; insp(); }, 'st-colors')));
-    } else rows.push(h('p', { class: 'st-tip', text: st.tool === 'erase' ? 'Click things to erase them. Undo brings them back.' : 'Click a thing in the world or in the list below to change it. Pick something in the library to build.' }));
+    } else if (st.tool === 'terrain') rows.push(...terrPanel(sec));
+    else rows.push(h('p', { class: 'st-tip', text: st.tool === 'erase' ? 'Click things to erase them. Undo brings them back.' : 'Click a thing in the world or in the list below to change it. Pick something in the library to build.' }));
     const look = (k, v, what) => { world[k] = v; dirty = true; autosave(); resetScene(); insp(); log(what); };
     rows.push(sec('Sky', h('div', { class: 'st-seg', id: 'st-sky' }, ...Object.keys(P().SKY).map(k => h('button', { type: 'button', 'aria-pressed': String(world.sky === k), onclick: () => look('sky', k, 'Sky: ' + k) }, P().SKY_NAMES[k])))),
       sec('Fog', h('div', { class: 'st-seg', id: 'st-fog' }, ...P().FOG_NAMES.map((n, i) => h('button', { type: 'button', 'aria-pressed': String((world.fog == null ? 1 : world.fog) === i), onclick: () => look('fog', i === 1 ? undefined : i, 'Fog: ' + n) }, n)))),
