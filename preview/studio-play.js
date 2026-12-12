@@ -107,6 +107,18 @@
     boat: { name: 'Boat', icon: '🚤', solid: true, group: 'vehicles', def: [2, 1, 4], c: 13, box: [0.85, 0.7, 0.95], tags: 'vehicle water sea' },
     plane: { name: 'Airplane', icon: '✈️', solid: true, group: 'vehicles', def: [6, 2, 6], c: 3, box: [0.95, 0.45, 0.95], tags: 'vehicle aircraft fly sky' },
     rocket: { name: 'Rocket', icon: '🚀', solid: true, group: 'vehicles', def: [2, 6, 2], c: 7, box: [0.6, 1, 0.6], tags: 'space vehicle' },
+    gate: { name: 'Castle gate', icon: '🏰', solid: false, group: 'fantasy', def: [3, 4, 1], c: 14, tags: 'castle door entrance knight' },
+    throne: { name: 'Throne', icon: '👑', solid: true, group: 'fantasy', def: [1, 2, 1], c: 4, box: [0.8, 0.3, 0.7], tags: 'king queen castle seat chair' },
+    banner: { name: 'Banner', icon: '🎌', solid: true, group: 'fantasy', def: [1, 3, 1], c: 7, box: [0.15, 1, 0.15], tags: 'castle flag knight' },
+    cannon: { name: 'Cannon', icon: '💣', solid: true, group: 'fantasy', def: [1, 1, 2], c: 15, box: [0.6, 0.7, 0.9], tags: 'pirate castle ship' },
+    armor: { name: 'Knight statue', icon: '🛡️', solid: true, group: 'fantasy', def: [1, 2, 1], c: 7, box: [0.6, 1, 0.6], tags: 'castle armour sword shield' },
+    cauldron: { name: 'Magic pot', icon: '🧪', solid: true, group: 'fantasy', c: 0, box: [0.8, 0.7, 0.8], tags: 'witch wizard potion cauldron' },
+    portal: { name: 'Portal', icon: '🌀', solid: false, group: 'fantasy', def: [2, 3, 1], c: 5, tags: 'magic teleport gate space' },
+    ufo: { name: 'Flying saucer', icon: '🛸', solid: true, group: 'fantasy', def: [3, 1, 3], c: 2, box: [0.95, 0.7, 0.95], tags: 'ufo alien space ship' },
+    planet: { name: 'Planet', icon: '🪐', solid: true, group: 'fantasy', def: [2, 2, 2], c: 8, box: [0.65, 0.83, 0.65], tags: 'space ring moon star' },
+    satdish: { name: 'Satellite dish', icon: '📡', solid: true, group: 'fantasy', def: [2, 2, 2], c: 7, box: [0.4, 0.5, 0.4], tags: 'space antenna radio' },
+    rover: { name: 'Moon rover', icon: '🤖', solid: true, group: 'fantasy', def: [2, 1, 3], c: 10, box: [0.75, 0.7, 0.8], tags: 'space moon robot vehicle' },
+    moonbase: { name: 'Space dome', icon: '🛖', solid: true, group: 'fantasy', def: [3, 2, 3], c: 3, box: [0.85, 0.7, 0.85], tags: 'space base moon house' },
     dog: { name: 'Dog', icon: '🐕', solid: false, group: 'animals', c: 12, tags: 'pet puppy animal' },
     cat: { name: 'Cat', icon: '🐈', solid: false, group: 'animals', c: 9, tags: 'pet kitten animal' },
     cow: { name: 'Cow', icon: '🐄', solid: true, group: 'animals', def: [1, 1, 2], c: 13, box: [0.8, 0.9, 0.8], tags: 'farm animal' },
@@ -126,7 +138,7 @@
     confetti: { name: 'Confetti', icon: '🎉', solid: false, group: 'fx', fx: 'confetti', c: 6, tags: 'effect party celebrate' },
     snowfall: { name: 'Snow cloud', icon: '🌨️', solid: false, group: 'fx', fx: 'snowfall', c: 13, tags: 'effect snow winter weather' },
   };
-  const GROUPS = [['blocks', '🧱 Blocks'], ['build', '🏠 Buildings'], ['house', '🛋️ House'], ['garden', '🌳 Nature'], ['props', '🏙️ Town'], ['vehicles', '🚗 Vehicles'], ['animals', '🐶 Animals'], ['items', '🪙 Pick-ups'], ['chars', '🧟 Characters'], ['fx', '✨ Effects']];
+  const GROUPS = [['blocks', '🧱 Blocks'], ['build', '🏠 Buildings'], ['house', '🛋️ House'], ['garden', '🌳 Nature'], ['props', '🏙️ Town'], ['vehicles', '🚗 Vehicles'], ['fantasy', '🏰 Castle & Space'], ['animals', '🐶 Animals'], ['items', '🪙 Pick-ups'], ['chars', '🧟 Characters'], ['fx', '✨ Effects']];
   // ---------- sounds and music: all made right here with Web Audio (no sound files to download) ----------
   const SKEY = 'zany.sound';
   const SOUNDS = { pop: '🫧 Pop', coin: '🪙 Coin', jump: '🦘 Boing', bell: '🔔 Bell', power: '⭐ Power-up', win: '🏆 Win', lose: '💀 Lose', hurt: '💢 Ouch', boom: '💥 Boom', laser: '🔫 Laser', door: '🚪 Door', teleport: '🌀 Teleport', magic: '✨ Magic', click: '🔘 Click', splash: '💦 Splash', horn: '📯 Horn' };
@@ -851,6 +863,107 @@
         c(g, 0.3, 0.42, 0.5, DK, 0, 0.35, 0, 16);
         break;
       }
+      // ---- castle & space ----
+      case 'gate': {
+        const st = M(col, { roughness: 0.95, flatShading: true }), dk = M(k.sh(col, 0.7), { roughness: 0.95 });
+        for (const sx of [-1, 1]) { b(g, 0.9, 3.6, 1, st, sx * 1.05, 1.8, 0); b(g, 0.95, 0.12, 1.05, dk, sx * 1.05, 0.06, 0); s(g, 0.08, LIGHT, sx * 0.75, 2.3, 0.56); b(g, 0.06, 0.25, 0.1, WOOD, sx * 0.75, 2.12, 0.53); }
+        b(g, 1.25, 0.6, 1, st, 0, 3.3, 0); b(g, 3, 0.1, 1.06, dk, 0, 3.0, 0);
+        for (const x of [-1.27, -0.63, 0, 0.63, 1.27]) b(g, 0.42, 0.4, 1.02, st, x, 3.8, 0);
+        for (let n = 0; n < 4; n++) { const x = -0.45 + n * 0.3; b(g, 0.05, 0.5, 0.05, DK, x, 2.8, 0); k.k(g, 0.05, 0.14, DK, x, 2.48, 0, 4).rotation.x = PI; }
+        b(g, 1.2, 0.05, 0.05, DK, 0, 2.75, 0);
+        for (const sx of [-1, 1]) b(g, 0.07, 2.9, 0.58, WOOD, sx * 0.62, 1.45, 0.78).rotation.y = sx * 0.25;
+        break;
+      }
+      case 'throne': {
+        const fr = M(col, { roughness: 0.5 }), GOLD = M('#ffd84d', { metalness: 0.6, roughness: 0.3 });
+        b(g, 0.8, 0.45, 0.7, fr, 0, 0.225, 0); b(g, 0.7, 0.1, 0.6, M('#e63946'), 0, 0.5, 0.02); b(g, 0.8, 1.4, 0.12, fr, 0, 1.15, -0.3); b(g, 0.62, 1.05, 0.04, M('#e63946'), 0, 1.1, -0.235);
+        for (const sx of [-1, 1]) { b(g, 0.1, 0.25, 0.7, GOLD, sx * 0.4, 0.6, 0); s(g, 0.06, GOLD, sx * 0.4, 0.74, 0.33); }
+        for (const x of [-0.3, 0, 0.3]) k.k(g, 0.07, x ? 0.18 : 0.26, GOLD, x, x ? 1.94 : 1.98, -0.3, 6);
+        b(g, 0.82, 0.06, 0.14, GOLD, 0, 1.84, -0.3); s(g, 0.07, M('#3fc6d9', { emissive: '#3fc6d9', emissiveIntensity: 0.6 }), 0, 1.58, -0.22);
+        break;
+      }
+      case 'banner': {
+        const GOLD = M('#ffd84d', { metalness: 0.6, roughness: 0.3 }), cl = M(col, { side: k.THREE.DoubleSide });
+        c(g, 0.04, 0.05, 2.95, WOOD, 0, 1.47, -0.1, 8); c(g, 0.03, 0.03, 0.95, WOOD, 0, 2.8, -0.08, 6).rotation.z = PI / 2; s(g, 0.07, GOLD, 0, 3.0, -0.1);
+        b(g, 0.8, 1.5, 0.03, cl, 0, 2.03, -0.06);
+        for (const sx of [-1, 1]) b(g, 0.42, 0.3, 0.03, cl, sx * 0.2, 1.22, -0.06).rotation.z = sx * 0.45;
+        b(g, 0.8, 0.06, 0.04, GOLD, 0, 2.76, -0.05); s(g, 0.16, GOLD, 0, 2.15, -0.04).scale.set(1, 1, 0.2); k.k(g, 0.1, 0.22, GOLD, 0, 2.15, -0.01, 3).rotation.x = PI / 2;
+        break;
+      }
+      case 'cannon': {
+        const mt = M(col, { metalness: 0.5, roughness: 0.4 });
+        const br = c(g, 0.15, 0.22, 1.4, mt, 0, 0.62, 0.15, 16); br.rotation.x = PI / 2 - 0.22; k.t(g, 0.17, 0.04, mt, 0, 0.77, 0.83).rotation.x = -0.22; s(g, 0.2, mt, 0, 0.5, -0.55);
+        b(g, 0.42, 0.28, 1.1, WOOD, 0, 0.32, -0.1);
+        for (const sx of [-1, 1]) { c(g, 0.28, 0.28, 0.07, M('#6b3f1f'), sx * 0.3, 0.28, 0.1, 14).rotation.z = PI / 2; c(g, 0.08, 0.08, 0.08, mt, sx * 0.3, 0.28, 0.1, 8).rotation.z = PI / 2; }
+        for (const [x, y, z] of [[-0.18, 0.1, -0.8], [0.06, 0.1, -0.8], [-0.06, 0.28, -0.8]]) s(g, 0.1, DK, x, y, z);
+        break;
+      }
+      case 'armor': {
+        const MT = M('#c9ced8', { metalness: 0.7, roughness: 0.3 }), MD = M('#8a93a6', { metalness: 0.6, roughness: 0.4 }), cl = M(col);
+        b(g, 0.7, 0.15, 0.7, M('#9aa3b5', { roughness: 0.95 }), 0, 0.075, 0);
+        for (const sx of [-1, 1]) { b(g, 0.14, 0.7, 0.16, MD, sx * 0.11, 0.5, 0); s(g, 0.13, MT, sx * 0.28, 1.38, 0); b(g, 0.11, 0.5, 0.12, MD, sx * 0.31, 1.08, 0); }
+        b(g, 0.45, 0.55, 0.28, MT, 0, 1.13, 0); b(g, 0.46, 0.08, 0.29, cl, 0, 0.9, 0);
+        c(g, 0.15, 0.15, 0.28, MT, 0, 1.6, 0, 14); k.half(g, 0.15, MT, 0, 1.74, 0); b(g, 0.2, 0.03, 0.02, DK, 0, 1.63, 0.15); k.k(g, 0.05, 0.3, cl, 0, 1.98, -0.03, 6);
+        b(g, 0.05, 0.85, 0.025, MT, 0.33, 0.75, 0.16); b(g, 0.24, 0.04, 0.05, M('#ffd84d', { metalness: 0.6 }), 0.33, 1.15, 0.16); b(g, 0.04, 0.16, 0.04, WOOD, 0.33, 1.25, 0.16);
+        b(g, 0.34, 0.46, 0.05, cl, -0.35, 1.02, 0.12); b(g, 0.06, 0.4, 0.06, M('#ffd84d', { metalness: 0.6 }), -0.35, 1.02, 0.15);
+        break;
+      }
+      case 'cauldron': {
+        const pot = M('#2b2f3a', { metalness: 0.4, roughness: 0.5 }), liq = M(col, { emissive: col, emissiveIntensity: 0.8, roughness: 0.3 });
+        s(g, 0.38, pot, 0, 0.38, 0).scale.set(1, 0.8, 1); k.t(g, 0.33, 0.05, pot, 0, 0.6, 0).rotation.x = PI / 2; c(g, 0.31, 0.31, 0.02, liq, 0, 0.6, 0, 18);
+        for (let n = 0; n < 3; n++) { const a = n / 3 * PI * 2; b(g, 0.06, 0.16, 0.06, pot, Math.cos(a) * 0.26, 0.06, Math.sin(a) * 0.26); }
+        for (const [x, z, r] of [[0.1, 0.05, 0.06], [-0.12, -0.08, 0.045], [0.02, -0.15, 0.035]]) s(g, r, liq, x, 0.64, z);
+        break;
+      }
+      case 'portal': {
+        const st = M('#9aa3b5', { flatShading: true, roughness: 0.95 }), glow = M(col, { emissive: col, emissiveIntensity: 1, transparent: true, opacity: 0.7, side: k.THREE.DoubleSide });
+        b(g, 1.9, 0.15, 0.7, st, 0, 0.075, 0);
+        for (let n = 0; n < 12; n++) { const a = n / 12 * PI * 2; i(g, 0.24, st, Math.sin(a) * 0.8, 1.55 + Math.cos(a) * 1.25, 0, 0); }
+        const ov = k.group(g, 0, 1.55, 0); ov.scale.set(1, 1.6, 1); const sw = k.group(ov, 0, 0, 0); g.userData.turn = sw;
+        k.disc(sw, 0.66, 0, glow, 0, 0, 0).rotation.x = 0;
+        const arm = M('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.8 });
+        for (let n = 0; n < 3; n++) { const a = n / 3 * PI * 2; for (let m = 1; m <= 3; m++) s(sw, 0.035 + m * 0.012, arm, Math.cos(a + m * 0.5) * m * 0.17, Math.sin(a + m * 0.5) * m * 0.17, 0.02); }
+        break;
+      }
+      case 'ufo': {
+        const MT = M('#c9ced8', { metalness: 0.7, roughness: 0.25 }), cl = M(col, { emissive: col, emissiveIntensity: 0.7 });
+        s(g, 1, MT, 0, 0.42, 0).scale.set(1.45, 0.2, 1.45); k.half(g, 0.62, M('#9fd8ff', { roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.75 }), 0, 0.5, 0);
+        c(g, 0.55, 0.65, 0.14, cl, 0, 0.24, 0, 20); s(g, 0.18, M('#8ee05a'), 0, 0.62, 0); for (const sx of [-1, 1]) s(g, 0.05, DK, sx * 0.07, 0.68, 0.14);
+        const rl = k.group(g, 0, 0.43, 0); rl.rotation.x = -PI / 2; const rt = k.group(rl, 0, 0, 0); g.userData.turn = rt;
+        for (let n = 0; n < 10; n++) { const a = n / 10 * PI * 2; s(rt, 0.08, n % 2 ? LIGHT : cl, Math.cos(a) * 1.3, Math.sin(a) * 1.3, 0); }
+        break;
+      }
+      case 'planet': {
+        const pl = M(col, { roughness: 0.6 }), dk = M(k.sh(col, 0.75), { roughness: 0.6 });
+        s(g, 0.65, pl, 0, 1, 0); for (const [x, y, z, r] of [[0.3, 1.3, 0.45, 0.16], [-0.45, 0.85, 0.35, 0.12], [0.1, 0.7, -0.55, 0.18]]) s(g, r, dk, x, y, z).scale.set(1, 0.5, 1);
+        const rg = k.t(g, 0.88, 0.07, M('#f5e6c8', { roughness: 0.5 }), 0, 1, 0); rg.rotation.x = PI / 2 - 0.4; rg.scale.z = 0.25;
+        s(g, 0.12, M('#d8dce6'), 0.82, 1.65, 0.25);
+        break;
+      }
+      case 'satdish': {
+        const MT = M('#9aa3b5', { metalness: 0.5, roughness: 0.4 });
+        c(g, 0.32, 0.42, 0.3, MT, 0, 0.15, 0, 14); c(g, 0.07, 0.07, 0.95, MT, 0, 0.75, 0, 8);
+        const dg = k.group(g, 0, 1.25, 0.05); dg.rotation.x = 0.85;
+        k.half(dg, 0.72, M('#f4f6fa', { side: k.THREE.DoubleSide, roughness: 0.4 }), 0, 0, 0).scale.set(1, -0.32, 1);
+        c(dg, 0.015, 0.015, 0.6, DK, 0, 0.3, 0, 6); s(dg, 0.06, M(col, { emissive: col, emissiveIntensity: 0.8 }), 0, 0.6, 0);
+        break;
+      }
+      case 'rover': {
+        const bd = M('#f4f6fa', { roughness: 0.4 }), cl = M(col);
+        b(g, 1.3, 0.32, 2, bd, 0, 0.5, 0); b(g, 1.32, 0.08, 2.02, cl, 0, 0.36, 0);
+        for (const sx of [-1, 1]) for (const z of [-0.75, 0, 0.75]) wheel(sx * 0.75, 0.22, z, 0.22, 0.18);
+        b(g, 1.5, 0.04, 1.1, M('#2a4a9a', { metalness: 0.4, roughness: 0.3 }), 0, 0.72, -0.4); c(g, 0.03, 0.03, 0.25, DK, 0, 0.78, 0.6, 6);
+        b(g, 0.34, 0.14, 0.16, cl, 0, 0.9, 0.62); for (const sx of [-1, 1]) s(g, 0.045, GL, sx * 0.08, 0.9, 0.71);
+        break;
+      }
+      case 'moonbase': {
+        const wh = M('#f4f6fa', { roughness: 0.4 }), cl = M(col), MT = M('#9aa3b5', { metalness: 0.5, roughness: 0.4 });
+        c(g, 1.42, 1.48, 0.16, MT, 0, 0.08, 0, 24); k.half(g, 1.3, wh, 0, 0.14, 0).scale.y = 1.25;
+        for (const a of [-0.9, -0.3, 0.3, 0.9, PI - 0.5, PI + 0.5]) s(g, 0.13, GL, Math.sin(a) * 1.16, 0.9, Math.cos(a) * 1.16).scale.set(1, 1, 0.5);
+        b(g, 0.64, 0.86, 0.5, cl, 0, 0.5, 1.15); b(g, 0.46, 0.72, 0.52, DK, 0, 0.45, 1.16);
+        c(g, 0.02, 0.02, 0.45, DK, 0.45, 1.75, -0.35, 6); s(g, 0.05, TAIL, 0.45, 1.98, -0.35);
+        break;
+      }
       // ---- animals ----
       case 'dog': {
         const fur = M(col), dark = M(k.sh(col, 0.6)), lt = M(k.sh(col, 1.35));
@@ -1038,6 +1151,8 @@
       assetModel(t, kit(THREE, cache, geo), g, col);
       if (g.userData.turn) me.userData.turn = g.userData.turn;
       if (t === 'fountain') addFx(THREE, me, b, 'fountain', 0, 0.47, 0, 0.9);
+      if (t === 'cauldron') addFx(THREE, me, b, 'sparkle', 0, 0.2, 0, 0.45);
+      if (t === 'portal') addFx(THREE, me, b, 'magic', 0, 0.02, 0.1, 0.6);
       if (t === 'campfire') { addFx(THREE, me, b, 'fire', 0, -0.4, 0, 0.75); addFx(THREE, me, b, 'smoke', 0, -0.05, 0, 0.6); }
       return finish(me, b, cache, ed);
     }
