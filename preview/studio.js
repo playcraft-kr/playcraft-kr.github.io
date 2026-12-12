@@ -222,18 +222,18 @@ window.ZanyStudio = (function () {
   };
   function fromStarter(k) { const S = STARTERS[k], t = S.make(); return { ...P().clean({ ...t, name: S.name }), id: uid(), updated: Date.now() }; }
   // a small picture of a world (for the ready-made game cards), drawn one at a time in the background
-  async function worldShots(list, done) {
+  async function worldShots(list, done, W = 320, H = 200) {
     THREE = THREE || await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').catch(() => null); if (!THREE) return;
-    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 200;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     let r; try { r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); } catch { return; }
-    r.setPixelRatio(1); r.setSize(320, 200, false); r.shadowMap.enabled = true;
-    const camS = new THREE.PerspectiveCamera(40, 1.6, 0.1, 600), tc = {}, tg = {};
+    r.setPixelRatio(1); r.setSize(W, H, false); r.shadowMap.enabled = true;
+    const camS = new THREE.PerspectiveCamera(40, W / H, 0.1, 600), tc = {}, tg = {};
     try {
       for (const [k, w] of list) {
         const sc = new THREE.Scene(); P().lights(THREE, sc, w.sky, { fog: 0, dome: false }); sc.background = new THREE.Color(P().SKY[w.sky] ? P().SKY[w.sky].hor : '#8fd3ff');
         const grp = new THREE.Group(); for (const b of w.blocks) if (b[3] !== 'spawn') grp.add(P().makeBlock(THREE, b, tc, tg)); sc.add(grp);
         const bb = new THREE.Box3().setFromObject(grp), c = bb.getCenter(new THREE.Vector3()), rad = Math.max(4, bb.getSize(new THREE.Vector3()).length() / 2);
-        camS.position.set(c.x + rad * 0.9, c.y + rad * 0.75, c.z + rad * 1.05); camS.lookAt(c);
+        const fit = W / H < 1.4 ? 1.25 : 1; camS.position.set(c.x + rad * 0.9 * fit, c.y + rad * 0.75 * fit, c.z + rad * 1.05 * fit); camS.lookAt(c);
         r.render(sc, camS); done(k, cv.toDataURL('image/jpeg', 0.8));
         await new Promise(rs => setTimeout(rs, 0));
       }
@@ -448,7 +448,16 @@ window.ZanyStudio = (function () {
     for (const b of world.blocks) addMesh(b);
     refreshSel();
   }
-  function addMesh(b) { const me = P().makeBlock(THREE, b, cache, geo, true); if (b[8] && b[8].eh) me.visible = false; scene.add(me); meshes.set(key(b[0], b[1], b[2]), me); }
+  // a little icon over things that have behaviors (only while building)
+  const badgeTex = {};
+  function badge(b, me) {
+    const list = b[8] && b[8].bh; if (!list || !list.length) return;
+    const icons = list.map(x => (P().BEHAVIORS[x.k] || {}).icon || '').join(''), k = icons;
+    if (!badgeTex[k]) { const c = document.createElement('canvas'); c.width = 64 * Math.min(4, list.length); c.height = 64; const x = c.getContext('2d'); if (!x) return; x.fillStyle = 'rgba(23,21,58,.72)'; x.beginPath(); x.roundRect ? x.roundRect(2, 6, c.width - 4, 52, 24) : x.rect(2, 6, c.width - 4, 52); x.fill(); x.font = '38px system-ui, sans-serif'; x.textBaseline = 'middle'; list.slice(0, 4).forEach((o, i) => x.fillText((P().BEHAVIORS[o.k] || {}).icon || '?', 10 + i * 64, 34)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; badgeTex[k] = { t, n: Math.min(4, list.length) }; }
+    const T0 = badgeTex[k], sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T0.t, depthTest: false, transparent: true })), E = P().ext(b);
+    sp.scale.set(0.8 * T0.n / E.sx, 0.8 / E.sy, 1); sp.position.y = 0.5 + 0.6 / E.sy; sp.renderOrder = 8; sp.raycast = () => {}; sp.userData.badge = true; me.add(sp);
+  }
+  function addMesh(b) { const me = P().makeBlock(THREE, b, cache, geo, true); badge(b, me); if (b[8] && b[8].eh) me.visible = false; scene.add(me); meshes.set(key(b[0], b[1], b[2]), me); }
   function delMesh(x, y, z) { const k = key(x, y, z), me = meshes.get(k); if (me) { scene.remove(me); meshes.delete(k); } }
   // the see-through copy of what you are about to place
   function ghostModel(b) {
@@ -1314,7 +1323,8 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   function readyToSend() {
     const t = world.game.type, has = k => world.blocks.some(b => b[3] === k);
     if (!has('spawn')) return 'A game needs a ⭐ Start.';
-    if ((t === 'obby' || t === 'adventure' || t === 'race') && !has('goal')) return 'This game needs a 🏁 Finish.';
+    const winBh = world.blocks.some(b => b[8] && b[8].bh && b[8].bh.some(x => x.k === 'win'));
+    if ((t === 'obby' || t === 'adventure' || t === 'race') && !has('goal') && !winBh && !world.game.sgoal && !(world.game.tlimit && world.game.tmode === 'win')) return 'This game needs a 🏁 Finish (or a 🏆 Win zone behavior, or a score to win).';
     if (t === 'race' && !has('check')) return 'A race needs at least one 🚩 Checkpoint.';
     if (t === 'fight' && !world.blocks.some(b => b[3] === 'zombie' || b[3] === 'fighter')) return 'A fighting game needs fighters or zombies.';
     if (t === 'action' && !world.blocks.some(b => b[3] === 'spawner' || b[3] === 'zombie' || b[3] === 'fighter')) return 'An action game needs 🌀 enemy portals or enemies.';
@@ -1323,7 +1333,9 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   async function publish() {
     const why = readyToSend(); if (why) { ctx.toast(why); return; }
     await save(true);
-    ctx.handOff({ title: world.name, html: await gameHtml() });
+    let cover = null; await worldShots([['cover', P().clean(world)]], (k, url) => { cover = url; }, 600, 450);
+    const blob = cover ? await (await fetch(cover)).blob().catch(() => null) : null;
+    ctx.handOff({ title: world.name, html: await gameHtml(), cover: blob });
   }
 
   async function show(c) {
@@ -1367,7 +1379,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     addEventListener('beforeunload', e => { flush(); if (dirty && !$('#v-studio').hidden) { e.preventDefault(); e.returnValue = ''; } });
   }
-  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
+  return { show: c => { wire(); return show(c); }, hide, _echo: t => echoDo(t), _home: () => home(), _code: t => codeGame(t), _state: () => ({ world, worlds, st, player, net, sel, multi: [...multi], undo: undo.length, redo: redo.length }), _act: (p, r) => act(p, r), _html: () => gameHtml(), _open: i => open(worlds[i]), _cover: async () => { let u = null; await worldShots([['c', P().clean(world)]], (k, x) => { u = x; }, 600, 450); return u; }, _ready: () => readyToSend(), _starters: () => Object.keys(STARTERS), _starter: async k => { const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); return w; }, _new: async t => { const w = fromTemplate(t, 'QA ' + t); worlds.unshift(w); await persist(true); open(w); return w; }, _thumbs: () => thumbs.size,
     // QA: where a world point, or a handle's tip, is on the screen
     _angles: () => [...meshes.values()].map(o => [o.userData.block.slice(0, 4).join(), +o.rotation.x.toFixed(4), +o.rotation.y.toFixed(4), +o.rotation.z.toFixed(4)]),
     _screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam), r = ren.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
