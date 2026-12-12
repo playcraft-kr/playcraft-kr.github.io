@@ -1055,3 +1055,14 @@ body.gc-float .gc-body{overflow:hidden;flex:1;min-height:0}
   #st-play:not([hidden]){position:fixed;inset:0;z-index:85;background:#000;display:flex;flex-direction:column}#st-play .st-bar{margin:0;padding:6px 8px;background:#17153a}#st-play .st-bar .note{color:#fff}
   #st-play .st-play-stage{flex:1;height:auto;border-radius:0;border:0}
 }
+/* Studio: touch pad for the selected thing (phones and tablets) */
+.st-tpad{position:absolute;left:8px;bottom:8px;display:flex;gap:8px;align-items:flex-end;z-index:5;pointer-events:none}
+.st-tpad[hidden]{display:none}
+.st-tpad>div{pointer-events:auto;background:#171a25cc;border-radius:14px;padding:6px;box-shadow:0 4px 14px #0005;backdrop-filter:blur(4px)}
+.st-tp-arrows{display:grid;grid-template-columns:repeat(3,44px);grid-auto-rows:44px;gap:4px}
+.st-tp-col{display:grid;grid-auto-rows:44px;gap:4px}
+.st-tpad .st-tb{width:44px;height:44px;min-width:0;padding:0;font-size:20px;border-radius:10px;background:#2a2f40;color:#fff;touch-action:manipulation}
+.st-tpad .st-tb:active{background:#4a5170;transform:scale(.94)}
+.st-tpad .st-tb:disabled{opacity:.35}
+.st-tpad #st-tp-del{background:#5a2330}
+.st-view:has(.st-tpad:not([hidden])) .st-hint{display:none}
