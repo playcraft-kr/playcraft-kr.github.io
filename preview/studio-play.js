@@ -1655,7 +1655,7 @@ void main(){
     const css = document.createElement('style');
     css.textContent = `.zp-host{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}.zp-canvas{display:block;width:100%;height:100%;outline:0}
 .zp-hud{position:absolute;inset:0;pointer-events:none;font:800 18px system-ui,sans-serif;color:#fff;text-shadow:0 2px 3px #0008}
-.zp-top{position:absolute;top:10px;left:12px;right:200px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.zp-top span:not(:empty){background:#0005;border-radius:99px;padding:4px 12px}.zp-top span:empty{display:none}
+.zp-top{position:absolute;top:10px;left:12px;right:370px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.zp-top span:not(:empty){background:#0005;border-radius:99px;padding:4px 12px}.zp-top span:empty{display:none}
 .zp-msg{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;font-size:30px;background:linear-gradient(180deg,#2a2466f2,#17153af2);border:3px solid #fff3;border-radius:24px;padding:18px 28px 20px;display:none;pointer-events:auto;min-width:260px;max-width:min(92%,460px);box-shadow:0 14px 40px #0008;animation:zpPop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes zpPop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
 .zp-msg .zp-ico{font-size:64px;line-height:1;filter:drop-shadow(0 4px 6px #0006)}.zp-msg.win .zp-ico{animation:zpBob 1.2s ease-in-out infinite}@keyframes zpBob{50%{transform:translateY(-8px) rotate(-6deg)}}
@@ -1673,6 +1673,7 @@ void main(){
 .zp-intro{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;white-space:nowrap}.zp-intro.on{animation:zpIntro 3s ease-out forwards}.zp-intro b{display:block;font:900 40px system-ui;letter-spacing:.01em}.zp-intro span{display:inline-block;margin-top:6px;font:800 17px system-ui;background:#0006;border-radius:99px;padding:5px 14px}
 @keyframes zpIntro{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
 .zp-tools{position:absolute;top:10px;right:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:auto}
+@media (max-width:760px){.zp-top{top:56px;right:12px}.zp-tools button{padding:7px 10px}}
 .zp-tools button{font:800 15px system-ui;border:0;border-radius:99px;padding:7px 13px;background:#0006;color:#fff;cursor:pointer}
 .zp-tools button[aria-pressed=true]{background:#ffd84d;color:#17153a}
 .zp-set{position:absolute;top:44px;right:0;background:#17153ae6;border-radius:14px;padding:10px 14px;font-size:14px;white-space:nowrap}.zp-set input{display:block;width:180px;margin-top:6px}

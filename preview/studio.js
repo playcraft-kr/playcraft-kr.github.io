@@ -230,8 +230,8 @@ window.ZanyStudio = (function () {
       b.push(q(-1, 1, 14, 'soccer', 13, 2, [3, 2, 1]), q(-1, 1, -16, 'soccer', 13, 0, [3, 2, 1]), q(0, 1, -1, 'ball', 13));
       for (const [x, z] of [[-9, -17], [8, -17], [-9, 16], [8, 16]]) b.push(q(x, 1, z, 'streetlight', 14));
       for (let z = -16; z < 16; z += 4) b.push(q(-10, 1, z, 'bench', 12, 1), q(9, 1, z + 2, 'bench', 12, 3));
-      // the coach asks a question; the right answer gives 2 points
-      b.push(q(3, 1, -20, 'block', 7, 0, [1, 2, 1], { tex: 'stripes', ...bh({ k: 'ask', text: 'Which part of your body kicks the ball?', a1: 'My foot!', r1: 'Yes! Here are bonus points.', d1: 'points', a2: 'My ear', r2: 'Hmm, try again!', d2: 'asks again', ch: 1 }) }));
+      // the coach asks a question
+      b.push(q(3, 1, -20, 'block', 7, 0, [1, 2, 1], { tex: 'stripes', ...bh({ k: 'ask', text: 'Which part of your body kicks the ball?', a1: 'My foot!', r1: 'Yes! Now kick 5 goals!', d1: 'nothing', a2: 'My ear', r2: 'Hmm, try again!', d2: 'asks again', ch: 1 }) }));
       // go-karts you can drive (E), and a bus to drive around
       b.push(q(14, 1, -18, 'car', 4, 0, [2, 2, 4], bh({ k: 'drive', s: 7 })), q(17, 1, -18, 'car', 7, 0, [2, 2, 4], bh({ k: 'drive', s: 5 })), q(14, 1, -8, 'bus', 6, 1, [3, 3, 7]));
       for (const [x, z] of [[13, -2], [15, -2], [17, -2], [19, -2]]) b.push(q(x, 1, z, 'cone', 8));
