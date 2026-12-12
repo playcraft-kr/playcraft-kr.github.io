@@ -1037,21 +1037,27 @@ async function playGameInner() {
     }
     warned = false; coinTimer = setInterval(secondTick, 1000); showCoins(); refreshLeft();
   }
+  csStop(); pgStop();
+  const game = current, saved = game.community ? await pgLoad(game.slug) : (await csBefore(game.slug), null);
+  if (current !== game) return;   // the player left while the save was loading
   const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove());
   let f;
   if (current.community) {
     f = h('iframe', { sandbox: 'allow-scripts allow-pointer-lock', allow: 'autoplay; gamepad', title: current.title });
+    pgLive = { slug: current.slug, frame: f, keys: Object.assign({}, saved.keys), t: saved.t, dirty: false, cache: pgCacheKey(current.slug), uid: csUid() };
     const loadGame = (tries = 0) => fetch(current.fileUrl, { cache: tries ? 'reload' : 'no-cache' })
       .then(r => { if (!r.ok) throw new Error('file ' + r.status); return r.text(); })
       .then(html => {
-        let page = SANDBOX_SHIM + avatarShim() + html;
-        try { const on = onlineShim(html); if (on) page = SANDBOX_SHIM + avatarShim() + on + overloadMaps(html); } catch (e) { console.warn('online extras skipped', e); }
+        const shim = pgShim(saved.keys);
+        let page = shim + avatarShim() + html;
+        try { const on = onlineShim(html); if (on) page = shim + avatarShim() + on + overloadMaps(html); } catch (e) { console.warn('online extras skipped', e); }
         f.srcdoc = page;
         try { remixOffer(html); } catch (e) {}
       })
       .catch(e => { console.error('game load', e); if (tries < 1) return loadGame(tries + 1); toast('We couldn’t load this game. Try again. (' + String(e && e.message || e).slice(0, 40) + ')'); });
     loadGame();
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
+  if (!current.community) csStart(current.slug);
   $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
   if (SMALL()) setFull(true);   // phones: open the game full screen, like other game sites
@@ -1070,6 +1076,124 @@ function fitFrame() {
   f.style.top = top + 'px'; f.style.left = '0';
 }
 new ResizeObserver(fitFrame).observe(document.querySelector('#stage'));
+/* ---------- progress saved to the account (not for quick minigames) ----------
+   Site games keep their progress in this browser (localStorage). For the bigger games the site copies those keys
+   to the player's account (game_saves row 'ls-<slug>') and puts them back on another computer. Game files are not touched.
+   Player-made games run in a sandbox with no storage of their own: their storage is handed in at start and every
+   change comes back here by message, then is kept in this browser and in the account (row 'pg-<slug>'). */
+const CS_KEYS = {
+  'black-hole': ['bhs_save', 'bhs_set'], 'doctor-beat': ['drbeat_v4'], 'blue-sea-fishing': ['calm-lake-3d'],
+  'click-clack-rush': ['keycapEscape.v1'], 'voidbound': ['voidbound_save_v1'], 'starheir': ['cosmic-accretion-v10', 'cosmic-accretion-meta'],
+  'deep-space-miner': ['dsm_save_v5'], 'echoes-of-the-unknown': ['echoes.save.v1', 'echoes.settings.v1'], 'planet-maker': ['planet_*']
+};
+const CS_MAX = 1024 * 1024, PG_MAX_KEYS = 500;
+const csMeta = {
+  get(slug) { try { return JSON.parse(localStorage.getItem('zc.cs.' + slug)) || null; } catch { return null; } },
+  set(slug, m) { try { localStorage.setItem('zc.cs.' + slug, JSON.stringify(m)); } catch {} }
+};
+function csHash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) | 0; return h + ':' + str.length; }
+function csRead(slug) {   // the game's own keys, as stored now in this browser
+  const out = {};
+  for (const k of CS_KEYS[slug] || []) {
+    if (k.endsWith('*')) { const pre = k.slice(0, -1); for (let i = 0; i < localStorage.length; i++) { const kk = localStorage.key(i); if (kk && kk.startsWith(pre) && !kk.endsWith('.bak')) out[kk] = localStorage.getItem(kk); } }
+    else { const v = localStorage.getItem(k); if (v != null) out[k] = v; }
+  }
+  return out;
+}
+function csWrite(slug, keys, backupOld) {
+  const old = csRead(slug);
+  try {
+    if (backupOld) for (const [k, v] of Object.entries(old)) localStorage.setItem(k + '.bak', v);
+    for (const k of Object.keys(old)) if (!(k in keys)) localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(keys)) if (typeof v === 'string') localStorage.setItem(k, v);
+  } catch (e) { console.warn('cloud save: could not restore', e); }
+}
+let csLive = null;   // { slug, timer }
+const csTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
+// Before the game opens: bring the account's copy in if it is newer than what this browser has.
+async function csBefore(slug) {
+  if (!CS_KEYS[slug] || !signedIn() || !ACC.loadSave) return;
+  let row; try { row = await csTimeout(ACC.loadSave('ls-' + slug), 3000); } catch { return; }
+  if (row === undefined) return;   // too slow: play with this browser's copy, it will be sent later
+  const cloud = row && row.data && row.data.keys && typeof row.data.keys === 'object' ? row.data : null;
+  const uid = csUid(); let local = csRead(slug), lstr = JSON.stringify(local), meta = csMeta.get(slug);
+  if (meta && meta.u && meta.u !== uid) {   // another account played this game on this computer: keep theirs aside as .bak
+    if (cloud) { csWrite(slug, cloud.keys, true); csMeta.set(slug, { u: uid, t: +cloud.t || 0, h: csHash(JSON.stringify(csRead(slug))) }); }
+    else { csWrite(slug, {}, true); csMeta.set(slug, { u: uid, t: 0, h: csHash('{}') }); }
+    return;
+  }
+  if (!cloud) return;
+  const cstr = JSON.stringify(cloud.keys);
+  if (cstr === lstr) { csMeta.set(slug, { u: uid, t: +cloud.t || 0, h: csHash(lstr) }); return; }
+  const localEmpty = !Object.keys(local).length;
+  const localChanged = !meta || meta.h !== csHash(lstr);          // played here since the last copy
+  const cloudChanged = !meta || (+cloud.t || 0) !== meta.t;       // played somewhere else since the last copy
+  let useCloud;
+  if (localEmpty) useCloud = true;
+  else if (!meta) useCloud = true;                 // first time on this computer: the account wins, this browser's copy is kept as .bak
+  else if (cloudChanged && !localChanged) useCloud = true;
+  else useCloud = false;                           // this computer has newer play (or both changed): keep it, keep the account's copy as .bak
+  if (useCloud) { csWrite(slug, cloud.keys, !localEmpty); csMeta.set(slug, { u: uid, t: +cloud.t || 0, h: csHash(JSON.stringify(csRead(slug))) }); }
+  else if (cloudChanged) { try { for (const [k, v] of Object.entries(cloud.keys)) if (typeof v === 'string') localStorage.setItem(k + '.bak', v); } catch {} }
+}
+async function csPush(slug) {
+  if (!CS_KEYS[slug] || !signedIn() || !ACC.writeSave) return;
+  const uid = csUid(), keys = csRead(slug), str = JSON.stringify(keys), h = csHash(str), meta = csMeta.get(slug);
+  if (meta && meta.u && meta.u !== uid) return;   // not this account's copy
+  if (meta && meta.h === h) return;
+  if (!Object.keys(keys).length) return;
+  if (str.length > CS_MAX) { console.warn('cloud save: ' + slug + ' is too big to copy to the account (' + str.length + ' bytes)'); return; }
+  const t = Date.now();
+  try { await ACC.writeSave('ls-' + slug, { v: 1, t, keys }); csMeta.set(slug, { u: uid, t, h }); } catch (e) { console.warn('cloud save: not sent', e && e.message); }
+}
+function csStart(slug) { csStop(); if (!CS_KEYS[slug] || !signedIn()) return; csLive = { slug, timer: setInterval(() => csPush(slug), 20000) }; }
+function csStop() { if (!csLive) return; clearInterval(csLive.timer); const s = csLive.slug; csLive = null; csPush(s); }
+
+// Player-made games: the sandbox's storage, kept here.
+let pgLive = null;   // { slug, frame, keys, t, dirty, saveT, pushT }
+const csUid = () => (signedIn() && ACC.user && ACC.user.id) || '';
+const pgCacheKey = slug => 'zc.pg.' + (csUid() || 'guest') + '.' + slug;   // each account (and guests) keeps its own copy on a shared computer
+function pgLocal(slug) { try { const d = JSON.parse(localStorage.getItem(pgCacheKey(slug))); return d && d.keys && typeof d.keys === 'object' ? d : null; } catch { return null; } }
+async function pgLoad(slug) {
+  const local = pgLocal(slug); let cloud = null;
+  if (signedIn() && ACC.loadSave) { try { const row = await csTimeout(ACC.loadSave('pg-' + slug), 3000); cloud = row && row.data && row.data.keys && typeof row.data.keys === 'object' ? row.data : null; } catch {} }
+  const pick = cloud && (!local || (+cloud.t || 0) >= (+local.t || 0)) ? cloud : local;
+  return pick ? { keys: pick.keys, t: +pick.t || 0 } : { keys: {}, t: 0 };
+}
+function pgShim(keys) {   // the sandbox's storage: starts with the saved keys and sends every change to the site
+  const init = JSON.stringify(keys || {}).replace(/</g, '\\u003c');
+  return '<script>(function(){var m=' + init + ';function send(o){try{parent.postMessage(Object.assign({type:"zc:ls"},o),"*")}catch(e){}}' +
+    'function mk(p){var d={};return{getItem:function(k){k=String(k);var o=p?m:d;return Object.prototype.hasOwnProperty.call(o,k)?o[k]:null},' +
+    'setItem:function(k,v){k=String(k);v=String(v);if(p){if(m[k]===v)return;m[k]=v;send({op:"set",k:k,v:v})}else d[k]=v},' +
+    'removeItem:function(k){k=String(k);if(p){if(!(k in m))return;delete m[k];send({op:"del",k:k})}else delete d[k]},' +
+    'clear:function(){if(p){m={};send({op:"clear"})}else d={}},key:function(i){return Object.keys(p?m:d)[i]||null},get length(){return Object.keys(p?m:d).length}}}' +
+    'try{window.localStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"localStorage",{value:mk(true)});Object.defineProperty(window,"sessionStorage",{value:mk(false)})}catch(_){}}})();<\/script>';
+}
+function pgSaveLocal() { if (!pgLive) return; const str = JSON.stringify({ t: pgLive.t, keys: pgLive.keys }); if (str.length > CS_MAX) return; try { localStorage.setItem(pgLive.cache, str); } catch {} }
+async function pgPush(live) {
+  live = live || pgLive; if (!live || !live.dirty || !live.uid || live.uid !== csUid() || !ACC.writeSave) return;
+  const str = JSON.stringify(live.keys); if (str.length > CS_MAX) { console.warn('cloud save: this game keeps too much to copy to the account'); return; }
+  live.dirty = false;
+  try { await ACC.writeSave('pg-' + live.slug, { v: 1, t: live.t, keys: live.keys }); } catch (e) { live.dirty = true; console.warn('cloud save: not sent', e && e.message); }
+}
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.type !== 'zc:ls' || !pgLive || !pgLive.frame || e.source !== pgLive.frame.contentWindow) return;
+  const K = pgLive.keys;
+  if (d.op === 'set') {
+    if (typeof d.k !== 'string' || typeof d.v !== 'string' || d.k.length > 200) return;
+    if (!(d.k in K) && Object.keys(K).length >= PG_MAX_KEYS) return;
+    K[d.k] = d.v;
+  } else if (d.op === 'del') { if (typeof d.k !== 'string') return; delete K[d.k]; }
+  else if (d.op === 'clear') { for (const k of Object.keys(K)) delete K[k]; }
+  else return;
+  pgLive.t = Date.now(); pgLive.dirty = true;
+  clearTimeout(pgLive.saveT); pgLive.saveT = setTimeout(pgSaveLocal, 800);
+  clearTimeout(pgLive.pushT); pgLive.pushT = setTimeout(() => pgPush(), 8000);
+});
+function pgStop() { if (!pgLive) return; const live = pgLive; clearTimeout(live.saveT); clearTimeout(live.pushT); pgSaveLocal(); pgLive = null; pgPush(live); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (csLive) csPush(csLive.slug); if (pgLive) { pgSaveLocal(); pgPush(); } });
+addEventListener('pagehide', () => { if (csLive) csPush(csLive.slug); if (pgLive) { pgSaveLocal(); pgPush(); } });
+
 // Player-made games can't use the site's storage inside the sandbox, so give them a temporary one.
 const SANDBOX_SHIM = '<script>(function(){var m={};var s={getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}};try{window.localStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(_){}}})();<\/script>';
 // Player games can't read the site's storage, so hand them the player's avatar (only allowed choices, see avatar.js)
@@ -1108,7 +1232,7 @@ addEventListener('message', async e => {
   try { friends = (await ACC.friendsList()).filter(x => x.status === 'accepted').map(x => ({ id: x.id, name: x.nickname || 'Friend' })); } catch { /* friends not turned on yet */ }
   send({ type: 'zanycade:friends', friends });
 });
-function stopGame() { stopCoinTimer(); endSession(); guestStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
+function stopGame() { stopCoinTimer(); endSession(); guestStop(); csStop(); pgStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
 // "Big screen": the game fills the browser window, with a slim bar ABOVE the game (never on top of it).
 // We don't use the browser's own full screen, because there Esc both frees the mouse and exits full screen.
 // Here Esc belongs to the game only.
