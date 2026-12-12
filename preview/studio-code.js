@@ -386,6 +386,13 @@ function myCode(game) {
   const CON = '<script>(function(){function s(k,a){try{parent.postMessage({zc:1,k:k,m:[].map.call(a,function(x){try{return x&&typeof x=="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ").slice(0,300)},"*")}catch(e){}}["log","info","warn","error"].forEach(function(k){var o=console[k];console[k]=function(){s(k,arguments);return o.apply(console,arguments)}});addEventListener("error",function(e){s("error",[(e.message||"Error")+(e.lineno?" (line "+e.lineno+")":"")])});addEventListener("unhandledrejection",function(e){s("error",["Promise: "+(e.reason&&e.reason.message||e.reason)])});document.addEventListener("securitypolicyviolation",function(e){s("warn",["Blocked "+(e.blockedURI||"something")+": games made here can’t use the internet."])});addEventListener("load",function(){s("ready",[""])});addEventListener("message",function(e){if(!e.data||e.data.zsnap!==1||window.__zsnapOwn)return;try{var c=[].slice.call(document.querySelectorAll("canvas")).sort(function(a,b){return b.width*b.height-a.width*a.height})[0];if(c)parent.postMessage({zsnap:2,url:c.toDataURL("image/jpeg",0.8)},"*")}catch(_){}})})();<\/script>';
   const avatarTag = () => { try { return window.ZanyAvatar ? '<script>window.ZANY_AVATAR=' + JSON.stringify(window.ZanyAvatar.local()).replace(/</g, '\\u003c') + ';<\/script>' : ''; } catch { return ''; } };
   // put the files together into one HTML file; map[] says which file each line came from
+  // ▶ Try on an Engine API card: run the game once with the example added (my-code.js is not changed), and start playing
+  let tryCode = null;
+  async function tryEx(code) {
+    if (!cur || !isEngine(cur)) return; tryCode = code; try { await run(); } finally { tryCode = null; }
+    const f = $('#cd-frame'); if (f) f.addEventListener('load', () => setTimeout(() => { try { f.contentWindow.postMessage({ zplay: 1 }, '*'); } catch {} }, 600), { once: true });
+    log('🧪 Trying the example (not saved). Like it? Press Insert to keep it in my-code.js.', 'info');
+  }
   async function bundle(p) {
     p = p || cur; const files = new Map((p.files || []).map(f => [f.n, f])), idx = p.code;
     for (const f of files.values()) if (f.lib) await loadLib(f.n);
@@ -396,7 +403,8 @@ function myCode(game) {
       const nm = (m[2] || m[4] || '').replace(/^\.\//, ''), f = files.get(nm);
       if (!f || (m[4] && !/rel\s*=\s*["']?stylesheet/i.test(m[0]))) continue;
       pieces.push({ text: idx.slice(last, m.index), file: 'index.html', from: lineAt(last) });
-      const body = (f.lib ? libText[f.n] : f.c) || '', css = !!m[4];
+      let body = (f.lib ? libText[f.n] : f.c) || ''; const css = !!m[4];
+      if (tryCode && nm === 'my-code.js') { const e = body.lastIndexOf('}'); body = e > 0 ? body.slice(0, e) + '\n  // ▶ trying an example (not saved)\n  ' + tryCode.replace(/\n/g, '\n  ') + '\n' + body.slice(e) : body; }
       // data-zfile names your own files inside the finished game, so a published Echo game can be remixed back into Studio
       pieces.push({ text: css ? '<style>' : '<script' + (m[1] + m[3]).replace(/\s+/g, ' ').replace(/\s+$/, '') + (f.lib ? '' : ' data-zfile="' + nm.replace(/[^\w.-]/g, '') + '"') + '>', file: 'index.html', from: lineAt(m.index) });
       pieces.push({ text: css ? body.replace(/<\/style/gi, '<\\/style') : body.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'), file: nm, from: 1 });
@@ -596,7 +604,7 @@ Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow
   function drawer(which) {
     const d = $('#cd-drawer'); if (!which || (!d.hidden && d.dataset.w === which)) { d.hidden = true; return; }
     d.hidden = false; d.dataset.w = which; const eng = isEngine(cur), body = [];
-    const card = ([t, c, note]) => h('div', { class: 'cd-snip' }, h('div', { class: 'cd-snh' }, h('b', { text: t }), h('button', { type: 'button', class: 'st-tb cd-sm', onclick: () => insert(c) }, 'Insert')), note ? h('small', { text: note }) : null, h('pre', { text: c }));
+    const card = ([t, c, note, live]) => h('div', { class: 'cd-snip' }, h('div', { class: 'cd-snh' }, h('b', { text: t }), live ? h('button', { type: 'button', class: 'st-tb cd-sm cd-try', title: 'Run the game with this example (not saved)', onclick: () => tryEx(c) }, '▶ Try') : null, h('button', { type: 'button', class: 'st-tb cd-sm', onclick: () => insert(c) }, 'Insert')), note ? h('small', { text: note }) : null, h('pre', { text: c }));
     if (which === 'help') {
       if (eng) {
         body.push(h('h4', { text: '🎮 Your 3D game' }), h('p', { text: 'recipe.json holds the choices (map, enemies, boss…). Echo changes only that file, or you can change it yourself. my-code.js is for your own code: it gets "game" and can listen for things that happen.' }));
@@ -605,7 +613,7 @@ Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow
         // 🧩 Engine API: made from the "// @api" lines inside zany-engine.js, so it always matches the engine
         const apiBox = h('div', { class: 'cd-api' }, h('small', { text: 'Loading…' })); body.push(h('h4', { text: '🧩 Engine API (what game can do)' }), apiBox);
         loadLib('engine.js').then(() => { const rows = (libText['engine.js'] || '').split('\n').map(l => /^\s*\/\/ @api (.+?) \| (.+?) \| (.+)$/.exec(l)).filter(Boolean);
-          apiBox.replaceChildren(...(rows.length ? rows.map(m => card([m[1], m[3].replace(/; /g, ';\n').replace(/\{ /g, '{\n  ').replace(/ \}\);?$/, '\n});'), m[2]])) : [h('small', { text: 'Couldn’t read the engine. Check the internet and open Help again.' })])); }).catch(() => apiBox.replaceChildren(h('small', { text: 'Couldn’t read the engine.' })));
+          apiBox.replaceChildren(...(rows.length ? rows.map(m => card([m[1], m[3].replace(/; /g, ';\n').replace(/\{ /g, '{\n  ').replace(/ \}\);?$/, '\n});'), m[2], true])) : [h('small', { text: 'Couldn’t read the engine. Check the internet and open Help again.' })])); }).catch(() => apiBox.replaceChildren(h('small', { text: 'Couldn’t read the engine.' })));
         body.push(h('h4', { text: '📖 Quick list' }), h('pre', { class: 'cd-ref', text: "game.on('start' | 'update' | 'kill' | 'win' | 'lose' | 'hurt' |\n        'shoot' | 'wave' | 'level' | 'boss' | 'spawn' | 'pickup' |\n        'checkpoint' | 'build', fn)\ngame.say(text, seconds)\ngame.box(x, y, z, w, h, d, color)     a solid box\ngame.sprite(emoji, x, y, z, size)     a picture\ngame.burst(x, y, z, color, count)     sparkles\ngame.shake(0.5)  game.sound('coin')\ngame.score  game.kills  game.level  game.R (recipe)\ngame.spawnEnemy({ x, z, boss })\ngame.addPickup('heart' | 'shield' | 'speed' | 'double', x, z)\ngame.player()  game.enemies()  game.win()  game.lose()\ngame.THREE  game.scene  game.camera   (for three.js experts)" }));
       }
       body.push(h('h4', { text: eng ? '🧩 Code for any game' : '🧩 Code to start from' }), ...SNIP2D.map(card));
@@ -746,5 +754,5 @@ Recipe keys: genre blaster|obby|racer|defense|space, map city|forest|desert|snow
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 
   return { load, list: () => projs, create, open, close, del, copy, flush, isOpen: () => !!cur, MAXP, isEngine,
-    _state: () => ({ cur, vers: vers.length, whys: vers.map(v => v.why), logs: logs.slice(), running, busy, projs, readyAt, tab, errMarks }), _send: send, _run: run, _tab: showTab, _bundle: () => bundle(), _tidy: tidy, _find: q => { openFind(true); $('#cd-fq').value = q; find.q = q; findAll(true); return find.hits.length; }, _insert: insert, _drawer: drawer, _snap: snap, _jump: jump };
+    _state: () => ({ cur, vers: vers.length, whys: vers.map(v => v.why), logs: logs.slice(), running, busy, projs, readyAt, tab, errMarks }), _send: send, _run: run, _tab: showTab, _bundle: () => bundle(), _tidy: tidy, _find: q => { openFind(true); $('#cd-fq').value = q; find.q = q; findAll(true); return find.hits.length; }, _insert: insert, _drawer: drawer, _snap: snap, _try: tryEx, _jump: jump };
 })();

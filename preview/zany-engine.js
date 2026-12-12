@@ -703,7 +703,7 @@ function start(THREE, recipe, mine) {
     return o.toDataURL('image/jpeg', 0.86);
   }
   G.cover = coverURL;
-  addEventListener('message', function (e) { if (e.data && e.data.zsnap === 1) { try { parent.postMessage({ zsnap: 2, url: coverURL() }, '*'); } catch (er) {} } });
+  addEventListener('message', function (e) { if (e.data && e.data.zplay === 1 && (G.state === 'title' || G.state === 'over' || G.state === 'won')) { stopPreview(); closeScreen(); begin(); return; } if (e.data && e.data.zsnap === 1) { try { parent.postMessage({ zsnap: 2, url: coverURL() }, '*'); } catch (er) {} } });
   window.game = G;
   return G;
 }
