@@ -845,8 +845,8 @@ const G3 = [
   ['blaster', /battle|\bwar\b|zombie|survival|survive|waves?\b|horde|arena|배틀|전투|전쟁|좀비|생존|서바이벌|웨이브|아레나/i, false]
 ];
 const SPECIFIC_2D = ['snake', 'blocks', 'ttt', 'memory', 'clicker', 'guess', 'flappy', 'breakout', 'hockey', 'fighter', 'dodge'];
-const MAP3 = [['city', /\b(?:city|town|street|downtown)|도시|마을|거리|시내/i], ['forest', /\b(?:forest|jungle|woods|trees?\b)|숲|정글|나무/i], ['desert', /\b(?:desert|sand|cactus)|사막|모래|선인장/i],
-  ['snow', /\b(?:snow|winter|ice\b|icy|frozen|arctic|christmas)|눈\s*(?:나라|맵|세상|덮인|오는)|눈밭|겨울|얼음|북극|크리스마스/i], ['moon', /\b(?:moon|mars|planet|space(?!\s*ship)|galaxy|alien\s*world)|달\s*(?:나라|맵|위|에서)|달나라|화성|행성|우주(?!선)/i],
+const MAP3 = [['city', /\b(?:city|town|street|downtown)|도시|마을|거리|시내/i], ['forest', /\b(?:forest|jungle|woods)|숲|정글/i], ['desert', /\b(?:desert|sand|cactus)|사막|모래|선인장/i],
+  ['snow', /\b(?:snow(?!\s*m[ae]n)|winter|ice\b|icy|frozen|arctic|christmas)|눈\s*(?:나라|맵|세상|덮인|오는)|눈밭|겨울|얼음|북극|크리스마스/i], ['moon', /\b(?:moon|mars|planet|space(?!\s*ship)|galaxy|alien\s*world)|달\s*(?:나라|맵|위|에서)|달나라|화성|행성|우주(?!선)/i],
   ['castle', /\b(?:castle|medieval|kingdom|knights?\b)|성(?:\s|$|에|으로|맵|안)|중세|왕국|기사/i], ['beach', /\b(?:beach|island|ocean|sea\b|tropical)|해변|섬|바다|바닷가/i],
   ['lava', /\b(?:lava|volcano|fire\s*(?:map|world|land))|용암|화산|불\s*(?:나라|맵)/i], ['candy', /\b(?:candy|sweets?\b|sugar|cake|dessert)|사탕|과자|달콤|케이크|디저트/i]];
 const ENEMY3 = [['zombie', /zombie|좀비/i], ['robot', /robot|droid|로봇/i], ['alien', /alien|ufo|martian|외계인|외계/i], ['slime', /slime|blob|슬라임/i], ['ghost', /ghost|spooky|유령|귀신/i],
@@ -864,7 +864,7 @@ function numNear(t, re) { // a number right before a word: "3 levels", "three le
 function genre3(t) { for (const [g, re, strong] of G3) if (re.test(t)) return { genre: g, strong }; return null; }
 function defaults3(g) {
   const r = { v: 1, genre: g, title: '', lang: 'en', map: 'city', time: 'day', look: 'normal', color: '#3fc6d9', view: 'third', enemy: 'robot', enemyIQ: 1, enemyCount: 1, difficulty: 2, speed: 1,
-    levels: 3, boss: true, bots: 0, lives: 3, doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1 };
+    levels: 3, boss: true, bots: 0, lives: 3, doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1, size: 2 };
   if (g === 'obby') Object.assign(r, { map: 'candy', boss: false, enemyCount: 0 });
   if (g === 'racer') Object.assign(r, { map: 'forest', boss: false });
   if (g === 'defense') Object.assign(r, { map: 'forest', enemy: 'slime', lives: 20, money: 160 });
@@ -881,7 +881,7 @@ function title3(r) {
 // read every choice a sentence asks for. Returns { set: {...}, said: [labels] }
 function read3(t, r) {
   const K = isKo(t), set = {}, said = [], S = (ko, en) => said.push(K ? ko : en), no = /\b(?:no|without|remove|delete|get rid of|turn off|switch off|less|alone)\b|\boff\b|없애|빼|지워|끄|꺼|없이|제거|혼자/i.test(t);
-  for (const [m, re] of MAP3) if (re.test(t) && !(m === 'moon' && /space\s*shoot|우주선/i.test(t)) && !(m === 'forest' && /\btree\b|나무/i.test(t) && r.genre)) { set.map = m; S(NAMES3.map.ko[m] + ' 맵', NAMES3.map.en[m] + ' map'); break; }
+  for (const [m, re] of MAP3) if (re.test(t) && !(m === 'moon' && /space\s*shoot|우주선/i.test(t))) { set.map = m; S(NAMES3.map.ko[m] + ' 맵', NAMES3.map.en[m] + ' map'); break; }
   if (/\bnight|dark\b|midnight|밤|어두|한밤/i.test(t)) { set.time = 'night'; S('밤 🌙', 'night 🌙'); }
   else if (/sunset|evening|dusk|노을|저녁|해질/i.test(t)) { set.time = 'sunset'; S('노을 🌇', 'sunset 🌇'); }
   else if (/\b(?:day|daytime|morning|sunny)\b|낮|아침|밝게|해가/i.test(t)) { set.time = 'day'; S('낮 ☀️', 'daytime ☀️'); }
@@ -947,6 +947,26 @@ function read3(t, r) {
   else if (/\beasier\b|\beasy\b|simpler|쉽게|더\s*쉽|쉬운/i.test(t)) { set.difficulty = Math.max(1, (r.difficulty || 2) - 1); S('더 쉽게', 'easier'); }
   if (/\bfaster\b|speed\s*(?:it\s*)?up|too\s*slow|빠르게|빨리|더\s*빨|너무\s*느려/i.test(t)) { set.speed = Math.min(2.5, Math.round((r.speed || 1) * 1.25 * 100) / 100); S('더 빠르게 ⚡ (' + Math.round(set.speed * 100) + '%)', 'faster ⚡ (' + Math.round(set.speed * 100) + '%)'); }
   else if (/\bslower\b|slow\s*(?:it\s*)?down|too\s*fast|느리게|천천히|너무\s*빨라/i.test(t)) { set.speed = Math.max(0.4, Math.round((r.speed || 1) / 1.25 * 100) / 100); S('더 느리게 (' + Math.round(set.speed * 100) + '%)', 'slower (' + Math.round(set.speed * 100) + '%)'); }
+  if (/\b(?:bigger|huge|giant|larger|longer)\s*(?:map|world|arena|course|track|level)?|\bmake\s*it\s*(?:big|long)\b|(?:맵|세상|코스|트랙|경기장)\s*(?:을|를)?\s*(?:더\s*)?(?:크게|넓게|길게)|더\s*(?:크게|넓게)|엄청\s*크게|길게\s*해/i.test(t) && !/boss|enem|player|ship|kart|보스|적|플레이어/i.test(t) && !(r.genre === 'racer' && /laps?|race\b|바퀴/i.test(t))) { set.size = Math.min(3, (r.size || 2) + 1); S(set.size === 3 ? '아주 큰 맵 🗺️' : '보통 크기 맵', set.size === 3 ? 'a big map 🗺️' : 'a normal-size map'); }
+  else if (/\b(?:smaller|tiny|shorter)\s*(?:map|world|arena|course|track|level)?|\bmake\s*it\s*(?:small|short)\b|(?:맵|세상|코스|트랙|경기장)\s*(?:을|를)?\s*(?:더\s*)?(?:작게|좁게|짧게)|더\s*(?:작게|짧게)|(?:작게|짧게)\s*해/i.test(t) && !/boss|enem|player|ship|kart|time|보스|적|플레이어|시간/i.test(t)) { set.size = Math.max(1, (r.size || 2) - 1); S(set.size === 1 ? '작은 맵' : '보통 크기 맵', set.size === 1 ? 'a small map' : 'a normal-size map'); }
+  // extras: "add 5 trees", "put 3 hearts", "나무 5그루 넣어줘", "바위 다 지워"
+  if (r.genre === 'blaster') {
+    const XW = [['tree', /\btrees?\b|(?<!소)나무/i], ['pine', /\bpines?\b|소나무/i], ['rock', /\brocks?\b|\bboulders?\b|바위|(?<![가-힣])돌(?![가-힣])/i], ['crystal', /crystals?|gems?|수정|보석/i], ['palm', /palms?|야자/i], ['cactus', /cactus|cacti|선인장/i],
+      ['lamp', /lamps?|street\s*lights?|가로등/i], ['snowman', /snow\s*m[ae]n|눈사람/i], ['lollipop', /lollipops?|막대\s*사탕/i], ['gumdrop', /gumdrops?|jell(?:y|ies)|젤리/i], ['tower', /towers?|(?<![가-힣])탑/i], ['building', /buildings?|houses?|빌딩|건물|집/i],
+      ['heart', /hearts?|하트/i], ['shield', /shields?|방패|보호막/i], ['fast', /speed\s*boosts?|boosts?|부스트/i], ['dbl', /double\s*damage|파워\s*업\s*2배|두\s*배\s*공격/i]];
+    const KOX = { tree: '나무', pine: '소나무', rock: '바위', crystal: '수정', palm: '야자수', cactus: '선인장', lamp: '가로등', snowman: '눈사람', lollipop: '막대사탕', gumdrop: '젤리', tower: '탑', building: '건물', heart: '하트', shield: '방패', fast: '스피드 부스트', dbl: '두 배 공격' };
+    const add = /\b(?:add|put|place|plant|give|spawn|more|scatter)\b|넣어|놓아|추가|심어|더\s|많이/i.test(t) || /\d/.test(t);
+    for (const [k, re] of XW) {
+      if (!re.test(t)) continue;
+      if (k === 'heart' && /lives|목숨/i.test(t)) continue;
+      const ex = Object.assign({}, r.extras || {});
+      if (no) { delete ex[k]; set.extras = ex; S(KOX[k] + ' 지움', 'removed the extra ' + k + 's'); break; }
+      if (!add) continue;
+      let n = numNear(t, re.source.replace(/\(\?<![^)]*\)/g, '').replace(/\\b/g, '') + '|그루|개|마리|채') ; if (n == null) n = /\ba\b|\ban\b|하나|한\s/i.test(t) ? 1 : 5;
+      ex[k] = Math.max(1, Math.min(30, (ex[k] || 0) + n)); set.extras = ex;
+      S(KOX[k] + ' ' + n + '개 더 ✨', n + ' more ' + (k === 'fast' ? 'speed boost' : k === 'dbl' ? 'double damage' : k) + (n > 1 ? (k === 'cactus' ? '' : 's') : '') + ' ✨'); break;
+    }
+  }
   const col = findColor(t); if (col && /colou?r|make\s*it|paint|player|ship|kart|car|색|으로|로\s*해|바꿔/i.test(t)) { set.color = col; S('색 🎨', 'color 🎨'); }
   return { set, said };
 }

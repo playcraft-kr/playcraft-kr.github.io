@@ -9,12 +9,14 @@ var VERSION = 1;
 
 // ---------------------------------------------------------------- recipe
 var GENRES = ['blaster', 'obby', 'racer', 'defense', 'space'];
+// things a recipe can add to a blaster arena: "extras": { "tree": 5, "heart": 2 }
+var EXTRAS = ['tree', 'pine', 'rock', 'crystal', 'palm', 'cactus', 'lamp', 'snowman', 'lollipop', 'gumdrop', 'tower', 'building', 'heart', 'shield', 'fast', 'dbl'];
 var MAPS = ['city', 'forest', 'desert', 'snow', 'moon', 'castle', 'beach', 'lava', 'candy'];
 var ENEMIES = ['robot', 'zombie', 'alien', 'slime', 'ghost', 'skeleton', 'dino', 'spider', 'bots'];
 function defaults(g) {
   var r = { v: 1, genre: g || 'blaster', title: 'My Game', lang: 'en', map: 'city', time: 'day', look: 'normal', color: '#3fc6d9',
     view: 'third', enemy: 'robot', enemyIQ: 1, enemyCount: 1, difficulty: 2, speed: 1, levels: 3, boss: true, bots: 0, lives: 3,
-    doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1 };
+    doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1, size: 2 };
   if (r.genre === 'obby') { r.map = 'candy'; r.boss = false; r.enemyCount = 0; r.levels = 3; }
   if (r.genre === 'racer') { r.map = 'forest'; r.levels = 3; r.boss = false; }
   if (r.genre === 'defense') { r.map = 'forest'; r.enemy = 'slime'; r.levels = 3; r.lives = 20; r.money = 160; }
@@ -32,8 +34,9 @@ function fixRecipe(x) {
   var cl = function (v, a, b) { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : a; };
   r.enemyIQ = Math.round(cl(r.enemyIQ, 1, 3)); r.enemyCount = cl(r.enemyCount, 0, 4); r.difficulty = Math.round(cl(r.difficulty, 1, 3));
   r.speed = cl(r.speed, 0.4, 2.5); r.levels = Math.round(cl(r.levels, 0, 10)); r.bots = Math.round(cl(r.bots, 0, 6)); r.lives = Math.round(cl(r.lives, 1, 99));
-  r.laps = Math.round(cl(r.laps, 1, 9)); r.rivals = Math.round(cl(r.rivals, 0, 7)); r.timer = Math.round(cl(r.timer, 0, 3600)); r.gravity = cl(r.gravity, 0.3, 2);
+  r.laps = Math.round(cl(r.laps, 1, 9)); r.rivals = Math.round(cl(r.rivals, 0, 7)); r.timer = Math.round(cl(r.timer, 0, 3600)); r.gravity = cl(r.gravity, 0.3, 2); r.size = Math.round(cl(r.size, 1, 3));
   if (r.money != null) r.money = Math.round(cl(r.money, 50, 5000));
+  if (x.extras && typeof x.extras === 'object' && !Array.isArray(x.extras)) { r.extras = {}; for (var ek in x.extras) if (EXTRAS.indexOf(ek) >= 0) { var ev = Math.round(cl(x.extras[ek], 0, 30)); if (ev) r.extras[ek] = ev; } }
   r.title = String(r.title).slice(0, 40); r.lang = r.lang === 'ko' ? 'ko' : 'en';
   return r;
 }
@@ -679,7 +682,7 @@ function heroMode(c, kind) {
   var THREE = c.THREE, G = c.G, R = c.R, L = c.L, K = c.K, scene = c.scene, cam = c.cam;
   var BL = kind === 'blaster', armed = BL || R.armed;
   var M = { view: BL ? R.view : 'third', shiftLock: true, player: null };
-  var objs = [], enemies = [], bullets = [], ebullets = [], pickups = [], bots = [], timers = [];
+  var objs = [], enemies = [], bullets = [], ebullets = [], pickups = [], bots = [], timers = [], extraPicks = [];
   var P = null, yaw = 0, pitch = 0.25, camD = 7.5, wave = 0, waveLeft = 0, waveTimer = 0, between = 0, bossE = null, level = 1, lives = R.lives;
   var course = null, deaths = 0, coins = 0, runT = 0;
   var hudHp = c.el('div', 'ze-bar', '<i style="width:100%"></i>'), hudRow = c.el('div', 'ze-row'), hudW = c.el('div', 'ze-row');
@@ -688,7 +691,7 @@ function heroMode(c, kind) {
   var mapC = c.el('canvas', 'ze-map'); mapC.width = mapC.height = 150; if (BL) c.ui.appendChild(mapC); var mctx = mapC.getContext('2d');
   var hint = c.el('div', 'ze-hint'); c.ui.appendChild(hint); hint.style.display = 'none';
   if (BL && R.view === 'first') hint.textContent = L.clickLock;
-  var arena = 70; // half size of the blaster arena
+  var arena = [0, 50, 70, 95][R.size] || 70; // half size of the blaster arena (recipe size 1 to 3)
   var grav = 30 * R.gravity;
   function track(o) { objs.push(o); return o; }
   // touch buttons
@@ -696,6 +699,7 @@ function heroMode(c, kind) {
 
   // ---------- the world ----------
   function buildArena() {
+    extraPicks = [];
     var rnd = c.rng(level * 977 + R.map.length * 31);
     track(makeGround(c, arena * 2 + 120, 0, 0));
     // walls around the edge (low and friendly), and cover blocks
@@ -716,12 +720,21 @@ function heroMode(c, kind) {
     // jump platforms for fun
     for (var q = 0; q < 6; q++) { var px = (rnd() - 0.5) * arena * 1.4, pz = (rnd() - 0.5) * arena * 1.4; if (Math.hypot(px, pz) < 14) continue;
       for (var s = 0; s < 3; s++) { var st = c.mesh(c.BOX, c.mat(c.PAL.props[1 % c.PAL.props.length]), px + s * 3, 0.8 + s * 1.4, pz, 2.6, 0.5, 2.6); track(st); c.addSolid(st); } }
+    // extras from the recipe ("add 5 trees", "put 3 hearts")
+    var ex = R.extras || {};
+    for (var ek in ex) for (var ei = 0, tries = 0; ei < ex[ek] && tries < 200; tries++) {
+      var ex_ = (rnd() - 0.5) * arena * 1.6, ez = (rnd() - 0.5) * arena * 1.6; if (Math.hypot(ex_, ez) < 10) continue; ei++;
+      if (ek === 'heart' || ek === 'shield' || ek === 'fast' || ek === 'dbl') { extraPicks.push([ek, ex_, ez]); continue; }
+      var xp = modelProp(c, ek, ex_, ez, 1 + rnd() * 0.4, rnd); track(xp.g);
+      if (xp.solid) { var xb = new THREE.Mesh(c.BOX); xb.visible = false; xb.position.set(ex_, xp.solid[1] / 2, ez); xb.scale.set(xp.solid[0] * 2, xp.solid[1], xp.solid[0] * 2); scene.add(xb); track(xb); c.addSolid(xb); }
+    }
+    extraPicks.forEach(function (q) { var pk = dropPickup({ x: q[1], z: q[2] }, q[0]); pk.life = Infinity; });
     if (R.map === 'lava' || R.map === 'beach') { var liq = c.mesh(c.BOX, c.liquidMat(R.map === 'lava' ? 'lava' : 'water', arena * 2 + 400), 0, -0.2, 0, arena * 2 + 400, 0.2, arena * 2 + 400); liq.position.y = -0.25; track(liq); }
   }
 
   // obby: a course of platforms
   function buildCourse() {
-    var rnd = c.rng(level * 7919 + 13), segs = 16 + level * 8 + (R.difficulty - 1) * 4, z = 0, x = 0, y = 0, list = [], checks = [], coinsL = [];
+    var rnd = c.rng(level * 7919 + 13), segs = Math.round((16 + level * 8 + (R.difficulty - 1) * 4) * [0, 0.6, 1, 1.5][R.size]), z = 0, x = 0, y = 0, list = [], checks = [], coinsL = [];
     var below = c.mesh(c.BOX, ({ lava: 1, candy: 1, beach: 1, snow: 1 })[R.map] ? c.liquidMat(R.map === 'beach' ? 'water' : R.map === 'snow' ? 'ice' : R.map, 2000) : c.mat('#2b2f45', { opacity: 0.9 }), 0, -6, 0, 2000, 1, 2000); track(below);
     below.castShadow = false;
     var colors = c.PAL.props;
@@ -995,7 +1008,7 @@ function heroMode(c, kind) {
     var g = new THREE.Group(); g.position.set(p.x, 1.2, p.z); scene.add(g);
     var isW = WEAPONS[k]; c.mesh(isW ? c.BOX : c.ICO, c.mat(PK[k][1], { glow: 1, gi: 0.8 }), 0, 0, 0, isW ? 0.9 : 1, isW ? 0.9 : 1, isW ? 0.9 : 1, g);
     var ring = c.mesh(c.CYL, c.mat(PK[k][1], { glow: 1, gi: 0.5, opacity: 0.35 }), 0, -1.1, 0, 2.2, 0.06, 2.2, g); ring.castShadow = false;
-    pickups.push({ mesh: g, pos: g.position, k: k, life: 22, t: 0 });
+    var pk = { mesh: g, pos: g.position, k: k, life: 22, t: 0 }; pickups.push(pk); return pk;
   }
   function stepPickups(dt) {
     for (var i = pickups.length - 1; i >= 0; i--) {
@@ -1216,7 +1229,7 @@ MODES.racer = function (c) {
   function add(o) { objs.push(o); return o; }
   function buildTrack() {
     var rnd = c.rng(level * 4243 + 7), n = 9 + level, pts = [];
-    for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = 110 + (rnd() - 0.5) * (70 + level * 12); pts.push(new THREE.Vector3(Math.cos(a) * r * 1.2, 0, Math.sin(a) * r)); }
+    for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = (110 + (rnd() - 0.5) * (70 + level * 12)) * [0, 0.72, 1, 1.35][R.size]; pts.push(new THREE.Vector3(Math.cos(a) * r * 1.2, 0, Math.sin(a) * r)); }
     var curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5), N = 600, P = curve.getSpacedPoints(N), W = 15;
     var tan = [], nor = [];
     for (var j = 0; j < N; j++) { var t = P[(j + 1) % N].clone().sub(P[j]).normalize(); tan.push(t); nor.push(new THREE.Vector3(-t.z, 0, t.x)); }
