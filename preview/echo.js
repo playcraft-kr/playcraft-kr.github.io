@@ -1127,6 +1127,8 @@ function read3(t, r) {
       if (/\band\b|하고|랑|그리고|,/.test(t)) continue; break;
     }
   }
+  if (r.genre === 'obby') { const cs = /zig\s*-?\s*zag|지그재그/i.test(t) ? 'zigzag' : /spiral|\btower\b|climb(?:ing)?\s*(?:up|course)|나선|탑\s*(?:코스|오르기)|올라가는\s*코스/i.test(t) ? 'tower' : /roof\s*tops?|buildings?\s*(?:jump|course)|지붕|옥상|빌딩\s*(?:점프|코스)/i.test(t) ? 'rooftops' : /classic|normal\s*course|basic\s*course|기본\s*코스/i.test(t) ? 'classic' : null;
+    if (cs) { set.course = cs; S({ zigzag: '지그재그 코스 ↔️', tower: '나선 탑 코스 🌀', rooftops: '지붕 점프 코스 🏙️', classic: '기본 코스' }[cs], { zigzag: 'zigzag course ↔️', tower: 'spiral tower course 🌀', rooftops: 'rooftop course 🏙️', classic: 'classic course' }[cs]); } }
   const col = findColor(t); if (col && /colou?r|make\s*it|paint|player|ship|kart|car|색|으로|로\s*해|바꿔/i.test(t)) { set.color = col; S('색 🎨', 'color 🎨'); }
   return { set, said, note };
 }
