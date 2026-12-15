@@ -1103,7 +1103,36 @@ dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9
 @keyframes coinBump{40%{transform:scale(1.14)}}
 .badge.lock{background:rgba(20,15,51,.82);color:#ffe27a;box-shadow:0 0 0 2px #fff;display:inline-flex;align-items:center;gap:4px}
 .badge.lock .coin-ic{width:14px;height:14px;border-width:1px}.badge.lock .coin-ic::after{font-size:7px}
-.card.is-locked .art img,.card.is-locked .art .ph{filter:saturate(.55) brightness(.92)}
+/* games you don't have yet: no color at all (request #231); they fill with color when you unlock them */
+.card{transition:filter .9s ease}
+.card.is-locked{filter:grayscale(1)}
+.card.is-locked .art img,.card.is-locked .art .ph{filter:brightness(.9) contrast(1.05)}
+.card.is-locked .art{outline:none;box-shadow:var(--shadow)}
+.card.is-locked .art::after{content:"🔒 Unlock"}
+.card.is-locked .t,.card.is-locked .by,.card.is-locked .s,.card.is-locked .plays,.card.is-locked .whatsnew{color:#6b6b6b}
+.start{transition:filter .9s ease}
+.start.is-locked{filter:grayscale(1)}
+.coin-pop{position:fixed;z-index:10001;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#fff8dc;border:2px solid #ffd23f;color:#7a4a00;font-weight:900;font-size:18px;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.18);animation:coinPop 1.6s ease-out forwards}
+.coin-pop.minus{background:#fff;border-color:#ccc;color:#555}
+.coin-pop.corner{left:auto!important;right:18px;top:18px;transform:none}
+@keyframes coinPop{0%{opacity:0;translate:0 10px;scale:.6}15%{opacity:1;translate:0 0;scale:1.15}25%{scale:1}75%{opacity:1;translate:0 -6px}100%{opacity:0;translate:0 -26px}}
+.coin-fly{position:fixed;left:0;top:0;z-index:10002;pointer-events:none;box-shadow:0 0 10px rgba(255,210,63,.8)}
+.confetti{position:fixed;left:0;top:0;width:10px;height:14px;border-radius:2px;z-index:10003;pointer-events:none}
+.unlock-fx{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(20,15,51,.72);animation:uxIn .25s ease-out;cursor:pointer}
+.unlock-fx.out{opacity:0;transition:opacity .3s}
+@keyframes uxIn{from{opacity:0}}
+.ux-card{position:relative;width:min(280px,64vw);aspect-ratio:1/1;animation:uxPop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes uxPop{from{transform:scale(.4) rotate(-6deg);opacity:0}}
+.ux-art{width:100%;height:100%;border-radius:24px;overflow:hidden;background:var(--bg-2);filter:grayscale(1) brightness(.85);transition:filter 1s ease,box-shadow 1s ease;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.ux-art img,.ux-art .ph{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;font-size:90px}
+.unlock-fx.color .ux-art{filter:none;box-shadow:0 0 0 6px #ffd23f,0 0 60px 18px rgba(255,210,63,.7)}
+.ux-lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:84px;line-height:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));animation:uxShake .5s .1s}
+@keyframes uxShake{20%,60%{transform:translate(-50%,-50%) rotate(-14deg)}40%,80%{transform:translate(-50%,-50%) rotate(14deg)}}
+.unlock-fx.open .ux-lock{animation:uxLockOff .7s .15s ease-in forwards}
+@keyframes uxLockOff{0%{transform:translate(-50%,-50%) scale(1.2)}100%{transform:translate(-50%,-160%) scale(.6);opacity:0}}
+.ux-t{color:#fff;font-family:var(--f-display);font-weight:700;font-size:clamp(24px,5vw,38px);text-align:center;padding:0 16px;opacity:0;transform:translateY(10px);transition:opacity .4s .2s,transform .4s .2s;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.unlock-fx.color .ux-t{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.card,.start,.ux-art{transition:none}.coin-pop,.ux-card,.ux-lock{animation:none}}
 .coin-dlg{max-width:420px;text-align:center}
 .coin-dlg .cd-big{font-size:44px;line-height:1}
 .coin-dlg .cd-price{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:26px;color:#7a4a00;margin:6px 0}

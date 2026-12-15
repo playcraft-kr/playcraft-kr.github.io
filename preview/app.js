@@ -740,7 +740,7 @@ function syncSave() { const on = current && isSaved(current.slug); const b = $('
 let pendingPlay = null;
 // games.json "soon": true = not open yet; only admins can play it (to test)
 const soonLocked = g => !!(g && g.soon && !(signedIn() && ACC.profile && ACC.profile.is_admin));
-function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : coinLocked(current) ? `<span aria-hidden="true">🔒</span> Unlock · ${fmtC(priceOf(current))} coins` : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Try it · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; guestNote(); }
+function playLabel() { const b = $('#play-btn'); if (!b) return; const st = $('#start'); if (st) st.classList.toggle('is-locked', coinLocked(current)); const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : coinLocked(current) ? `<span aria-hidden="true">🔒</span> Unlock · ${fmtC(priceOf(current))} coins` : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Try it · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; guestNote(); }
 // Under the Play button (no account): say plainly that signing up removes the 5-minute limit (and costs nothing).
 function guestNote() {
   const b = $('#play-btn'); if (!b) return;
@@ -1500,10 +1500,11 @@ const coinLocked = g => !!(g && signedIn() && COIN.on && !g.soon && !ownsGame(g)
 const priceOf = g => COIN.prices[g.slug] || COIN.prices[g.variantOf] || 200;
 const fmtC = n => Number(n || 0).toLocaleString('en-US');
 const coinIc = () => h('span', { class: 'coin-ic', 'aria-hidden': 'true' });
-function setCoins(n, bump) {
+function setCoins(n, bump, from) {
   if (typeof n !== 'number' || !isFinite(n)) return;
-  COIN.coins = n; const b = $('#coin-top'), t = $('#coin-top-n');
-  if (t) t.textContent = fmtC(n);
+  const was = COIN.coins; COIN.coins = n; const b = $('#coin-top'), t = $('#coin-top-n');
+  if (bump && n !== was && t) coinFx(n - was, was, n, from);
+  else { if (COIN.countA) cancelAnimationFrame(COIN.countA); if (t) t.textContent = fmtC(n); }
   if (b && bump) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
   if (pgLive && pgLive.frame && COIN.bridge.has(pgLive.slug)) { try { pgLive.frame.contentWindow.postMessage({ type: 'zc:coin:bal', coins: n }, '*'); } catch {} }
 }
@@ -1552,12 +1553,12 @@ function buyDialog(g) {
     let r = null; try { r = await ACC.coinBuy(g.slug, price); } catch { r = null; }
     busy = false;
     if (!r) { toast('Couldn’t unlock it. Check your internet and try again.'); draw(); return; }
-    if (typeof r.coins === 'number') setCoins(r.coins, true);
+    if (typeof r.coins === 'number') setCoins(r.coins, !!r.ok);
     if (r.why === 'price') { price = r.price; COIN.prices[g.slug] = r.price; toast(`The price changed to ${fmtC(r.price)} coins.`); draw(); return; }
     if (r.why === 'short') { toast('Not enough coins yet.'); draw(); return; }
     if (r.why === 'paused') { toast('Your account is paused right now.'); d.close(); return; }
     if (!r.ok) { toast('Couldn’t unlock it. Try again.'); draw(); return; }
-    COIN.owned.add(g.slug); d.close(); toast(`${g.title} is yours! 🎉`); coinUi(true);
+    COIN.owned.add(g.slug); d.close(); await unlockFx(g); coinUi(true);
     if (current === g) playGame();
   });
   const d = coinDialog([h('div', { class: 'cd-big', text: '🔒' }), h('h3', { text: `Unlock ${g.title}` }), priceEl, haveEl,
@@ -1575,7 +1576,13 @@ function giftDialog(gift) {
     h('div', { class: 'cd-games' }, ...games.map(g => h('a', { href: '#/game/' + g.slug, onclick: () => d.close() }, g.title))),
     h('p', { class: 'cd-have', text: 'You also get 10 coins for every minute you play.' }),
     h('div', { class: 'cd-row' }, h('button', { class: 'btn primary', onclick: () => d.close() }, 'Yay!'))]);
-  d.addEventListener('close', () => { ACC.coinGiftSeen().catch(() => {}); });
+  const amt = d.querySelector('.cd-price');
+  d.addEventListener('close', () => {
+    ACC.coinGiftSeen().catch(() => {});
+    const from = amt ? amt.getBoundingClientRect() : null, have = COIN.coins, start = Math.max(0, have - (gift.coins || 0));
+    COIN.coins = start; setCoins(have, true, from && from.width ? from : null);
+    if (games.length && !calm()) setTimeout(() => unlockFx(games[0], games.length > 1 ? `${plural(games.length, 'new game')} for you!` : null), 900);
+  });
 }
 // 10 coins for each minute of play while the game is in front (the server pays at most once a minute)
 function coinEarnStart(slug) {
@@ -1585,10 +1592,68 @@ function coinEarnStart(slug) {
     if (COIN.earn !== e || !activeNow() || e.busy) return;
     if (++e.secs < 60) return;
     e.busy = true;
-    try { const r = await ACC.coinMinute(slug); if (r && typeof r.coins === 'number') setCoins(r.coins, !!r.ok); if (r && (r.ok || r.why === 'soon')) e.secs = r.ok ? 0 : 50; }
+    try { const r = await ACC.coinMinute(slug); if (r && typeof r.coins === 'number') setCoins(r.coins, !!r.ok, stageRect()); if (r && (r.ok || r.why === 'soon')) e.secs = r.ok ? 0 : 50; }
     catch { e.secs = 45; }
     e.busy = false;
   }, 1000);
+}
+/* ---------- getting things: coins fly to the counter, the number counts up, an unlocked game fills with color (request #231) ---------- */
+const stageRect = () => { const st = $('#stage'); const r = st && st.getBoundingClientRect(); return r && r.width ? { left: r.left + r.width - 80, top: r.top + 20, width: 40, height: 40 } : null; };
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fxLayer = () => document.fullscreenElement || document.body;
+function coinCount(a, b) {
+  const t = $('#coin-top-n'); if (!t) return; if (COIN.countA) cancelAnimationFrame(COIN.countA);
+  if (calm()) { t.textContent = fmtC(b); return; }
+  const t0 = performance.now(), ms = Math.min(1400, 500 + Math.abs(b - a) * 0.6);
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); t.textContent = fmtC(Math.round(a + (b - a) * e)); COIN.countA = k < 1 ? requestAnimationFrame(step) : 0; };
+  COIN.countA = requestAnimationFrame(step);
+}
+function coinTarget() {
+  const b = $('#coin-top'); if (!b || b.hidden || document.fullscreenElement) return null;
+  const r = b.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight ? r : null;
+}
+// delta > 0: "+N" pops up and coins fly into the counter; delta < 0: "−N" drops away. from: where the coins start (a DOM rect)
+function coinFx(delta, was, now, from) {
+  const tg = coinTarget(), layer = fxLayer(), gain = delta > 0;
+  const pop = h('div', { class: 'coin-pop' + (gain ? '' : ' minus') + (tg ? '' : ' corner') }, coinIc(), (gain ? '+' : '−') + fmtC(Math.abs(delta)));
+  if (tg) { pop.style.left = (tg.left + tg.width / 2) + 'px'; pop.style.top = (tg.bottom + 6) + 'px'; }
+  layer.append(pop); setTimeout(() => pop.remove(), 1700);
+  if (!gain || calm() || !tg) { coinCount(was, now); return; }
+  const src = from || { left: innerWidth / 2 - 20, top: innerHeight / 2 - 20, width: 40, height: 40 };
+  const sx = src.left + src.width / 2, sy = src.top + src.height / 2, tx = tg.left + 22, ty = tg.top + tg.height / 2;
+  const n = Math.max(4, Math.min(12, Math.round(3 + Math.log10(Math.max(1, delta)) * 3))); let landed = 0;
+  for (let i = 0; i < n; i++) {
+    const c = h('span', { class: 'coin-ic coin-fly', 'aria-hidden': 'true' }); layer.append(c);
+    const ang = Math.random() * Math.PI * 2, rad = 30 + Math.random() * 50, mx = sx + Math.cos(ang) * rad, my = sy + Math.sin(ang) * rad - 30;
+    const a = c.animate([
+      { transform: `translate(${sx - 10}px,${sy - 10}px) scale(.4)`, opacity: 0 },
+      { transform: `translate(${mx - 10}px,${my - 10}px) scale(1.25)`, opacity: 1, offset: .35 },
+      { transform: `translate(${tx - 10}px,${ty - 10}px) scale(.7)`, opacity: 1 }],
+      { duration: 750 + i * 45, delay: i * 55, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'forwards' });
+    a.onfinish = () => { c.remove(); if (++landed === 1) coinCount(was, now); const b = $('#coin-top'); if (b) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } };
+  }
+}
+function confetti(layer, x, y, n) {
+  if (calm()) return; const cols = ['#ffd23f', '#ff6b9d', '#4ade80', '#60a5fa', '#c084fc', '#fb923c'];
+  for (let i = 0; i < n; i++) {
+    const p = h('i', { class: 'confetti', 'aria-hidden': 'true' }); p.style.background = cols[i % cols.length]; layer.append(p);
+    const ang = Math.random() * Math.PI * 2, sp = 120 + Math.random() * 260, dx = Math.cos(ang) * sp, dy = Math.sin(ang) * sp - 160;
+    p.animate([{ transform: `translate(${x}px,${y}px) rotate(0deg)`, opacity: 1 }, { transform: `translate(${x + dx}px,${y + dy + 380}px) rotate(${Math.random() * 900 - 450}deg)`, opacity: 0 }],
+      { duration: 1300 + Math.random() * 700, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }).onfinish = () => p.remove();
+  }
+}
+// the unlocked game's picture starts grey under a lock, the lock pops open and the color fills in. Resolves when it's done.
+function unlockFx(g, title) {
+  return new Promise(done => {
+    const art = h('div', { class: 'ux-art' }, artNode(g)), lock = h('div', { class: 'ux-lock', 'aria-hidden': 'true', text: '🔒' });
+    const ov = h('div', { class: 'unlock-fx', role: 'status' }, h('div', { class: 'ux-card' }, art, lock), h('div', { class: 'ux-t', text: title || `${g.title} is yours!` }));
+    let over = false; const end = () => { if (over) return; over = true; ov.classList.add('out'); setTimeout(() => { ov.remove(); done(); }, 300); };
+    ov.addEventListener('click', end); fxLayer().append(ov);
+    if (calm()) { ov.classList.add('open', 'color'); setTimeout(end, 1400); return; }
+    setTimeout(() => { lock.textContent = '🔓'; ov.classList.add('open'); }, 650);
+    setTimeout(() => { ov.classList.add('color'); const r = art.getBoundingClientRect(); confetti(ov, r.left + r.width / 2, r.top + r.height / 2, 70); }, 900);
+    setTimeout(end, 2700);
+  });
 }
 function coinEarnStop() { if (COIN.earn) { clearInterval(COIN.earn.timer); COIN.earn = null; } }
 { const ct = $('#coin-top'); if (ct) ct.addEventListener('click', coinInfo); }
@@ -1618,7 +1683,7 @@ addEventListener('message', e => {
       else if (d.op === 'earn' || d.op === 'refund') r = await ACC.coinGameEarn(slug, n, d.reason, d.op === 'refund');
       else return;
     } catch { r = { ok: false, why: 'net', coins: COIN.coins }; }
-    if (r && typeof r.coins === 'number') setCoins(r.coins, d.op !== 'spend' && r.given > 0);
+    if (r && typeof r.coins === 'number') setCoins(r.coins, d.op !== 'spend' && r.given > 0, stageRect());
     reply(r || { ok: false, coins: COIN.coins });
   });
 });
