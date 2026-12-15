@@ -32,7 +32,16 @@ const Account = {
     const { error } = await sb.auth.signInWithPassword({ email: `${clean}@${ID_DOMAIN}`, password });
     if (error) throw error;
   },
-  async signOut() { if (sb) await sb.auth.signOut(); },
+  // Always leaves this browser. The server sign-out can fail (bad internet, an old session) and then Supabase keeps the
+  // session, so fall back to a local sign-out, and as a last step clear the saved session and reload.
+  async signOut() {
+    if (!sb) return;
+    let r; try { r = await sb.auth.signOut(); } catch (e) { r = { error: e }; }
+    if (r && r.error) { try { await sb.auth.signOut({ scope: 'local' }); } catch {} }
+    let left = null; try { left = (await sb.auth.getSession()).data.session; } catch {}
+    if (left) { try { localStorage.removeItem('pc.auth'); } catch {} location.reload(); return; }
+    if (user) { user = null; accessToken = null; await loadProfile(); emit(); }
+  },
   async idAvailable(id) {
     if (!sb) return true;
     const { data, error } = await sb.rpc('id_available', { wanted: id });
