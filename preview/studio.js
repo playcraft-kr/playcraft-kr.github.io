@@ -1035,6 +1035,7 @@ window.ZanyStudio = (function () {
   function setTool(k) { st.tool = k; if (ghost) ghost.visible = false; if (ghostM) ghostM.visible = false; refreshSel(); tools(); insp(); }
   function setGizmo(k) { st.gizmo = k; if (st.tool !== 'select') st.tool = 'select'; refreshSel(); tools(); }
   function choose(k) {
+    pushRecent(k);
     const TT = T()[k], was = T()[st.type];
     st.type = k; st.tool = 'build'; st.color = defColor(k);
     if (TT.def) st.size = TT.def.slice(); else if (was && was.def) st.size = [1, 1, 1];
@@ -1056,8 +1057,10 @@ window.ZanyStudio = (function () {
   let libSig = '';
   function lib() {
     const TT = T(), q = st.q.trim().toLowerCase();
+    drawRecent();
     $('#st-cats').replaceChildren(...[['all', 'All'], ...P().GROUPS].map(([g, gn]) => h('button', { class: 'st-cat', type: 'button', 'aria-pressed': String(st.cat === g), onclick: () => { st.cat = g; lib(); } }, gn)));
-    const keys = Object.keys(TT).filter(k => (st.cat === 'all' || (TT[k].group || 'blocks') === st.cat) && (!q || (TT[k].name + ' ' + (TT[k].tags || '') + ' ' + k).toLowerCase().includes(q)));
+    const ko = q && window.ZanyEcho && window.ZanyEcho.koTypes ? window.ZanyEcho.koTypes(q, TT) : [];
+    const keys = Object.keys(TT).filter(k => (st.cat === 'all' || q || (TT[k].group || 'blocks') === st.cat) && (!q || ko.includes(k) || (TT[k].name + ' ' + (TT[k].tags || '') + ' ' + k).toLowerCase().includes(q)));
     const sig = keys.join() + '|' + thumbs.size;
     if (sig === libSig) { for (const el of $('#st-types').querySelectorAll('.st-type')) el.setAttribute('aria-pressed', String(el.dataset.t === st.type && st.tool === 'build')); return; }
     libSig = sig;
@@ -1794,6 +1797,9 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
 .st-tmpl{margin-top:12px}.st-tmpl>summary{cursor:pointer;font-weight:800;font-size:16px;padding:8px 0;list-style-position:inside}
 .st-codenote{font-size:13px;margin-top:4px}
 .st-fabplay{display:none}
+.st-recent{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:4px;align-items:center;padding:0 8px 8px}.st-rc{flex:none}.st-recent[hidden]{display:none}.st-recent small{color:var(--mu);font-weight:800;font-size:11px;margin-right:2px}
+.st-rc{width:36px;height:36px;display:grid;place-items:center;padding:0;border-radius:9px;border:1px solid var(--ln);background:var(--s2);cursor:pointer;font-size:18px}.st-rc img{width:30px;height:30px;pointer-events:none}
+.st-rc:hover{border-color:var(--vi)}.st-rc[aria-pressed="true"]{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
 @media (max-width:700px){.st-ed .st-fabplay{display:grid;place-items:center;position:absolute;right:10px;bottom:12px;z-index:4;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;font-size:24px;box-shadow:0 6px 18px #0007}.st-ed.ph-lib .st-fabplay,.st-ed.ph-insp .st-fabplay,.st-ed.ph-bot .st-fabplay{display:none}}
 .st-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;margin-top:10px}
 .st-quick-h{grid-column:1/-1;font-size:14px}
@@ -1819,6 +1825,18 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
     if (THREE) { test(); afterPlayTip = true; } else playNudge();
   }
   let afterPlayTip = false;
+  // the last things you picked, one click away at the top of the library (remembered on this computer)
+  const RKEY = 'zany.st.recent';
+  let recent = (() => { try { const a = JSON.parse(localStorage.getItem(RKEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 8) : []; } catch { return []; } })();
+  function pushRecent(k) { recent = [k, ...recent.filter(x => x !== k)].slice(0, 8); try { localStorage.setItem(RKEY, JSON.stringify(recent)); } catch {} drawRecent(); }
+  function drawRecent() {
+    let box = $('#st-recent'); const TT = T(); if (!TT) return;
+    if (!box) { box = h('div', { class: 'st-recent', id: 'st-recent', 'aria-label': 'Recently used' }); $('#st-types').before(box); }
+    const ks = recent.filter(k => TT[k]); box.hidden = !ks.length || !!st.q.trim();
+    const sig = ks.join() + '|' + st.type + '|' + st.tool + '|' + thumbs.size; if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    box.replaceChildren(h('small', { text: '🕘', title: 'Recently used' }), ...ks.map(k => h('button', { class: 'st-rc', type: 'button', 'data-t': k, title: TT[k].name, 'aria-label': TT[k].name, 'aria-pressed': String(st.type === k && st.tool === 'build'), onclick: () => choose(k) },
+      thumbs.get(k) ? h('img', { src: thumbs.get(k), alt: '', width: '30', height: '30' }) : h('span', { text: TT[k].icon }))));
+  }
   // after picking a ready-made game: the ▶ Play button glows until it is pressed
   function playNudge() { const b = $('#st-test'); if (!b) return; b.classList.add('st-nudge'); const off = () => b.classList.remove('st-nudge'); b.addEventListener('click', off, { once: true }); setTimeout(off, 15000); }
   function upCss() { if ($('#st-up-css')) return; const s = document.createElement('style'); s.id = 'st-up-css'; s.textContent = UP_CSS; document.head.append(s); }

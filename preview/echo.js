@@ -1259,5 +1259,7 @@ function say3new(p) {
 const notes3 = e => e.note && e.note.length ? ' ' + e.note.join(' ') : '';
 function say3edit(e) { if (e.same) return e.K ? `이미 그렇게 되어 있어요: ${e.said.join(', ')}. 다른 걸 바꿔 볼까요?` : `It's already like that: ${e.said.join(', ')}. Want to change something else?`; return e.K ? `바꿨어요: ${e.said.join(', ')}.${notes3(e)} 오른쪽에서 다시 해 보세요!` : `Changed: ${e.said.join(', ')}.${notes3(e)} Try it on the right!`; }
 
-return { GAL, reply, pick, build, tune, speedOf, world, smart, clean, chips, editChips, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
+// Korean words for things in the 3D library (the Studio's search box understands "나무", "좀비"...)
+function koTypes(q, TYPES) { q = String(q || '').trim(); if (!q || !/[가-힣]/.test(q)) return []; return [...new Set(Object.entries(KO_T).filter(([ko]) => ko.includes(q) || q.includes(ko)).map(([, k]) => k))].filter(k => !TYPES || TYPES[k]); }
+return { GAL, reply, pick, build, tune, speedOf, world, koTypes, smart, clean, chips, editChips, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
 })();
