@@ -1092,3 +1092,42 @@ dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9
 .st-botfold{margin-left:auto;border:0;background:none;color:var(--mu);font-size:14px;padding:4px 10px;cursor:pointer;border-radius:6px}.st-botfold:hover{color:var(--tx);background:var(--s2)}
 @media (min-width:701px){.st-ed.st-botmin{grid-template-rows:auto minmax(0,1fr) 34px}.st-ed.st-botmin .st-hier,.st-ed.st-botmin .st-console{display:none}.st-ed{transition:grid-template-rows .2s ease}}
 @media (max-width:700px){.st-botfold{display:none}}
+
+/* ---------- Zany Coins (supabase/058) ---------- */
+.coin-ic{display:inline-block;width:20px;height:20px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff6b0,#ffd23f 38%,#e79a00 78%);border:2px solid #9a5a00;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);position:relative}
+.coin-ic::after{content:'Z';position:absolute;inset:0;display:grid;place-items:center;font:900 10px/1 system-ui,sans-serif;color:#8a5200}
+.coin-top{display:flex;align-items:center;gap:6px;min-height:46px;padding:0 14px;margin-right:8px;border-radius:999px;border:2px solid #ffd23f;background:#fff8dc;color:#7a4a00;font-weight:900;font-size:16px;cursor:pointer;font-variant-numeric:tabular-nums}
+.coin-top[hidden]{display:none}
+.coin-top:hover{border-color:var(--sun-d)}
+.coin-top.bump{animation:coinBump .45s}
+@keyframes coinBump{40%{transform:scale(1.14)}}
+.badge.lock{background:rgba(20,15,51,.82);color:#ffe27a;box-shadow:0 0 0 2px #fff;display:inline-flex;align-items:center;gap:4px}
+.badge.lock .coin-ic{width:14px;height:14px;border-width:1px}.badge.lock .coin-ic::after{font-size:7px}
+.card.is-locked .art img,.card.is-locked .art .ph{filter:saturate(.55) brightness(.92)}
+.coin-dlg{max-width:420px;text-align:center}
+.coin-dlg .cd-big{font-size:44px;line-height:1}
+.coin-dlg .cd-price{display:inline-flex;align-items:center;gap:8px;font-weight:900;font-size:26px;color:#7a4a00;margin:6px 0}
+.coin-dlg .cd-price .coin-ic{width:28px;height:28px}
+.coin-dlg .cd-have{color:var(--ink-2);margin:4px 0 14px}
+.coin-dlg .cd-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.coin-dlg ul{text-align:left;margin:8px auto 14px;padding-left:20px;max-width:330px}
+.coin-dlg .cd-games{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 14px}
+.coin-dlg .cd-games a{background:var(--bg);border-radius:999px;padding:4px 10px;font-weight:800;font-size:14px;color:var(--violet-d);text-decoration:none}
+/* ---------- Events ---------- */
+.events{margin:18px 0 0}
+.events[hidden]{display:none}
+.ev-h{margin:0 0 10px;font-size:22px}
+.ev-list{display:grid;gap:14px}
+.ev-card{display:grid;grid-template-columns:200px 1fr auto;gap:18px;align-items:center;background:linear-gradient(135deg,#0f3d2e,#1f6b46 55%,#b3141f);color:#fff;border-radius:24px;padding:14px 20px 14px 14px;box-shadow:var(--shadow);text-decoration:none;position:relative;overflow:hidden}
+.ev-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 12% 20%,rgba(255,255,255,.18) 0 2px,transparent 3px) 0 0/38px 38px,radial-gradient(circle at 60% 70%,rgba(255,255,255,.14) 0 1.5px,transparent 2.5px) 0 0/52px 52px;pointer-events:none}
+.ev-art{width:200px;height:120px;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.15);display:grid;place-items:center;font-size:54px}
+.ev-art img{width:100%;height:100%;object-fit:cover;display:block}
+.ev-tx b{display:block;font-size:24px;line-height:1.15}
+.ev-tx small{display:block;opacity:.9;margin-top:4px;font-size:14px}
+.ev-tag{display:inline-block;background:#ffd23f;color:#5a2d00;font-weight:900;font-size:12px;border-radius:999px;padding:2px 10px;margin-bottom:6px;letter-spacing:.04em}
+.ev-time{display:flex;gap:8px;margin-top:10px}
+.ev-time span{background:rgba(0,0,0,.32);border-radius:12px;padding:6px 10px;text-align:center;min-width:58px;font-variant-numeric:tabular-nums}
+.ev-time span b{display:block;font-size:22px}
+.ev-time span i{font-style:normal;font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em}
+.ev-go{background:#ffd23f;color:#5a2d00;font-weight:900;border-radius:999px;padding:12px 22px;font-size:18px;white-space:nowrap;position:relative}
+@media (max-width:700px){.ev-card{grid-template-columns:1fr;padding:14px}.ev-art{width:100%;height:150px}.ev-go{text-align:center}.coin-top{min-height:40px;padding:0 10px;font-size:14px;margin-right:4px}}

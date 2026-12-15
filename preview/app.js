@@ -218,11 +218,12 @@ function playsNode(g) {
 }
 function card(g, opt) {
   const nw0 = newness(g), nw = nw0 === 'upd' && !(opt && opt.notes) ? '' : nw0;
-  return h('a', { class: 'card' + (g.soon ? ' is-soon' : nw ? ' is-' + nw : ''), href: '#/game/' + g.slug, 'aria-label': `${g.title}. ${g.desc}` },
+  return h('a', { class: 'card' + (g.soon ? ' is-soon' : nw ? ' is-' + nw : '') + (coinLocked(g) ? ' is-locked' : ''), href: '#/game/' + g.slug, 'aria-label': `${g.title}. ${g.desc}` },
     h('div', { class: 'art' },
       artNode(g),
       h('div', { class: 'badges' },
         g.soon ? h('span', { class: 'badge soon' }, '🔜 COMING SOON') : nw === 'new' ? h('span', { class: 'badge new' }, '🆕 NEW') : nw === 'upd' ? h('span', { class: 'badge upd' }, '✨ UPDATED', h('span', { class: 'bv' }, ` · v${verOf(g)}`)) : null,
+        coinLocked(g) ? h('span', { class: 'badge lock', title: 'Unlock with Zany Coins' }, '🔒 ', coinIc(), fmtC(priceOf(g))) : null,
         g.multiplayer ? h('span', { class: 'badge mp' }, '👥 Online') : null,
         g.lang !== 'English' ? h('span', { class: 'badge lang', title: `In-game text is in ${g.lang}` }, g.lang === 'Korean' ? '한국어' : /English/.test(g.lang) && /Korean/.test(g.lang) ? 'EN · 한국어' : g.lang) : null)),
     h('span', { class: 't', text: g.title }),
@@ -503,7 +504,7 @@ function packAll() {
 let packObs = null;
 function renderHome() {
   refreshPlays();
-  renderDaily();
+  renderDaily(); renderEvents();
   $('#parent-strip').hidden = signedIn();   // shown to visitors who aren't signed in (parents usually aren't)
   perksBand();
   const played = playedList().map(bySlug).filter(Boolean);
@@ -739,7 +740,7 @@ function syncSave() { const on = current && isSaved(current.slug); const b = $('
 let pendingPlay = null;
 // games.json "soon": true = not open yet; only admins can play it (to test)
 const soonLocked = g => !!(g && g.soon && !(signedIn() && ACC.profile && ACC.profile.is_admin));
-function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Try it · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; guestNote(); }
+function playLabel() { const b = $('#play-btn'); if (!b) return; const lk = soonLocked(current); b.disabled = lk; b.innerHTML = lk ? '<span aria-hidden="true">🔜</span> Coming soon' : coinLocked(current) ? `<span aria-hidden="true">🔒</span> Unlock · ${fmtC(priceOf(current))} coins` : signedIn() ? '<span aria-hidden="true">▶</span> Play' : guestLeft() > 0 ? `<span aria-hidden="true">▶</span> Try it · ${mmss(guestLeft())} left today` : '<span aria-hidden="true">🔒</span> Sign in to play'; guestNote(); }
 // Under the Play button (no account): say plainly that signing up removes the 5-minute limit (and costs nothing).
 function guestNote() {
   const b = $('#play-btn'); if (!b) return;
@@ -1028,6 +1029,7 @@ async function playGameInner() {
     return;
   }
   pendingPlay = null;
+  if (coinLocked(current)) { buyDialog(current); return; }
   if (needsCoins(current)) {
     stopCoinTimer(); coinGame = current.title;
     if (credit <= 0) {
@@ -1048,7 +1050,9 @@ async function playGameInner() {
     const loadGame = (tries = 0) => fetch(current.fileUrl, { cache: tries ? 'reload' : 'no-cache' })
       .then(r => { if (!r.ok) throw new Error('file ' + r.status); return r.text(); })
       .then(html => {
-        const shim = pgShim(saved.keys);
+        const linked = signedIn() && COIN.on && COIN.bridge.has(game.slug);
+        if (linked) html = coinPatch(game.slug, html);
+        const shim = pgShim(saved.keys) + (linked ? coinShim(COIN.coins) : '');
         let page = shim + avatarShim() + html;
         try { const on = onlineShim(html); if (on) page = shim + avatarShim() + on + overloadMaps(html); } catch (e) { console.warn('online extras skipped', e); }
         f.srcdoc = page;
@@ -1058,7 +1062,7 @@ async function playGameInner() {
     loadGame();
   } else f = h('iframe', { src: `${ROOT}games/${current.slug}/?v=${encodeURIComponent(current.version || 1)}`, allow: 'autoplay; fullscreen; gamepad', title: current.title });
   if (!current.community) csStart(current.slug);
-  $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); watchDaily(current); watchBest(current);
+  $('#start').hidden = true; st.append(f); fitFrame(); playing = true; markPlayed(current.slug); beginSession(current.slug); coinEarnStart(current.slug); watchDaily(current); watchBest(current);
   setTimeout(() => f.focus(), 400);
   if (SMALL()) setFull(true);   // phones: open the game full screen, like other game sites
 }
@@ -1213,6 +1217,21 @@ function onlineShimTags(html) {
 }
 // Online maps (overload-net.js): three small openings in the game's room builder so each online map has its own size
 // and layout. If the game was rebuilt and these spots changed, nothing is touched and online play uses its usual rooms.
+// The Christmas 1 keeps its coins in Zany Coins when the site links it (request #229). Applied only when every spot is found
+// exactly once, so a new version of the game that changes these lines simply keeps its own coins.
+const COIN_PATCH = {
+  'the-christmas-1-q9co': [
+    ["function emptyPlot(k)", "// Zanycade coin bridge: when the site links this game to the player's Zany Coins (signed in), the coins in this game ARE\n// Zany Coins: spending here spends them, piñatas earn them (the site limits how fast). Guests keep this browser's coins as\n// before. Coins from before the link stay in the save (localCoins) for guest play and are not added to Zany Coins.\nconst ZC = (typeof window !== 'undefined' && window.ZANY_COINS && window.ZANY_COINS.linked) ? window.ZANY_COINS : null;\nlet zcRefund = false, zcNote = 0, zcHooked = false;\nfunction zcNotice(text) { if (Date.now() - zcNote < 120000) return; zcNote = Date.now(); for (const p of room.players.values()) send(p.ws, { t: 'notice', kind: 'error', text }); }\nfunction zcLink(prof) {\n  if (!ZC) { if (typeof prof.coins !== 'number') prof.coins = typeof prof.localCoins === 'number' ? prof.localCoins : START_COINS; return; }\n  const dsc = Object.getOwnPropertyDescriptor(prof, 'coins'); if (dsc && dsc.get) return;\n  if (typeof prof.coins === 'number') prof.localCoins = prof.coins;\n  Object.defineProperty(prof, 'coins', { configurable: true, enumerable: false,\n    get() { return ZC.coins; },\n    set(v) {\n      const d = Math.round(v - ZC.coins);\n      if (d < 0) ZC.spend(-d, 'christmas').then(r => { if (r && !r.ok && r.why !== 'short') zcNotice('Couldn’t reach Zanycade. Check your internet.'); });\n      else if (d > 0) (zcRefund ? ZC.refund(d, 'sold') : ZC.earn(d, 'pinata')).then(r => { if (r && r.capped) zcNotice(r.given ? `Coin limit: +${r.given} Zany Coins this time. Other games earn coins too!` : 'Piñata coin limit reached for now. Play on, or earn coins in other games!'); });\n    } });\n  if (!zcHooked) { zcHooked = true; ZC.onChange(() => { for (const p of room.players.values()) sendProfile(p); }); }\n}\n\nfunction emptyPlot(k)"],
+    ["  const prof = db[token]; if (m.name) prof.name = cleanName(m.name);", "  const prof = db[token]; if (m.name) prof.name = cleanName(m.name); zcLink(prof);"],
+    ["  send(ws, { t: 'chat', sys: true, text: 'Solo preview — progress is saved in this browser.' });", "  send(ws, { t: 'chat', sys: true, text: 'Solo preview — progress is saved in this browser.' });\n  if (ZC) send(ws, { t: 'chat', sys: true, text: 'Your coins here are your Zany Coins: the same coins you use on Zanycade.' });"],
+    ["pr.machines.splice(i, 1); pr.coins += value;", "pr.machines.splice(i, 1); zcRefund = true; pr.coins += value; zcRefund = false;"]
+  ]
+};
+function coinPatch(slug, html) {
+  const swaps = COIN_PATCH[slug]; if (!swaps) return html;
+  if (!swaps.every(([a]) => html.split(a).length === 2)) return html;
+  return swaps.reduce((t, [a, b]) => t.replace(a, () => b), html);
+}
 function overloadMaps(html) {
   const swaps = [
     ['n=i?54:s?_o(42,48):_o(26,30),A=i?56:s?_o(50,58):_o(28,32)', 'n=o.ovW||(i?54:s?_o(42,48):_o(26,30)),A=o.ovD||(i?56:s?_o(50,58):_o(28,32))'],
@@ -1232,7 +1251,7 @@ addEventListener('message', async e => {
   try { friends = (await ACC.friendsList()).filter(x => x.status === 'accepted').map(x => ({ id: x.id, name: x.nickname || 'Friend' })); } catch { /* friends not turned on yet */ }
   send({ type: 'zanycade:friends', friends });
 });
-function stopGame() { stopCoinTimer(); endSession(); guestStop(); csStop(); pgStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
+function stopGame() { stopCoinTimer(); coinEarnStop(); endSession(); guestStop(); csStop(); pgStop(); const st = $('#stage'); st.querySelectorAll('iframe').forEach(f => f.remove()); $('#start').hidden = false; playing = false; setFull(false); }
 // "Big screen": the game fills the browser window, with a slim bar ABOVE the game (never on top of it).
 // We don't use the browser's own full screen, because there Esc both frees the mouse and exits full screen.
 // Here Esc belongs to the game only.
@@ -1457,6 +1476,184 @@ menu.addEventListener('click', () => (menu.hidden = true));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { menu.hidden = true; $('#acct-btn').focus(); } });
 $('#signout-btn').addEventListener('click', async () => { endSession(); await ACC.signOut(); toast('Signed out.'); });
 $('#my-signin').addEventListener('click', e => { e.preventDefault(); openSignIn(false); });
+/* ---------- Zany Coins (supabase/058) ----------
+   Signed-in players own a starter set of games and earn 10 coins a minute while a game is open and in front.
+   Other games are unlocked with coins (the server sets every price from plays). Admin level 2 and up own every game.
+   Guests play as before, and until 058 is run (coinState() is null) nothing is locked and no coins show. */
+const COIN = { on: false, coins: 0, owned: new Set(), all: false, prices: {}, bridge: new Set(), earn: null };
+async function refreshCoins() {
+  let s = null;
+  if (signedIn() && ACC.coinState) { try { s = await ACC.coinState(); } catch { s = null; } }
+  if (!s) { COIN.on = false; COIN.owned = new Set(); coinUi(); return; }
+  Object.assign(COIN, { on: true, coins: s.coins | 0, owned: new Set(s.owned || []), all: !!s.all, prices: s.prices || {}, bridge: new Set(s.bridge || []) });
+  coinUi(true);
+  if (s.gift) giftDialog(s.gift);
+}
+const myGame = g => !!(g && g.community && ACC && ACC.profile && g.author === ACC.profile.username);
+function ownsGame(g) {
+  if (!COIN.on || COIN.all || !g) return true;
+  if (COIN.owned.has(g.slug) || myGame(g)) return true;
+  if (g.variantOf && COIN.owned.has(g.variantOf)) return true;           // the other-language copy of a game you own
+  return GAMES.some(x => x.variantOf === g.slug && COIN.owned.has(x.slug));
+}
+const coinLocked = g => !!(g && signedIn() && COIN.on && !g.soon && !ownsGame(g));
+const priceOf = g => COIN.prices[g.slug] || COIN.prices[g.variantOf] || 200;
+const fmtC = n => Number(n || 0).toLocaleString('en-US');
+const coinIc = () => h('span', { class: 'coin-ic', 'aria-hidden': 'true' });
+function setCoins(n, bump) {
+  if (typeof n !== 'number' || !isFinite(n)) return;
+  COIN.coins = n; const b = $('#coin-top'), t = $('#coin-top-n');
+  if (t) t.textContent = fmtC(n);
+  if (b && bump) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+  if (pgLive && pgLive.frame && COIN.bridge.has(pgLive.slug)) { try { pgLive.frame.contentWindow.postMessage({ type: 'zc:coin:bal', coins: n }, '*'); } catch {} }
+}
+function coinUi(full) {
+  const b = $('#coin-top'); if (b) b.hidden = !(signedIn() && COIN.on);
+  setCoins(COIN.coins);
+  if (!full && !GAMES.length) return;
+  if (current) playLabel();
+  if (GAMES.length) { if (!$('#v-home').hidden) renderHome(); else if (!$('#v-list').hidden) document.querySelectorAll('#grid-list .card').forEach(lockCard); if (current && !$('#v-game').hidden) document.querySelectorAll('#row-next .card').forEach(lockCard); }
+}
+// the 🔒 price on a game card (cards are drawn by card(); this also fixes cards already on the page)
+function lockCard(el) {
+  const slug = decodeURIComponent((el.getAttribute('href') || '').replace('#/game/', '')), g = bySlug(slug); if (!g) return;
+  const old = el.querySelector('.badge.lock'); if (old) old.remove();
+  const lk = coinLocked(g); el.classList.toggle('is-locked', lk); if (!lk) return;
+  const bd = el.querySelector('.badges'); if (bd) bd.prepend(h('span', { class: 'badge lock', title: 'Unlock with Zany Coins' }, '🔒 ', coinIc(), fmtC(priceOf(g))));
+}
+function coinDialog(kids) {
+  const d = h('dialog', { class: 'confirm coin-dlg' }, ...kids);
+  d.addEventListener('close', () => setTimeout(() => d.remove(), 0)); document.body.append(d); d.showModal(); return d;
+}
+function coinInfo() {
+  const mine = GAMES.filter(g => !g.soon && ownsGame(g) && (g.community || MAIN().includes(g)));
+  const d = coinDialog([
+    h('div', { class: 'cd-big', text: '🪙' }),
+    h('h3', { text: 'Zany Coins' }),
+    h('div', { class: 'cd-price' }, coinIc(), fmtC(COIN.coins)),
+    h('ul', {},
+      h('li', { text: 'Play any game: you get 10 coins for every minute you play.' }),
+      h('li', { text: 'Use coins to unlock more games. Popular games cost more, quiet ones cost less.' }),
+      h('li', { text: 'Coins come only from playing. They can’t be bought.' })),
+    COIN.all ? h('p', { class: 'cd-have', text: 'You can play every game.' }) : h('p', { class: 'cd-have', text: `You have ${plural(mine.length, 'game')} unlocked.` }),
+    h('div', { class: 'cd-row' }, h('button', { class: 'btn primary', onclick: () => d.close() }, 'OK'))]);
+}
+function buyDialog(g) {
+  let price = priceOf(g), busy = false;
+  const priceEl = h('div', { class: 'cd-price' }), haveEl = h('p', { class: 'cd-have' }), buyB = h('button', { class: 'btn primary' }), playB = h('a', { class: 'btn ghost', href: '#/' }, 'Pick another game');
+  const draw = () => {
+    priceEl.replaceChildren(coinIc(), fmtC(price));
+    const short = Math.max(0, price - COIN.coins);
+    haveEl.textContent = short ? `You have ${fmtC(COIN.coins)} coins. Play about ${plural(Math.ceil(short / 10), 'more minute')} of any game you have to earn the rest.` : `You have ${fmtC(COIN.coins)} coins.`;
+    buyB.disabled = !!short || busy; buyB.textContent = short ? 'Not enough coins yet' : `Unlock for ${fmtC(price)} coins`;
+  };
+  buyB.addEventListener('click', async () => {
+    if (busy) return; busy = true; draw();
+    let r = null; try { r = await ACC.coinBuy(g.slug, price); } catch { r = null; }
+    busy = false;
+    if (!r) { toast('Couldn’t unlock it. Check your internet and try again.'); draw(); return; }
+    if (typeof r.coins === 'number') setCoins(r.coins, true);
+    if (r.why === 'price') { price = r.price; COIN.prices[g.slug] = r.price; toast(`The price changed to ${fmtC(r.price)} coins.`); draw(); return; }
+    if (r.why === 'short') { toast('Not enough coins yet.'); draw(); return; }
+    if (r.why === 'paused') { toast('Your account is paused right now.'); d.close(); return; }
+    if (!r.ok) { toast('Couldn’t unlock it. Try again.'); draw(); return; }
+    COIN.owned.add(g.slug); d.close(); toast(`${g.title} is yours! 🎉`); coinUi(true);
+    if (current === g) playGame();
+  });
+  const d = coinDialog([h('div', { class: 'cd-big', text: '🔒' }), h('h3', { text: `Unlock ${g.title}` }), priceEl, haveEl,
+    h('div', { class: 'cd-row' }, buyB, playB, h('button', { class: 'btn ghost', onclick: () => d.close() }, 'Not now'))]);
+  playB.addEventListener('click', () => d.close());
+  draw();
+}
+function giftDialog(gift) {
+  const key = 'zc.gift.' + (ACC.profile ? ACC.profile.username : ''); try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
+  const games = (gift.games || []).map(bySlug).filter(Boolean);
+  const d = coinDialog([h('div', { class: 'cd-big', text: '🎁' }), h('h3', { text: 'A gift for you!' }),
+    h('p', { text: 'Thanks for playing Zanycade. Games now unlock with Zany Coins, and you start with:' }),
+    h('div', { class: 'cd-price' }, coinIc(), fmtC(gift.coins || 0)),
+    games.length ? h('p', { class: 'cd-have', text: `…and ${plural(games.length, 'extra game')} picked for you:` }) : null,
+    h('div', { class: 'cd-games' }, ...games.map(g => h('a', { href: '#/game/' + g.slug, onclick: () => d.close() }, g.title))),
+    h('p', { class: 'cd-have', text: 'You also get 10 coins for every minute you play.' }),
+    h('div', { class: 'cd-row' }, h('button', { class: 'btn primary', onclick: () => d.close() }, 'Yay!'))]);
+  d.addEventListener('close', () => { ACC.coinGiftSeen().catch(() => {}); });
+}
+// 10 coins for each minute of play while the game is in front (the server pays at most once a minute)
+function coinEarnStart(slug) {
+  coinEarnStop(); if (!signedIn() || !COIN.on || !ACC.coinMinute) return;
+  const e = { slug, secs: 0, busy: false }; COIN.earn = e;
+  e.timer = setInterval(async () => {
+    if (COIN.earn !== e || !activeNow() || e.busy) return;
+    if (++e.secs < 60) return;
+    e.busy = true;
+    try { const r = await ACC.coinMinute(slug); if (r && typeof r.coins === 'number') setCoins(r.coins, !!r.ok); if (r && (r.ok || r.why === 'soon')) e.secs = r.ok ? 0 : 50; }
+    catch { e.secs = 45; }
+    e.busy = false;
+  }, 1000);
+}
+function coinEarnStop() { if (COIN.earn) { clearInterval(COIN.earn.timer); COIN.earn = null; } }
+{ const ct = $('#coin-top'); if (ct) ct.addEventListener('click', coinInfo); }
+// Coin bridge: a few player games (the server's list) use Zany Coins as their own coins: window.ZANY_COINS inside the game.
+function coinShim(coins) {
+  return '<script>(function(){var c=' + (coins | 0) + ',n=0,w={},ls=[];function fire(){for(var i=0;i<ls.length;i++)try{ls[i](c)}catch(e){}}' +
+    'function ask(op,a,b){return new Promise(function(ok){var id=++n;w[id]=ok;try{parent.postMessage({type:"zc:coin",id:id,op:op,n:a,reason:String(b||"").slice(0,40)},"*")}catch(e){delete w[id];ok({ok:false,coins:c})}})}' +
+    'addEventListener("message",function(e){var d=e.data;if(!d||e.source!==parent)return;if(d.type==="zc:coin:r"&&w[d.id]){var f=w[d.id];delete w[d.id];if(typeof d.coins==="number"){c=d.coins;fire()}f(d)}else if(d.type==="zc:coin:bal"&&typeof d.coins==="number"){c=d.coins;fire()}});' +
+    'function amt(x){x=Math.floor(+x||0);return x>0?x:0}' +
+    'window.ZANY_COINS={linked:true,get coins(){return c},balance:function(){return ask("balance").then(function(){return c})},' +
+    'spend:function(x,r){x=amt(x);if(!x||x>c)return Promise.resolve({ok:false,why:"short",coins:c});c-=x;fire();return ask("spend",x,r)},' +
+    'earn:function(x,r){x=amt(x);if(!x)return Promise.resolve({ok:false,coins:c});c+=x;fire();return ask("earn",x,r)},' +
+    'refund:function(x,r){x=amt(x);if(!x)return Promise.resolve({ok:false,coins:c});c+=x;fire();return ask("refund",x,r)},' +
+    'onChange:function(f){if(typeof f==="function")ls.push(f)}}})();<\/script>';
+}
+let coinQ = Promise.resolve();
+addEventListener('message', e => {
+  const d = e.data; if (!d || d.type !== 'zc:coin' || !pgLive || !pgLive.frame || e.source !== pgLive.frame.contentWindow) return;
+  const fr = pgLive.frame, slug = pgLive.slug, n = Math.floor(+d.n || 0);
+  const reply = o => { try { fr.contentWindow.postMessage(Object.assign({ type: 'zc:coin:r', id: d.id }, o), '*'); } catch {} };
+  coinQ = coinQ.then(async () => {
+    if (!signedIn() || !COIN.on || !COIN.bridge.has(slug)) return reply({ ok: false, why: 'off', coins: COIN.coins });
+    let r;
+    try {
+      if (d.op === 'balance') r = { ok: true, coins: COIN.coins };
+      else if (d.op === 'spend') r = await ACC.coinGameSpend(slug, n, d.reason);
+      else if (d.op === 'earn' || d.op === 'refund') r = await ACC.coinGameEarn(slug, n, d.reason, d.op === 'refund');
+      else return;
+    } catch { r = { ok: false, why: 'net', coins: COIN.coins }; }
+    if (r && typeof r.coins === 'number') setCoins(r.coins, d.op !== 'spend' && r.given > 0);
+    reply(r || { ok: false, coins: COIN.coins });
+  });
+});
+
+/* ---------- Events on the home page (a short list: add the next event here) ---------- */
+const EVENTS = [
+  { slug: 'the-christmas-1-q9co', title: 'The Christmas 1', tag: 'CHRISTMAS EVENT', line: 'Smash festive piñatas, build your machines and grow your snowy plot!', emoji: '🎄', ends: '2027-02-14T00:00:00' },
+];
+let evTimer = null;
+function renderEvents() {
+  const box = $('#home-events'); if (!box) return;
+  const now = Date.now(), live = EVENTS.filter(ev => new Date(ev.ends).getTime() > now);   // no time zone in "ends" = the player's own local time
+  box.hidden = !live.length; clearInterval(evTimer); evTimer = null;
+  if (!live.length) { $('#ev-list').replaceChildren(); return; }
+  $('#ev-list').replaceChildren(...live.map(ev => {
+    const g = bySlug(ev.slug), cover = g && coverOf(g);
+    return h('a', { class: 'ev-card', href: '#/game/' + ev.slug, 'aria-label': `${ev.title}: event, play now` },
+      h('div', { class: 'ev-art' }, cover ? h('img', { src: cover, alt: '', onerror: e => e.target.replaceWith(ev.emoji) }) : ev.emoji),
+      h('div', { class: 'ev-tx' }, h('span', { class: 'ev-tag', text: ev.tag }), h('b', { text: ev.title }), h('small', { text: ev.line }),
+        h('div', { class: 'ev-time', 'data-ends': ev.ends, 'aria-label': 'Time left in the event' })),
+      h('span', { class: 'ev-go', text: '▶ Play now' }));
+  }));
+  const tick = () => {
+    if ($('#v-home').hidden) { clearInterval(evTimer); evTimer = null; return; }
+    let gone = false;
+    document.querySelectorAll('#ev-list .ev-time').forEach(el => {
+      const left = new Date(el.dataset.ends).getTime() - Date.now(); if (left <= 0) { gone = true; return; }
+      const m = Math.floor(left / 60000), parts = [[Math.floor(m / 1440), 'days'], [Math.floor(m / 60) % 24, 'hours'], [m % 60, 'min']];
+      el.replaceChildren(...parts.map(([v, l]) => h('span', {}, h('b', { text: String(v) }), h('i', { text: l }))));
+    });
+    if (gone) renderEvents();
+  };
+  tick(); evTimer = setInterval(tick, 15000);
+}
+
 function renderAccount() {
   const b = $('#acct-btn'), on = signedIn();
   b.classList.toggle('on', on);
@@ -1466,7 +1663,7 @@ function renderAccount() {
 }
 let mergedOnce = false;
 if (ACC) ACC.onChange(async () => {
-  renderAccount(); playLabel(); lockBand(); waitingPopup();
+  renderAccount(); refreshCoins(); playLabel(); lockBand(); waitingPopup();
   if (signedIn() && window.ZanyAvatar) ACC.loadSave(window.ZanyAvatar.SAVE_SLUG).then(sv => { if (sv && sv.data) window.ZanyAvatar.saveLocal(sv.data.look || sv.data); }).catch(() => {});
   if (!signedIn() && playing) stopGame();
   if (signedIn() && pendingPlay && current && current.slug === pendingPlay && !$('#v-game').hidden) { if (dlg.open) dlg.close(); playGame(); }

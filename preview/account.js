@@ -167,6 +167,18 @@ const Account = {
   async adminReportDone(id) { const { error } = await sb.rpc('admin_report_done', { p_id: id }); if (error) throw error; },
   async adminRemoveFriendship(x, y) { const { error } = await sb.rpc('admin_remove_friendship', { p_x: x, p_y: y }); if (error) throw error; },
   async adminSetChatPaused(id, paused) { const { error } = await sb.rpc('admin_set_chat_paused', { p_user: id, p_paused: !!paused }); if (error) throw error; },
+  // ---- Zany Coins and owned games (supabase/058). coinState() is null until 058 is run (or when signed out): then nothing is locked. ----
+  async coinState() {
+    if (!sb || !user) return null;
+    const { data, error } = await sb.rpc('coin_state');
+    if (error) { if (error.code === 'PGRST202' || /could not find the function|does not exist/i.test(error.message || '')) return null; throw error; }
+    return data || null;
+  },
+  async coinMinute(slug) { const { data, error } = await sb.rpc('coin_minute', { p_slug: String(slug || '') }); if (error) throw error; return data || {}; },
+  async coinBuy(slug, price) { const { data, error } = await sb.rpc('coin_buy', { p_slug: slug, p_price: price | 0 }); if (error) throw error; return data || {}; },
+  async coinGiftSeen() { const { error } = await sb.rpc('coin_gift_seen'); if (error) throw error; },
+  async coinGameSpend(slug, n, reason) { const { data, error } = await sb.rpc('coin_game_spend', { p_slug: slug, p_n: n | 0, p_reason: String(reason || '').slice(0, 40) }); if (error) throw error; return data || {}; },
+  async coinGameEarn(slug, n, reason, refund) { const { data, error } = await sb.rpc('coin_game_earn', { p_slug: slug, p_n: n | 0, p_reason: String(reason || '').slice(0, 40), p_refund: !!refund }); if (error) throw error; return data || {}; },
   // ---- chat on every game page (supabase/057). gameChatList() is null until 057 is run, and the game page then hides the chat. ----
   async gameChatList(room) {
     if (!sb) return null;
