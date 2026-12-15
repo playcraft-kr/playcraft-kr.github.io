@@ -127,6 +127,9 @@ const Account = {
     const { data, error } = await sb.from('community_games').select('slug, title, category, creator_username, status, review_note, created_at, reviewed_at, file_path').in('status', ['approved', 'rejected', 'removed']).order('reviewed_at', { ascending: false }).limit(200);
     if (error) throw error; return data || [];
   },
+  // games the owners hid (supabase/060). Before 060 runs this is just empty.
+  async hiddenGames() { if (!sb) return []; const { data, error } = await sb.from('hidden_games').select('slug'); return error ? [] : (data || []).map(r => r.slug); },
+  async ownerHideGame(slug, hidden) { const { data, error } = await sb.rpc('owner_hide_game', { p_slug: slug, p_hidden: !!hidden }); if (error) throw error; return data; },
   // ---- game requests: one inbox per game (admin only; checked in the database) ----
   async adminRequests() {
     const cols = 'id, slug, author_name, body, status, reply, handled_by, created_at, updated_at', q = c => sb.from('game_requests').select(c).order('created_at', { ascending: false }).limit(500);

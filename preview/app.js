@@ -389,7 +389,7 @@ function fillFromStudio() {
 }
 
 
-// ---- My avatar: the site robot, dressed up by the player (preview/avatar.js builds it) ----
+// ---- My avatar: the player's person, dressed up by the player (preview/avatar.js builds it) ----
 const AV = { look: null, saved: '', three: null, scene: null, cam: null, ren: null, model: null, raf: 0, tab: 'colors', yaw: 0.5, drag: null };
 const AV_TABS = [['colors', '🎨 Colors'], ['face', '🙂 Face'], ['hair', '💇 Hair'], ['hat', '🎩 Hats'], ['shirt', '👕 Shirts'], ['pants', '👖 Pants'], ['shoes', '👟 Shoes']];
 const AV_TAB_COLOR = { hair: 'hairColor', hat: 'hatColor', shirt: 'shirtColor', pants: 'pantsColor', shoes: 'shoeColor', face: 'eyes' };
@@ -402,7 +402,7 @@ async function openAvatar() {
   show('avatar', 'avatar'); document.title = 'My avatar — Zanycade';
   const Z = window.ZanyAvatar; if (!Z) return;
   AV.look = await loadAvatar(); AV.saved = JSON.stringify(AV.look); AV.yaw = 0.35;
-  $('#av-where').textContent = signedIn() ? 'Your robot is saved to your account, so it follows you to any computer.' : 'Sign in to keep your robot on every computer. Until then it stays on this one.';
+  $('#av-where').textContent = signedIn() ? 'Your avatar is saved to your account, so it follows you to any computer.' : 'Sign in to keep your avatar on every computer. Until then it stays on this one.';
   avTabs(); avOpts();
   try { await avStage(); avRebuild(); } catch { $('#av-hint').textContent = 'This browser can’t show 3D right now, but you can still choose and save.'; }
 }
@@ -411,13 +411,13 @@ function avTabs() {
 }
 function avSet(k, v) { AV.look = window.ZanyAvatar.normalize({ ...AV.look, [k]: v }); avOpts(); avRebuild(); }
 function avSwatches(key) {
-  const Z = window.ZanyAvatar;
-  return h('div', { class: 'av-sw', role: 'group', 'aria-label': Z.COLORS[key] + ' color' }, ...Z.PALETTE.map(c => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': Z.COLORS[key] + ' ' + c, 'aria-pressed': String(AV.look[key] === c), onclick: () => avSet(key, c) })));
+  const Z = window.ZanyAvatar, cols = key === 'skin' ? Z.SKINS : Z.PALETTE.filter(c => !Z.SKINS.slice(0, 6).includes(c));
+  return h('div', { class: 'av-sw', role: 'group', 'aria-label': Z.COLORS[key] + ' color' }, ...cols.map(c => h('button', { class: 'av-dot', style: 'background:' + c, 'aria-label': Z.COLORS[key] + ' ' + c, 'aria-pressed': String(AV.look[key] === c), onclick: () => avSet(key, c) })));
 }
 function avOpts() {
   const Z = window.ZanyAvatar, t = AV.tab, box = $('#av-opts');
-  if (t === 'colors') { box.replaceChildren(...['body', 'accent', 'trim'].flatMap(k => [h('h3', { class: 'av-h', text: Z.COLORS[k] }), avSwatches(k)])); return; }
-  const kids = [h('div', { class: 'chips av-styles' }, ...Z.OPT[t].map(v => h('button', { class: 'chip', 'aria-pressed': String(AV.look[t] === v), onclick: () => avSet(t, v) }, Z.NAMES[t][v])))];
+  if (t === 'colors') { box.replaceChildren(...[['skin', 'Skin'], ['trim', 'Glow lines']].flatMap(([k, n]) => [h('h3', { class: 'av-h', text: n }), avSwatches(k)])); return; }
+  const kids = [h('div', { class: 'chips av-styles' }, ...(Z.HUMAN[t] || Z.OPT[t]).map(v => h('button', { class: 'chip', 'aria-pressed': String(AV.look[t] === v), onclick: () => avSet(t, v) }, Z.NAMES[t][v])))];
   if (AV_TAB_COLOR[t]) kids.push(h('h3', { class: 'av-h', text: Z.COLORS[AV_TAB_COLOR[t]] + ' color' }), avSwatches(AV_TAB_COLOR[t]));
   box.replaceChildren(...kids);
 }
@@ -457,7 +457,7 @@ function avLoop() {
 async function avSave() {
   const Z = window.ZanyAvatar; Z.saveLocal(AV.look);
   if (signedIn()) { try { await ACC.writeSave(Z.SAVE_SLUG, { look: AV.look }); } catch { toast('Saved on this computer. Couldn’t reach your account, so try Save again later.'); return; } }
-  AV.saved = JSON.stringify(AV.look); toast('Saved! 🤖');
+  AV.saved = JSON.stringify(AV.look); toast('Saved! 😎');
 }
 $('#av-save').addEventListener('click', avSave);
 $('#av-random').addEventListener('click', () => { AV.look = window.ZanyAvatar.random(); avOpts(); avRebuild(); });
@@ -1758,7 +1758,7 @@ async function openAdmin() {
   if (!lv) return;
   $('#adm-level').textContent = lv === 1 ? 'Admin level 1: you can see play time.' : lv === 2 ? 'Admin level 2: you can look after players and ideas.' : 'Admin level 3: you can do everything.';
   if (lv === 1) { renderPlayDays(); renderPlayTimes(); return; }
-  renderReview(); renderPlayDays(); renderRequests(); renderPendingComments(); renderReactions(); if (window.Friends) window.Friends.renderAdmin();
+  renderReview(); renderPubGames(); renderPlayDays(); renderRequests(); renderPendingComments(); renderReactions(); if (window.Friends) window.Friends.renderAdmin();
   try { admData = await ACC.adminData(); } catch { toast('Couldn’t load admin data. Try Refresh.'); return; }
   try { admData.flags = Object.fromEntries((await ACC.adminAgeFlags()).map(f => [f.user_id, f])); } catch { admData.flags = null; } // supabase/044
   admFold = await ACC.adminFolders().catch(() => null); // supabase/046
@@ -2230,6 +2230,32 @@ function liveTools(g, vers) {
     ? h('button', { class: 'btn ghost tiny', onclick: async () => { if (await ask(`Take “${g.title}” down? Nobody can play it until you put it back.`)) run(() => ACC.ownerSetLive(g.slug, false), 'Taken down.'); } }, 'Take down')
     : h('button', { class: 'btn ghost tiny', onclick: async () => { if (await ask(`Put “${g.title}” back for everyone?`)) run(() => ACC.ownerSetLive(g.slug, true), 'It’s back.'); } }, 'Put back')];
 }
+// Owners: every published game in one list, with Hide / Show (request #234, supabase/060). Player games go to 'removed'.
+let pubQ = '';
+async function renderPubGames() {
+  const wrap = $('#adm-pub-wrap'); if (!wrap) return; wrap.hidden = !isOwner(); if (!isOwner()) return;
+  const players = await ACC.adminReviewedGames().catch(() => null);
+  const rows = [...SITE_ALL.map(g => ({ slug: g.slug, title: g.title, by: madeBy(g), site: true, hidden: HIDDEN.has(g.slug), soon: !!g.soon })),
+    ...(players || []).filter(g => g.status === 'approved' || g.status === 'removed').map(g => ({ slug: g.slug, title: g.title, by: `Made by ${g.creator_username || '—'}`, site: false, hidden: g.status === 'removed' }))];
+  const q = pubQ.trim().toLowerCase(), shown = rows.filter(r => !q || (r.title + ' ' + r.slug + ' ' + r.by).toLowerCase().includes(q)).sort((a, b) => (b.hidden - a.hidden) || a.title.localeCompare(b.title));
+  $('#adm-pub-count').textContent = `${rows.length - rows.filter(r => r.hidden).length} showing · ${rows.filter(r => r.hidden).length} hidden`;
+  const flip = async r => {
+    const hide = !r.hidden;
+    if (!(await ask(hide ? `Hide “${r.title}”? Nobody can find or play it until you show it again.` : `Show “${r.title}” to everyone again?`, hide ? 'Hide it' : 'Show it'))) return;
+    try { await ACC.ownerHideGame(r.slug, hide); }
+    catch (x) { toast(/function|schema cache|PGRST202|42883/i.test((x && x.message) || '') ? 'Run supabase/060 first, then try again.' : 'That didn’t work: ' + ((x && x.message) || 'try again')); return; }
+    if (r.site) { hide ? HIDDEN.add(r.slug) : HIDDEN.delete(r.slug); GAMES = GAMES.filter(g => g.slug !== r.slug); if (!hide) { const g = SITE_ALL.find(x => x.slug === r.slug); if (g) GAMES.unshift(g); } }
+    else if (hide) GAMES = GAMES.filter(g => g.slug !== r.slug);
+    toast(hide ? 'Hidden.' : (r.site ? 'It’s back.' : 'It’s back. Refresh the page to see it on the home page.')); renderPubGames(); renderReview();
+  };
+  $('#adm-pub').replaceChildren(...(shown.length ? shown.map(r => h('li', { class: r.hidden ? 'is-hidden' : '' },
+    h('span', { class: 'pill ' + (r.hidden ? 'bad' : 'ok'), text: r.hidden ? '🙈 Hidden' : '✓ Showing' }),
+    h('span', { class: 't' }, r.title, h('small', { text: `${r.site ? 'Zanycade game' : 'Player game'} · ${r.by}${r.soon ? ' · coming soon' : ''}` })),
+    r.hidden ? null : h('a', { class: 'btn ghost tiny', href: '#/game/' + r.slug }, 'Play'),
+    h('button', { class: 'btn ' + (r.hidden ? 'primary' : 'ghost') + ' tiny', onclick: () => flip(r) }, r.hidden ? 'Show' : 'Hide')))
+    : [h('li', { class: 'note', text: q ? 'No game matches that.' : 'No games yet.' })]));
+}
+{ const pq = $('#adm-pub-q'); if (pq) pq.addEventListener('input', e => { pubQ = e.target.value; renderPubGames(); }); }
 async function renderHistory(list, vers) {
   if (!list) { $('#adm-history').replaceChildren(h('li', { class: 'note', text: 'Couldn’t load the history.' })); return; }
   const d = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
@@ -2361,8 +2387,11 @@ async function previewGame(g) {
 }
 
 /* ---------- boot ---------- */
-fetch(ROOT + 'games.json', { cache: 'no-cache' }).then(r => r.json()).then(list => {
-  GAMES = list;
+let SITE_ALL = [], HIDDEN = new Set(); // every games.json game (Admin lists hidden ones too) and the slugs the owners hid (supabase/060)
+fetch(ROOT + 'games.json', { cache: 'no-cache' }).then(r => r.json()).then(async list => {
+  SITE_ALL = list.slice();
+  if (ACC && ACC.hiddenGames) HIDDEN = new Set(await Promise.race([ACC.hiddenGames(), new Promise(r => setTimeout(() => r([]), 4000))]).catch(() => []));
+  GAMES = list.filter(g => !HIDDEN.has(g.slug));
   return (ACC ? ACC.approvedGames().catch(() => []) : Promise.resolve([])).then(extra => {
     const nicks = extra.length && ACC.publicNicknames
       ? Promise.race([ACC.publicNicknames([...new Set(extra.map(c => c.creator_username))]), new Promise(r => setTimeout(() => r({}), 4000))]).catch(() => ({})) : Promise.resolve({});

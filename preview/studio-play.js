@@ -469,9 +469,9 @@
     const g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(0.5, 0, 0); return g;
   }
   const LOOKS = {
-    zombie: { body: '#8ee05a', accent: '#2fbf71', trim: '#3a3f4b', eyes: '#e63946', face: 'square', shirt: 'tee', shirtColor: '#3a3f4b', pants: 'long', pantsColor: '#8b5a2b', shoes: 'boots', shoeColor: '#3a3f4b' },
+    zombie: { skin: '#8ee05a', body: '#8ee05a', accent: '#2fbf71', trim: '#3a3f4b', eyes: '#e63946', face: 'square', shirt: 'tee', shirtColor: '#3a3f4b', pants: 'long', pantsColor: '#8b5a2b', shoes: 'boots', shoeColor: '#3a3f4b' },
     fighter: c => ({ body: '#9aa3b5', accent: '#f5e6c8', trim: COLORS[c], eyes: '#e63946', face: 'visor', hat: 'cap', hatColor: COLORS[c], shirt: 'jacket', shirtColor: COLORS[c], pants: 'long', pantsColor: '#3a3f4b', shoes: 'boots', shoeColor: '#3a3f4b' }),
-    bot: c => ({ body: COLORS[c], accent: '#ffd84d', trim: '#ffffff', eyes: '#3fc6d9', face: 'happy', hat: 'antenna', hatColor: '#ffd84d' }),
+    bot: c => ({ v: 2, kind: 'robot', body: COLORS[c], accent: '#ffd84d', trim: '#ffffff', eyes: '#3fc6d9', face: 'happy', hat: 'antenna', hatColor: '#ffd84d' }),
   };
   // Weapon design: shape (3 per weapon), size, main color, second color, glow. Enemy design: avatar parts and colors.
   const WSHAPES = { sword: ['Classic', 'Broadsword', 'Katana'], hammer: ['Hammer', 'Axe', 'Spiky mace'], blaster: ['Blaster', 'Ray gun', 'Cannon'], staff: ['Orb staff', 'Crystal staff', 'Star wand'] };

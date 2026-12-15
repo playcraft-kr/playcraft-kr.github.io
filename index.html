@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>if (window.top !== window.self) { try { if (window.top.location.hostname !== location.hostname) throw 0; } catch (e) { window.top.location = location.href; } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Chewy&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap">
-<link rel="stylesheet" href="preview/app.css?v=20261215071743">
+<link rel="stylesheet" href="preview/app.css?v=20261215173443">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Zanycade","url":"https://zanycade.com/","description":"Free browser games made by kids. No ads, nothing to buy, nicknames only, and a learning mode for math and vocabulary practice.","inLanguage":"en","@id":"https://zanycade.com/#website","alternateName":"Zanycade games","publisher":{"@id":"https://zanycade.com/#org"}},{"@type":"Organization","name":"Zanycade","url":"https://zanycade.com/","logo":{"@type":"ImageObject","url":"https://zanycade.com/img/app/icon-512.png","width":512,"height":512},"email":"hello@zanycade.com","@id":"https://zanycade.com/#org","description":"Zanycade (zanycade.com) is a free website of original browser games made by kids, with no ads and nothing to buy. Kids can send in games they make, and a learning mode lets practice in math and vocabulary games earn play time."}]}</script>
 </head>
 <body>
@@ -51,7 +51,7 @@
       <a href="#/categories" data-nav="categories"><span aria-hidden="true">🧩</span>Categories</a>
       <a href="#/my" data-nav="my"><span aria-hidden="true">❤️</span>My Games</a>
       <a href="#/studio" data-nav="studio"><span aria-hidden="true">🛠️</span>Studio</a>
-      <a href="#/avatar" data-nav="avatar"><span aria-hidden="true">🤖</span>Avatar</a>
+      <a href="#/avatar" data-nav="avatar"><span aria-hidden="true">😎</span>Avatar</a>
       <a href="#/about" data-nav="about"><span aria-hidden="true">💡</span>About</a>
       <a href="#/friends" data-nav="friends" id="nav-friends" hidden><span aria-hidden="true">👥</span>Friends<b class="fr-badge" id="fr-badge" hidden></b></a>
     </nav>
@@ -61,7 +61,7 @@
       <div class="acct-menu" id="acct-menu" hidden>
         <p class="acct-who"><strong id="acct-nick"></strong><span id="acct-id"></span></p>
         <a href="#/my">❤️ My Games &amp; records</a>
-        <a href="#/avatar">🤖 My avatar</a>
+        <a href="#/avatar">😎 My avatar</a>
         <a href="#/submit">📤 Submit a game</a>
         <a href="#/friends" id="menu-friends" hidden>👥 Friends &amp; chat</a>
         <a href="#/admin" id="admin-link" hidden>🔑 Admin page</a>
@@ -252,7 +252,7 @@
   <section id="v-avatar" class="view" hidden>
     <div class="page-head"><a class="back" href="#/">← Back</a><h2 class="ph">My avatar</h2></div>
     <div class="av-room">
-      <div class="av-stage"><canvas id="av-canvas" aria-label="Your robot. Drag to turn it around."></canvas><p class="av-hint note" id="av-hint">Drag to turn your robot around.</p></div>
+      <div class="av-stage"><canvas id="av-canvas" aria-label="Your avatar. Drag to turn it around."></canvas><p class="av-hint note" id="av-hint">Drag to turn your avatar around.</p></div>
       <div class="av-panel">
         <div class="av-tabs" role="tablist" id="av-tabs"></div>
         <div class="av-opts" id="av-opts"></div>
@@ -327,6 +327,12 @@
         <ul class="sub-list" id="adm-review"></ul>
         <details class="adm-sub" data-fold="hist"><summary><b>Review history</b> <span class="count" id="adm-hist-count"></span></summary>
         <ul class="sub-list" id="adm-history"></ul></details>
+      </section>
+      <section class="panel adm-card" id="adm-pub-wrap" hidden>
+        <h2>🗂️ Published games <span class="count" id="adm-pub-count"></span></h2>
+        <p class="note">Hide any game (Zanycade games and player games). Hidden games disappear for everyone until you show them again.</p>
+        <input id="adm-pub-q" class="adm-search" type="search" placeholder="Find a game…" aria-label="Find a published game">
+        <ul class="sub-list" id="adm-pub"></ul>
       </section>
       <section class="panel adm-card" id="adm-fr-wrap" data-auto="1" hidden><h2>🚩 Chat reports <span class="count" id="adm-fr-count"></span></h2><ul class="sub-list" id="adm-fr"></ul></section>
       <section class="panel adm-card" id="adm-cmt-wrap" data-auto="1" hidden><h2>💬 Ideas waiting for a check <span class="count" id="adm-cmt-count"></span></h2><p class="note">Under-13 ideas show after your check. Hide personal details or unkind words.</p><ul class="sub-list" id="adm-cmt"></ul></section>
@@ -536,10 +542,10 @@ Other players never see it.</p>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" integrity="sha384-AkNSQdptcXlJ0/NBZc4qGk86cDVXcCevwoWgEKIpHOEfbvlXGLlIkimQtONt8KNf" crossorigin="anonymous"></script>
-<script src="preview/avatar.js?v=20261215071743"></script>
-<script src="preview/account.js?v=20261215071743"></script>
-<script src="preview/friends.js?v=20261215071743"></script>
-<script src="preview/gamechat.js?v=20261215071743"></script>
-<script src="preview/app.js?v=20261215071743"></script>
+<script src="preview/avatar.js?v=20261215173443"></script>
+<script src="preview/account.js?v=20261215173443"></script>
+<script src="preview/friends.js?v=20261215173443"></script>
+<script src="preview/gamechat.js?v=20261215173443"></script>
+<script src="preview/app.js?v=20261215173443"></script>
 </body>
 </html>

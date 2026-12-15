@@ -1160,3 +1160,8 @@ dialog.st-setd[open],dialog.st-pick[open]{animation:stPop .2s cubic-bezier(.2,.9
 .ev-time span i{font-style:normal;font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em}
 .ev-go{background:#ffd23f;color:#5a2d00;font-weight:900;border-radius:999px;padding:12px 22px;font-size:18px;white-space:nowrap;position:relative}
 @media (max-width:700px){.ev-card{grid-template-columns:1fr;padding:14px}.ev-art{width:100%;height:150px}.ev-go{text-align:center}.coin-top{min-height:40px;padding:0 10px;font-size:14px;margin-right:4px}}
+
+/* Admin: published games (request #234) */
+.adm-search{width:100%;max-width:360px;min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line,#ddd);font:inherit;margin:4px 0 10px}
+#adm-pub{max-height:520px;overflow:auto}
+#adm-pub li.is-hidden .t{opacity:.6}
