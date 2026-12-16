@@ -642,8 +642,298 @@ function welcome(K) {
 }
 function helpText(K) {
   return SAY(K,
-    '저는 에코예요! 같이 게임을 만들어요. 🎮\n• 3D 게임: "밤의 도시 좀비 총 게임", "사탕 나라 장애물 점프", "카트 레이싱", "타워 디펜스", "우주선 슈팅"\n• 그다음 "보스 추가해", "더블 점프", "레벨 5개", "팀원 봇 3명", "네온 모습으로"처럼 말하면 바꿔요.\n• 2D 게임: "우주 뱀 게임 만들어줘"처럼 말해도 돼요.\n• 만든 뒤에는 "더 빠르게", "더 느리게", "파란색으로", "바다 테마로", "이름을 별똥별로 바꿔" 같은 말로 고칠 수 있어요.\n• 코드는 가운데에서 직접 고쳐도 돼요. ▶ 실행을 누르면 바로 반영돼요.\n• 더 어려운 부탁은 "똑똑한 에코"를 켜면 할 수 있어요(이 컴퓨터에 한 번 내려받아요).',
-    'I\'m Echo! Let\'s make a game together. 🎮\n• 3D games: "a zombie gun game in a city at night", "a candy obby", "kart racing", "tower defense", "a space shooter"\n• Then say "add a boss", "double jump", "5 levels", "3 teammate bots" or "make it neon" to change it.\n• 2D games too: "make a space snake game".\n• Then change it with "faster", "slower", "make it blue", "ocean theme" or "call it Star Snake".\n• You can edit the code in the middle yourself. Press ▶ Run to see it.\n• For harder changes, turn on Smart Echo (it downloads once to this computer).');
+    '저는 에코예요! 같이 게임을 만들어요. 🎮\n• 3D 게임: "밤의 도시 좀비 총 게임", "사탕 나라 장애물 점프", "카트 레이싱", "타워 디펜스", "우주선 슈팅"\n• 그다음 "보스 추가해", "더블 점프", "레벨 5개", "팀원 봇 3명", "네온 모습으로"처럼 말하면 바꿔요.\n• 2D 게임: "우주 뱀 게임 만들어줘"처럼 말해도 돼요.\n• 만든 뒤에는 "더 빠르게", "파란색으로", "바다 테마로", "60초 타이머", "30점이면 이기게", "눈 내리게", "네온 스타일로", "더 재밌게" 같은 말로 고칠 수 있어요.\n• "아이디어 줘"라고 하면 새 게임 아이디어를, "코드 설명해줘"라고 하면 코드가 어떻게 움직이는지 알려 줘요. 3D 게임에서는 "목숨 5개 코드 써줘"처럼 my-code.js에 넣을 코드도 써 줘요.\n• 코드는 가운데에서 직접 고쳐도 돼요. ▶ 실행을 누르면 바로 반영돼요.\n• 더 어려운 부탁은 "똑똑한 에코"를 켜면 할 수 있어요(이 컴퓨터에 한 번 내려받아요).',
+    'I\'m Echo! Let\'s make a game together. 🎮\n• 3D games: "a zombie gun game in a city at night", "a candy obby", "kart racing", "tower defense", "a space shooter"\n• Then say "add a boss", "double jump", "5 levels", "3 teammate bots" or "make it neon" to change it.\n• 2D games too: "make a space snake game".\n• Then change it with "faster", "make it blue", "ocean theme", "a 60 second timer", "win at 30 points", "make it snow", "make it neon" or "make it more fun".\n• Say "give me ideas" for new game ideas, or "explain the code" to see how it works. In 3D games I can write code for my-code.js too: "write code for 5 lives".\n• You can edit the code in the middle yourself. Press ▶ Run to see it.\n• For harder changes, turn on Smart Echo (it downloads once to this computer).');
+}
+
+// ===================== more Echo powers (request #235) =====================
+// 2D games get two small scripts Echo can add, change or take out without touching the game's own code:
+//   <script data-echo-rules>  game rules: a countdown timer, a score that wins, a bigger or smaller screen
+//   <script data-echo-look>   the look: falling snow, stars, bubbles, confetti, hearts, leaves, fireflies; neon, retro or pastel style
+// Echo can also explain a game's code, write code for my-code.js (3D games), and think up new game ideas.
+const RULES_RE = /<script data-echo-rules>[\s\S]*?<\/script>\n?/, LOOK_RE = /<script data-echo-look>[\s\S]*?<\/script>\n?/;
+function readJ(html, re) { const m = String(html).match(re); if (!m) return {}; const j = m[0].match(/\/\*cfg\*\/(\{[^}]*\})/); try { return j ? JSON.parse(j[1]) : {}; } catch { return {}; } }
+const rulesOf = html => readJ(html, RULES_RE), lookOf = html => readJ(html, LOOK_RE);
+function putBody(html, s) { return /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, s + '</body>') : html + s; }
+function setRules(html, cfg) {
+  html = String(html).replace(RULES_RE, ''); const c = {}; for (const k of ['timer', 'goal', 'zoom']) if (cfg[k]) c[k] = cfg[k];
+  if (!Object.keys(c).length) return html;
+  const K = cfg.ko ? 1 : 0; c.ko = K;
+  return putBody(html, '<script data-echo-rules>/* Game rules from Echo: change the numbers (timer = seconds, goal = points to win, zoom = screen size) */var ECHO_RULES=/*cfg*/' + JSON.stringify(c) + ';' +
+    '(function(R){var T=R.ko?{up:"⏰ 시간 끝!",win:"🏆 이겼어요!",sc:"점수",again:"다시 하기",keep:"계속 하기",left:"남은 시간"}:{up:"⏰ Time\'s up!",win:"🏆 You win!",sc:"Score",again:"Play again",keep:"Keep playing",left:"Time left"};' +
+    'if(R.zoom)document.body.style.zoom=R.zoom;' +
+    'function sc(){var e=document.getElementById("s")||document.getElementById("ps")||document.getElementById("sc");return e?parseFloat(String(e.textContent).replace(/[^0-9.\\-]/g,""))||0:0}' +
+    'function card(t,more,keep){if(document.getElementById("echo-card"))return;var d=document.createElement("div");d.id="echo-card";d.style.cssText="position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:system-ui,sans-serif";' +
+    'd.innerHTML="<div style=\\"background:#fff;color:#222;border-radius:20px;padding:24px 30px;text-align:center;box-shadow:0 10px 40px #0008;animation:ecpop .35s\\"><div style=\\"font-size:30px;font-weight:900\\">"+t+"</div><div style=\\"font-size:18px;margin:8px 0 16px\\">"+more+"</div><button id=\\"ec-a\\" style=\\"font:inherit;font-weight:800;border:0;border-radius:12px;padding:10px 18px;background:#ffd84d;cursor:pointer\\">"+T.again+"</button>"+(keep?" <button id=\\"ec-k\\" style=\\"font:inherit;font-weight:800;border:0;border-radius:12px;padding:10px 18px;background:#e8e4ff;cursor:pointer\\">"+T.keep+"</button>":"")+"</div><style>@keyframes ecpop{from{transform:scale(.6);opacity:0}}</style>";' +
+    'document.body.appendChild(d);document.getElementById("ec-a").onclick=function(){location.reload()};var k=document.getElementById("ec-k");if(k)k.onclick=function(){d.remove()};if(typeof sfx=="function")sfx(keep?"win":"over")}' +
+    'var go=false,left=R.timer||0,won=false,bar=null;function begin(){if(go)return;go=true;if(R.timer){bar=document.createElement("div");bar.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:98;background:rgba(0,0,0,.55);color:#fff;font:800 16px system-ui;padding:6px 14px;border-radius:999px";document.body.appendChild(bar);tick()}}' +
+    'function tick(){if(!bar)return;bar.textContent="⏱ "+T.left+" "+left+"s";bar.style.background=left<=10?"rgba(230,57,70,.85)":"rgba(0,0,0,.55)";if(left<=0){card(T.up,T.sc+": "+sc(),false);return}left--;setTimeout(tick,1000)}' +
+    '["keydown","pointerdown","touchstart"].forEach(function(e){addEventListener(e,begin,{once:false,passive:true})});' +
+    'if(R.goal)setInterval(function(){if(!won&&sc()>=R.goal){won=true;card(T.win,T.sc+": "+sc()+" / "+R.goal,true)}},250);' +
+    '})(ECHO_RULES);</script>\n');
+}
+const FX = { snow: ['❄️', '눈', 'snow'], stars: ['✨', '반짝이는 별', 'twinkling stars'], bubbles: ['🫧', '비눗방울', 'bubbles'], confetti: ['🎉', '색종이', 'confetti'], hearts: ['💖', '하트', 'hearts'], leaves: ['🍂', '낙엽', 'falling leaves'], fireflies: ['🌟', '반딧불이', 'fireflies'] };
+const STYLES = { neon: ['💡', '네온', 'neon'], retro: ['👾', '레트로 픽셀', 'retro pixel'], pastel: ['🍬', '파스텔', 'pastel'] };
+function setLook(html, cfg) {
+  html = String(html).replace(LOOK_RE, ''); const c = {}; if (FX[cfg.fx]) c.fx = cfg.fx; if (STYLES[cfg.style]) c.style = cfg.style;
+  if (!Object.keys(c).length) return html;
+  return putBody(html, '<script data-echo-look>/* The look from Echo: fx = snow, stars, bubbles, confetti, hearts, leaves or fireflies; style = neon, retro or pastel */var ECHO_LOOK=/*cfg*/' + JSON.stringify(c) + ';' +
+    '(function(L){var st=document.createElement("style");st.textContent={neon:"canvas,h1,.bar,button{filter:drop-shadow(0 0 6px currentColor) saturate(1.5) brightness(1.1)}h1{text-shadow:0 0 12px currentColor,0 0 24px currentColor}",' +
+    'retro:"canvas{image-rendering:pixelated}body{font-family:\\"Courier New\\",monospace!important;letter-spacing:1px}body::after{content:\\"\\";position:fixed;inset:0;pointer-events:none;z-index:97;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px)}",' +
+    'pastel:"canvas,h1,.bar,button,.board,.grid{filter:saturate(.6) brightness(1.15) hue-rotate(-10deg)}"}[L.style]||"";document.head.appendChild(st);' +
+    'if(!L.fx)return;var c=document.createElement("canvas");c.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:96";document.body.appendChild(c);var x=c.getContext("2d"),P=[],W,H;' +
+    'function fit(){W=c.width=innerWidth;H=c.height=innerHeight}fit();addEventListener("resize",fit);var C=["#ffd84d","#ff6fae","#4ade80","#60a5fa","#c084fc","#fb923c"];' +
+    'function mk(top){var p={x:Math.random()*W,y:top?-20:Math.random()*H,r:2+Math.random()*4,v:.4+Math.random()*1.2,a:Math.random()*6.3,s:(Math.random()-.5)*.04,c:C[Math.floor(Math.random()*6)]};if(L.fx=="bubbles")p.y=top?H+20:p.y;return p}' +
+    'for(var i=0;i<60;i++)P.push(mk(false));' +
+    'function f(t){x.clearRect(0,0,W,H);P.forEach(function(p,i){p.a+=p.s+.01;var k=L.fx;' +
+    'if(k=="bubbles"){p.y-=p.v;p.x+=Math.sin(p.a)*.6;x.strokeStyle="rgba(255,255,255,.55)";x.lineWidth=1.5;x.beginPath();x.arc(p.x,p.y,p.r*2,0,7);x.stroke();if(p.y<-20)P[i]=mk(true)}' +
+    'else if(k=="stars"||k=="fireflies"){p.x+=Math.cos(p.a)*(k=="fireflies"?.5:0);p.y+=Math.sin(p.a)*(k=="fireflies"?.4:0);var g=.35+.65*Math.abs(Math.sin(t/600+i));x.globalAlpha=g;x.fillStyle=k=="stars"?"#fff":"#ffe066";x.shadowColor=x.fillStyle;x.shadowBlur=k=="stars"?6:14;x.beginPath();x.arc(p.x,p.y,k=="stars"?p.r*.5:p.r*.8,0,7);x.fill();x.shadowBlur=0;x.globalAlpha=1}' +
+    'else{p.y+=p.v*(k=="confetti"?1.6:1);p.x+=Math.sin(p.a)*(k=="leaves"?1.2:.5);x.save();x.translate(p.x,p.y);x.rotate(p.a);' +
+    'if(k=="snow"){x.fillStyle="rgba(255,255,255,.85)";x.beginPath();x.arc(0,0,p.r,0,7);x.fill()}else if(k=="confetti"){x.fillStyle=p.c;x.fillRect(-p.r,-p.r/2,p.r*2,p.r)}else{x.font=(p.r*4+8)+"px serif";x.globalAlpha=.8;x.fillText(k=="hearts"?"♥":"🍂",0,0)}x.restore();if(k=="hearts"){}if(p.y>H+20)P[i]=mk(true)}});requestAnimationFrame(f)}requestAnimationFrame(f)' +
+    '})(ECHO_LOOK);</script>\n');
+}
+// what a sentence asks of the 2D extras: { rules?, look?, said: [] } or null
+function readExtras(t, code, K) {
+  const R = { ...rulesOf(code) }, L = { ...lookOf(code) }, said = [], X = (ko, en) => said.push(K ? ko : en);
+  let rules = false, look = false, m;
+  if (/\b(?:no|remove|take (?:out|away)|turn off|without)\s*(?:the\s*)?timer\b|타이머\s*(?:를|을)?\s*(?:없애|빼|끄)|시간\s*제한\s*(?:을|를)?\s*(?:없애|빼)/i.test(t)) { delete R.timer; rules = true; X('타이머 없앰', 'no timer'); }
+  else if ((m = t.match(/(\d{1,3})\s*(?:-?\s*sec(?:ond)?s?|s\b|초)/i)) && /timer|time limit|countdown|seconds?\b|초|타이머|시간\s*제한|안에/i.test(t) || /\btimer\b|time limit|countdown|타이머|시간\s*제한/i.test(t)) {
+    const n = m ? +m[1] : (/(\d{1,2})\s*(?:min(?:ute)?s?|분)/i.exec(t) ? +RegExp.$1 * 60 : 60); R.timer = Math.max(10, Math.min(600, n)); rules = true; X(`⏱ ${R.timer}초 타이머`, `⏱ ${R.timer}-second timer`); }
+  if (/\b(?:no|remove|take (?:out|away)|without)\s*(?:the\s*)?(?:goal|target)\b|목표\s*(?:를|을)?\s*(?:없애|빼)/i.test(t)) { delete R.goal; rules = true; X('목표 없앰', 'no goal'); }
+  else if ((m = t.match(/(\d{1,6})\s*(?:points?|pts|점)/i)) && /win|goal|target|reach|이기|승리|목표|되면|이면|넘으면|모으면/i.test(t) || (m = t.match(/(?:goal|target|목표)\s*(?:of|is|:|=|는|은)?\s*(\d{1,6})/i))) {
+    R.goal = Math.max(1, +m[1]); rules = true; X(`🏆 ${R.goal}점이면 승리`, `🏆 win at ${R.goal} points`); }
+  if (/\b(?:bigger|larger|zoom in)\s*(?:screen|game)|(?:screen|game)\s*(?:bigger|larger)|화면\s*(?:을|를)?\s*(?:더\s*)?크게|크게\s*보이게/i.test(t)) { R.zoom = Math.min(1.6, Math.round(((R.zoom || 1) + 0.2) * 10) / 10); rules = true; X(`🔍 화면 ${Math.round(R.zoom * 100)}%`, `🔍 screen ${Math.round(R.zoom * 100)}%`); }
+  else if (/\b(?:smaller|zoom out)\s*(?:screen|game)|(?:screen|game)\s*smaller|화면\s*(?:을|를)?\s*(?:더\s*)?작게|작게\s*보이게/i.test(t)) { R.zoom = Math.max(0.6, Math.round(((R.zoom || 1) - 0.2) * 10) / 10); rules = true; X(`🔍 화면 ${Math.round(R.zoom * 100)}%`, `🔍 screen ${Math.round(R.zoom * 100)}%`); }
+  const theme = /theme|테마/i.test(t);
+  if (/\b(?:no|remove|turn off|stop)\s*(?:the\s*)?(?:effects?|snow|stars|bubbles|confetti|hearts|leaves|fireflies)\b|효과\s*(?:를|을)?\s*(?:없애|빼|끄)|(?:눈|별|비눗방울|색종이|하트|낙엽|반딧불이?)\s*(?:를|을|은|는)?\s*(?:없애|빼|그만)/i.test(t)) { if (L.fx) { delete L.fx; look = true; X('효과 끔', 'effects off'); } }
+  else if (!theme) {
+    const FXRE = [['snow', /\bsnow(?:ing|fall|flakes?)?\b|let it snow|눈\s*(?:이|송이)?\s*(?:내리|오게|와|날리|펑펑)|눈송이|함박눈/i], ['stars', /\b(?:twinkl\w*|sparkl\w*|stars?)\b|별\s*(?:이|빛)?\s*(?:반짝|빛나|떠|효과)|반짝반짝|반짝이/i], ['bubbles', /\bbubbles?\b|비눗방울|거품|물방울/i],
+      ['confetti', /\bconfetti\b|\bparty\s*effect|색종이|빵빠레|축하\s*효과/i], ['hearts', /\bhearts?\b|하트/i], ['leaves', /\b(?:falling\s*)?leaves\b|autumn|fall\s*leaves|낙엽|나뭇잎|가을/i], ['fireflies', /\bfire\s*flies|fireflies|firefly|반딧불/i]];
+    const cue = /\b(?:add|with|make it|put|turn on|i want|let|effect|falling|everywhere|background|floating|plz|please)\b|효과|내리|떨어지|날리|떠다니|넣어|해\s*줘|해줘|하게|배경|가득|뿌려/i.test(t);
+    for (const [k, re] of FXRE) if (re.test(t) && (cue || t.split(/\s+/).length <= 2)) { if (k === 'hearts' && /lives?|목숨|생명/i.test(t)) continue; L.fx = k; look = true; X(FX[k][0] + ' ' + FX[k][1] + ' 효과', FX[k][0] + ' ' + FX[k][2]); break; }
+  }
+  if (/\b(?:normal|plain|original)\s*(?:style|look)|원래\s*(?:모습|스타일)|스타일\s*(?:을|를)?\s*(?:없애|빼)/i.test(t)) { if (L.style) { delete L.style; look = true; X('원래 스타일', 'normal style'); } }
+  else { const SRE = [['neon', /\bneon\b|\bglow(?:ing|y)?\b|네온|빛나게|형광/i], ['retro', /\bretro\b|\bpixel(?:ated|s)?\b|8.?bit|arcade\s*style|old.?school|레트로|픽셀|옛날\s*(?:게임|오락실)|오락실/i], ['pastel', /\bpastel\b|soft\s*colou?rs|cute\s*style|파스텔|부드러운\s*색|귀여운\s*스타일/i]];
+    for (const [k, re] of SRE) if (re.test(t)) { L.style = k; look = true; X(STYLES[k][0] + ' ' + STYLES[k][1] + ' 스타일', STYLES[k][0] + ' ' + STYLES[k][2] + ' style'); break; } }
+  if (!rules && !look) return null;
+  R.ko = K;
+  return { rules: rules ? R : null, look: look ? L : null, said };
+}
+function applyExtras(code, ex) { let c = code; if (ex.rules) c = setRules(c, ex.rules); if (ex.look) c = setLook(c, ex.look); return c; }
+const hasScore = code => /id=["'](?:s|ps|sc)["']/.test(String(code));
+// "make it more fun" for a 2D game: two extras it doesn't have yet, matched to its theme
+function spice2(code, P, K) {
+  const R = rulesOf(code), L = lookOf(code), th = P && P.theme >= 0 ? MK_THEMES[P.theme] : null, said = [];
+  const fx = th ? ({ Space: 'stars', Ocean: 'bubbles', Winter: 'snow', Spooky: 'fireflies', Music: 'confetti', Cat: 'hearts', Dog: 'hearts', Food: 'confetti', Dino: 'leaves', Animal: 'leaves', Sports: 'confetti' }[th.en] || 'stars') : 'stars';
+  const ex = { rules: { ...R, ko: K }, look: { ...L } };
+  if (!L.fx) { ex.look.fx = fx; said.push(K ? FX[fx][0] + ' ' + FX[fx][1] + ' 효과' : FX[fx][0] + ' ' + FX[fx][2]); }
+  if (hasScore(code) && !R.timer && !R.goal) { ex.rules.timer = 60; said.push(K ? '⏱ 60초 도전' : '⏱ a 60-second challenge'); }
+  else if (!L.style) { ex.look.style = 'neon'; said.push(K ? '💡 네온 스타일' : '💡 neon style'); }
+  if (!said.length) return null;
+  return { code: applyExtras(code, ex), said };
+}
+// chips after a 2D game: things it doesn't have yet
+function editChips2(code, K) {
+  const R = rulesOf(code), L = lookOf(code), out = [], A = (ok, ko, en) => { if (ok && out.length < 4) out.push(K ? ko : en); };
+  A(!R.timer && hasScore(code), '60초 타이머 넣어줘', 'add a 60 second timer');
+  A(!L.fx, '눈 내리게 해줘', 'make it snow');
+  A(!L.style, '네온 스타일로', 'make it neon');
+  A(!R.goal && hasScore(code), '30점이면 이기게', 'win at 30 points');
+  A(true, '더 빠르게', 'make it faster'); A(true, '코드 설명해줘', 'explain the code');
+  return out;
+}
+// ---- coding help ----
+const FN_KO = { start: '게임을 처음 상태로 시작해요', reset: '모든 걸 처음으로 되돌려요', step: '한 프레임마다 움직임과 충돌을 계산해요', update: '한 프레임마다 게임 상태를 바꿔요', draw: '화면에 그림을 그려요', loop: '게임을 계속 돌리는 심장이에요 (step → draw를 반복)', upd: '점수판 숫자를 새로 써요', hud: '목숨·점수 표시를 새로 써요', spawn: '적이나 물건을 새로 만들어요', burst: '터지는 파티클 효과를 만들어요', boom: '폭발 파티클을 만들어요', spark: '반짝이는 불꽃을 만들어요', die: '맞거나 떨어졌을 때 목숨을 줄여요', place: '먹이 위치를 정해요', flap: '날개를 쳐서 위로 올라가요', launch: '공을 발사해요', jump: '점프해요', sfx: '효과음을 내요 (coin, hit, jump, win…)', saveBest: '최고 기록을 저장해요', loadBest: '저장된 최고 기록을 불러와요', piece: '다음 블록을 골라요', turn: '블록을 돌려요', lock: '블록을 바닥에 고정해요', ai: '컴퓨터 상대가 어떻게 움직일지 정해요', input: '키보드·터치 입력을 읽어요', cpu: '컴퓨터가 둘 칸을 골라요', deal: '카드를 섞어서 나눠요', flip: '카드를 뒤집어요', power: '파워업을 켜요', bricks: '벽돌 줄을 만들어요', gen: '맵(땅·발판·코인)을 만들어요', msg: '화면에 메시지를 띄워요', go: '입력한 답을 확인해요' };
+const FN_EN = { start: 'starts the game fresh', reset: 'puts everything back to the start', step: 'moves things and checks hits once every frame', update: 'changes the game once every frame', draw: 'paints the picture on the screen', loop: 'the heart of the game: runs step → draw again and again', upd: 'writes the score numbers', hud: 'writes lives and score', spawn: 'makes a new enemy or item', burst: 'makes a particle pop', boom: 'makes an explosion', spark: 'makes sparks', die: 'takes a life when you get hit or fall', place: 'picks where the food goes', flap: 'flaps to go up', launch: 'launches the ball', jump: 'jumps', sfx: 'plays a sound (coin, hit, jump, win…)', saveBest: 'saves your best score', loadBest: 'loads your best score', piece: 'picks the next block', turn: 'turns the block', lock: 'locks the block in place', ai: 'decides how the computer player moves', input: 'reads keys and taps', cpu: 'picks the computer\'s square', deal: 'shuffles and deals the cards', flip: 'flips a card', power: 'turns on a power-up', bricks: 'builds the rows of bricks', gen: 'builds the map (ground, platforms, coins)', msg: 'shows a message on screen', go: 'checks your answer' };
+function explainCode(code, K) {
+  const s = String(code || ''), names = [...new Set([...s.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]))];
+  const known = names.filter(n => FN_KO[n]).slice(0, 7), lines = s.split('\n').length;
+  const parts = known.map(n => `• ${n}() — ${K ? FN_KO[n] : FN_EN[n]}`);
+  const extras = [];
+  if (/data-echo-speed/.test(s)) extras.push(K ? '• 맨 위 data-echo-speed 스크립트 — 게임 속도예요. 끝의 숫자를 바꿔 보세요(2 = 두 배 빠르게).' : '• the data-echo-speed script at the top — game speed. Change the last number (2 = twice as fast).');
+  if (/data-echo-rules/.test(s)) extras.push(K ? '• data-echo-rules 스크립트 — 타이머(초)와 이기는 점수예요. ECHO_RULES의 숫자를 바꿔 보세요.' : '• the data-echo-rules script — timer (seconds) and the winning score. Change the numbers in ECHO_RULES.');
+  if (/data-echo-look/.test(s)) extras.push(K ? '• data-echo-look 스크립트 — 눈·별 같은 효과와 스타일이에요. ECHO_LOOK의 fx를 "snow"에서 "hearts"로 바꿔 보세요.' : '• the data-echo-look script — effects like snow and the style. Try changing fx in ECHO_LOOK from "snow" to "hearts".');
+  const col = (s.match(/#[0-9a-fA-F]{6}\b/) || [])[0];
+  const tip = col ? (K ? `💡 해 보기: 코드에서 ${col}를 찾아 다른 색 코드로 바꾸고 ▶ 실행을 눌러 보세요.` : `💡 Try it: find ${col} in the code, change it to another color code and press ▶ Run.`) : (K ? '💡 해 보기: 숫자 하나를 바꾸고 ▶ 실행을 눌러 무엇이 달라지는지 보세요.' : '💡 Try it: change one number, press ▶ Run and see what changes.');
+  return (K ? `🧑‍💻 이 게임 코드는 ${lines}줄이에요. HTML이 화면 틀을 만들고, <style>이 꾸미고, <script>가 게임을 움직여요.\n` : `🧑‍💻 This game's code is ${lines} lines. HTML builds the page, <style> decorates it, and <script> makes the game move.\n`) +
+    (parts.length ? (K ? '중요한 함수:\n' : 'The important functions:\n') + parts.join('\n') + '\n' : '') + (extras.length ? extras.join('\n') + '\n' : '') + tip;
+}
+// 3D games: Echo writes lines for my-code.js (Echo never changes that file itself; the kid pastes them)
+function codeFor3(t, K) {
+  const out = [], X = (line, ko, en) => out.push(line + '   // ' + (K ? ko : en)); let m;
+  if ((m = t.match(/(\d{1,3})\s*(?:lives|hearts|목숨|하트|생명)|(?:lives|목숨|생명)\s*(\d{1,3})/i))) X(`game.R.lives = ${+(m[1] || m[2])};`, `목숨 ${+(m[1] || m[2])}개`, `${+(m[1] || m[2])} lives`);
+  if (/bonus|extra points|보너스|점수\s*더/i.test(t)) { const n = (t.match(/(\d{1,4})\s*(?:points?|점)/i) || [])[1] || 5; X(`game.on('kill', () => { game.score += ${n}; });`, `적을 터뜨릴 때마다 ${n}점 보너스`, `${n} bonus points for every pop`); }
+  if (/say|message|hello|greet|말하|메시지|인사|안녕/i.test(t)) { const q = (t.match(/["“']([^"”']{1,40})["”']/) || [])[1] || (K ? '행운을 빌어요!' : 'Good luck!'); X(`game.on('start', () => game.say(${JSON.stringify(clean(q))}));`, '시작할 때 말풍선', 'a message at the start'); }
+  if (/confetti|celebrat|firework|폭죽|축하|색종이/i.test(t)) X(`game.on('win', () => game.burst(0, 2, 0, '#ffd84d', 80));`, '이기면 색종이 펑', 'confetti when you win');
+  if (/\bbox(?:es)?\b|block|상자|블록/i.test(t)) X(`game.on('start', () => game.box(0, 1, -8, 2, 2, 2, '#ff66cc'));`, '분홍 상자 하나', 'a pink box');
+  if (/emoji|이모지|sticker|그림/i.test(t)) X(`game.on('start', () => game.sprite('🌟', 4, 3, -6, 2));`, '떠 있는 이모지', 'a floating emoji');
+  if (!out.length) { X(`game.on('start', () => game.say(${JSON.stringify(K ? '내가 만든 게임!' : 'My own game!')}));`, '시작할 때 말풍선', 'a message at the start'); X(`game.on('kill', () => { game.score += 5; });`, '적을 터뜨리면 5점 더', '5 bonus points per pop'); }
+  return (K ? '🧑‍💻 my-code.js 안 function myCode(game) { … } 사이에 이 줄을 붙여 넣고 ▶ 실행을 눌러요:\n' : '🧑‍💻 Paste these lines inside function myCode(game) { … } in my-code.js, then press ▶ Run:\n') + out.join('\n') + (K ? '\n(에코는 my-code.js를 직접 바꾸지 않아요. 내 코드는 내가 지켜요!)' : '\n(Echo never changes my-code.js itself, so your code stays yours!)');
+}
+// ---- creativity: fresh game ideas that mix a kind, a place, enemies and a twist ----
+function ideas(K, n) {
+  const R = a => a[Math.floor(Math.random() * a.length)], out = new Set();
+  const maps = K ? ['밤의 도시', '숲속', '사막', '눈나라', '달나라', '성', '해변', '용암', '사탕 나라'] : ['in a city at night', 'in a forest', 'in the desert', 'in the snow', 'on the moon', 'in a castle', 'on the beach', 'in a lava world', 'in candy land'];
+  const foes = K ? ['좀비', '로봇', '외계인', '슬라임', '유령', '해골', '공룡', '호박', '닌자', '설인'] : ['zombies', 'robots', 'aliens', 'slimes', 'ghosts', 'skeletons', 'dinosaurs', 'pumpkins', 'ninjas', 'yetis'];
+  const twists = K ? ['보스 넣어서', '더블 점프랑', '레벨 5개로', '팀원 봇 3명이랑', '제트팩 달고', '노을 질 때'] : ['with a boss', 'with a double jump', 'with 5 levels', 'with 3 teammate bots', 'with a jetpack', 'at sunset'];
+  const kinds = [() => K ? `${R(maps)}에서 ${R(foes)} 물리치는 3D 총 게임 ${R(twists)} 만들어줘` : `make a 3D gun game against ${R(foes)} ${R(maps)} ${R(twists)}`,
+    () => K ? `${R(maps)} 장애물 점프 게임 레벨 ${3 + Math.floor(Math.random() * 4)}개 만들어줘` : `make a ${R(['candy', 'lava', 'snow', 'castle', 'moon'])} obby game with ${3 + Math.floor(Math.random() * 4)} levels`,
+    () => K ? `${R(maps)}에서 ${R(foes)} 막는 타워 디펜스 게임 만들어줘` : `make a tower defense game against ${R(foes)} ${R(maps)}`,
+    () => K ? `${R(['눈', '사막', '용암', '사탕', '해변'])} 맵 카트 레이싱 ${R(['3바퀴', '5바퀴'])} 만들어줘` : `make a kart racing game on a ${R(['snow', 'desert', 'lava', 'candy', 'beach'])} track with ${R(['3', '5'])} laps`,
+    () => K ? `${R(foes)}이 나오는 미로 탈출 게임 만들어줘` : `make a 3D maze escape game with ${R(foes)}`,
+    () => K ? `${R(['눈나라', '달나라', '사탕 나라', '해변', '사막'])}에서 하는 ${R(['야구', '볼링', '미니 골프', '테니스', '양궁', '탁구', '배드민턴'])} 게임 만들어줘` : `make a ${R(['baseball', 'bowling', 'mini golf', 'tennis', 'archery', 'ping pong', 'volleyball'])} game ${R(['in the snow', 'on the moon', 'in candy land', 'on the beach', 'at night'])}`,
+    () => K ? R(['해적 게임 만들어줘', '드래곤 게임 만들어줘', '슈퍼히어로 게임 만들어줘', '농장 지키기 게임 만들어줘']) : R(['make a pirate game', 'make a dragon game', 'make a superhero game', 'make a farm game']),
+    () => K ? `${R(['우주', '바다', '공룡', '고양이', '핼러윈', '음악'])} ${R(['뱀 게임', '벽돌 깨기', '플래피 게임', '피하기 게임', '카드 짝 맞추기'])} 만들어줘` : `make a ${R(['space', 'ocean', 'dino', 'cat', 'halloween', 'music'])} ${R(['snake game', 'brick breaker', 'flappy game', 'dodge game', 'memory game'])}`];
+  for (let i = 0; i < 30 && out.size < (n || 3); i++) out.add(R(kinds)());
+  return [...out];
+}
+
+// ===================== Echo makes any game: sports, honest look-alikes, "not X", questions first, and every game different =====================
+// sports with their own engine mode (genre 'sport'): the word, the sport, a skin, names
+const SPORT3 = [
+  ['softball', 'baseball', 'softball', /soft\s*ball|소프트\s*볼/i, '소프트볼', 'Softball', '🥎'],
+  ['cricket', 'baseball', 'cricket', /cricket|크리켓/i, '크리켓', 'Cricket', '🏏'],
+  ['baseball', 'baseball', '', /base\s*-?\s*ball|home\s*runs?|\bbatting\b|\bbatter\b|\bpitcher\b|tee\s*-?\s*ball|야구|홈런|타자|투수/i, '야구', 'Baseball', '⚾'],
+  ['bowling', 'bowling', '', /bowling|볼링/i, '볼링', 'Bowling', '🎳'],
+  ['golf', 'golf', '', /golf|putt(?:ing|\s*putt)?\b|골프|퍼팅/i, '미니 골프', 'Mini Golf', '⛳'],
+  ['pingpong', 'tennis', 'pingpong', /ping\s*-?\s*pong|table\s*tennis|탁구/i, '탁구', 'Ping-Pong', '🏓'],
+  ['badminton', 'tennis', 'badminton', /badminton|shuttle\s*cock|배드민턴/i, '배드민턴', 'Badminton', '🏸'],
+  ['volleyball', 'tennis', 'volleyball', /volley\s*ball|배구/i, '배구', 'Volleyball', '🏐'],
+  ['tennis', 'tennis', '', /tennis|테니스/i, '테니스', 'Tennis', '🎾'],
+  ['darts', 'archery', 'darts', /\bdarts?\b|다트/i, '다트', 'Darts', '🎯'],
+  ['archery', 'archery', '', /archery|bow\s*(?:and|&)\s*arrows?|\barrows?\s*game|양궁|활\s*쏘기|활쏘기|활\s*게임/i, '양궁', 'Archery', '🏹']];
+function sport3(t) { for (const s of SPORT3) if (s[3].test(t)) return { key: s[0], sport: s[1], skin: s[2], ko: s[4], en: s[5], e: s[6] }; return null; }
+const sportName = (r, K) => { const s = SPORT3.find(x => x[1] === r.sport && x[2] === (r.skin || '')) || SPORT3.find(x => x[1] === r.sport); return s ? (K ? s[4] : s[5]) : (K ? '스포츠' : 'Sports'); };
+const SPORT_HOW = { baseball: [' 투수가 던진 공이 오면 클릭이나 스페이스로 쳐요. 일찍 치면 왼쪽, 늦게 치면 오른쪽! 담장을 넘기면 홈런, 아웃 3개면 이닝 끝.', ' When the pitch comes, swing with click or Space. Early goes left, late goes right! Over the fence is a home run; 3 outs ends the inning.'],
+  bowling: [' 자리 잡고 클릭, 방향에 클릭, 힘에 클릭! 굴러갈 때 ← → 로 휘게 해요. 에코 봇 점수를 넘겨요.', ' Click for your spot, the aim, then the power! While it rolls, ← → curves it. Beat the Echo bot\'s score.'],
+  golf: [' 마우스를 누르고 아래로 당겼다 놓으면 쳐요. 적은 타수로 홀에 넣어요!', ' Press, pull the mouse down and let go to putt. Sink every hole in as few strokes as you can!'],
+  tennis: [' WASD로 움직이고, 공이 가까이 오면 클릭이나 스페이스로 쳐요. 노란 동그라미가 공이 떨어질 곳이에요.', ' Move with WASD and hit with click or Space when the ball comes close. The yellow ring shows where it lands.'],
+  archery: [' 마우스로 조준하고 클릭! 바람을 보고 반대쪽을 조금 겨눠요. 라운드마다 목표 점수를 넘겨요.', ' Aim with the mouse and click! Watch the wind and aim a little the other way. Beat the target score each round.'] };
+const SPORT_LVW = { baseball: ['이닝', 'innings'], bowling: ['프레임', 'frames'], golf: ['홀', 'holes'], tennis: ['세트', 'sets'], archery: ['라운드', 'rounds'] };
+const sportLv = (r, K) => { const w = SPORT_LVW[r.sport] || ['판', 'rounds'], n = r.levels || 3; return K ? `${w[0]} ${n}개` : `${n} ${w[1]}`; };
+const sportEmoji = r => { const s = SPORT3.find(x => x[1] === r.sport && x[2] === (r.skin || '')); return s ? s[6] : '🏅'; };
+// things Echo has no real block for yet: it builds the closest game and says so (never a quiet swap)
+const ALIKE = [
+  [/ice\s*hockey|field\s*hockey|\bhockey\b(?!\s*table)|아이스\s*하키|필드\s*하키|하키/i, '3d soccer game on snow', '하키 스틱은 아직 없어서, 얼음 위 축구로 만들었어요: 공을 몰아서 빨간 골대에 넣어요. ⛸️', 'I don\'t have hockey sticks yet, so I made soccer on ice: dribble the ball into the red goal. ⛸️'],
+  [/american\s*football|\brugby\b|미식\s*축구|럭비/i, '3d soccer game', '미식축구 공은 아직 없어서, 같은 팀 경기인 축구로 만들었어요.', 'I don\'t have an American football yet, so I made the closest team game: soccer.'],
+  [/hand\s*ball|핸드볼/i, '3d soccer game', '핸드볼은 아직 없어서 축구로 만들었어요(손 대신 발!).', 'No handball yet, so it\'s soccer (feet instead of hands!).'],
+  [/dodge\s*ball|피구/i, '3d blaster game with enemy bots', '피구 공은 아직 없어서, 빨간 팀을 맞히는 블래스터 팀전으로 만들었어요.', 'No dodgeballs yet, so it\'s a team blaster: tag the red team.'],
+  [/boxing|karate|taekwondo|wrestling|sumo|judo|kung\s*fu|복싱|권투|태권도|가라테|레슬링|씨름|유도|쿵푸/i, 'fighting game', '격투 게임으로 만들었어요: 둘이 겨루는 2D 대결이에요.', 'I made it a fighting game: a 2D one-on-one match.'],
+  [/\bski(?:ing)?\b|snow\s*board|sledding|\bsled\b|스키|스노\s*보드|썰매/i, '3d kart racing game in the snow', '스키는 아직 없어서, 눈 덮인 코스를 달리는 레이스로 만들었어요. 🎿', 'No skis yet, so it\'s a race down a snowy track. 🎿'],
+  [/swimming|\bswim\b|수영/i, '3d kart racing game on the beach', '수영은 아직 없어서, 해변 레이스로 만들었어요.', 'Swimming isn\'t in yet, so it\'s a beach race.'],
+  [/surfing|\bsurf\b|서핑/i, '3d kart racing game on the beach', '서핑 보드는 아직 없어서, 해변 레이스로 만들었어요. 🏄', 'No surfboards yet, so it\'s a beach race. 🏄'],
+  [/cycling|bicycle|\bbikes?\b|\bbmx\b|자전거/i, '3d kart racing game', '자전거 대신 카트로 달리는 레이스예요.', 'It\'s a race with karts instead of bikes.'],
+  [/horse\s*rac|horse\s*riding|경마|승마/i, '3d kart racing game in the desert', '말은 아직 없어서, 사막 트랙 레이스로 만들었어요.', 'No horses yet, so it\'s a desert track race.'],
+  [/skate\s*board|roller\s*skat|스케이트\s*보드|인라인/i, '3d obby game on rooftops in the city', '스케이트보드는 아직 없어서, 도시 지붕을 뛰어넘는 장애물 코스로 만들었어요.', 'No skateboards yet, so it\'s a rooftop jump course in the city.'],
+  [/marathon|sprint|hurdles?|running\s*race|track\s*and\s*field|달리기|육상|마라톤|허들/i, '3d parkour time trial', '달리기 시합으로 만들었어요: 시간을 재는 파쿠르 코스예요.', 'I made it a running race: a timed parkour course.'],
+  [/gymnastics|체조/i, '3d obby game', '체조는 장애물 점프 코스로 만들었어요.', 'Gymnastics became a jump course.'],
+  [/climbing|bouldering|암벽|클라이밍|등반/i, '3d obby game with a spiral tower course', '나선 탑을 오르는 클라이밍 코스로 만들었어요. 🧗', 'I made a climbing course up a spiral tower. 🧗'],
+  [/pirates?|해적/i, '3d blaster game on the beach against skeletons with a boss', '해적 게임! 해변에서 해골 해적 선원들과 싸워요. 🏴‍☠️', 'A pirate game! Fight a crew of skeleton pirates on the beach. 🏴‍☠️'],
+  [/dragons?|드래곤|(?<![가-힣])용(?!암|기|사|돈|감|량|품|도|어|해)/i, '3d blaster game in lava against dinos with a big boss', '드래곤 게임! 용암 땅에서 공룡 드래곤들과 커다란 보스를 물리쳐요. 🐉', 'A dragon game! Beat the dino-dragons and a giant boss in the lava lands. 🐉'],
+  [/super\s*heroes?|superhero|히어로|슈퍼\s*영웅/i, '3d blaster game in the city with a jetpack and a boss', '슈퍼히어로처럼 제트팩으로 날면서 도시를 지켜요! 🦸', 'Fly with a jetpack like a superhero and save the city! 🦸'],
+  [/police|cops?\b|car\s*chase|경찰|추격/i, '3d kart racing game in the city at night', '경찰 추격전 느낌의 밤 도시 레이스예요. 🚓', 'A night city race, like a police chase. 🚓'],
+  [/farm(?:ing)?\b|농장|농사/i, '3d tower defense game in the forest against slimes', '농장을 지키는 게임! 타워를 세워서 슬라임 벌레들이 밭에 못 오게 막아요. 🌽', 'A farm game! Build towers to keep the slime bugs away from your crops. 🌽'],
+  [/fishing|\bfish(?:es)?\s*game|낚시/i, 'ocean clicker game', '낚시 클리커로 만들었어요: 눌러서 물고기를 잡고, 도우미를 사요. 🎣', 'I made a fishing clicker: tap to catch fish and buy helpers. 🎣'],
+  [/cooking|\bchef\b|bakery|restaurant|요리|셰프|빵집|식당/i, 'food clicker game', '요리 클리커로 만들었어요: 눌러서 음식을 만들고, 도우미를 사요. 🍳', 'I made a cooking clicker: tap to cook and buy kitchen helpers. 🍳'],
+  [/\bpets?\b|puppy|강아지|애완/i, 'cat memory game', '귀여운 동물 짝 맞추기 게임으로 만들었어요. 🐾', 'I made a cute animal matching game. 🐾'],
+  [/chess|checkers|체스|장기|바둑|오목/i, 'tic tac toe game', '체스는 아직 없어서, 에코랑 두는 틱택토로 만들었어요.', 'Chess isn\'t in yet, so it\'s tic-tac-toe against Echo.'],
+  [/\bquiz\b|math\s*game|퀴즈|수학\s*게임/i, 'number guessing game', '숫자 맞추기 게임으로 만들었어요. 🔢', 'I made a number guessing game. 🔢']];
+// game kinds a kid might say "not …" about
+const KINDS = SPORT3.map(s => [s[0], s[3]]).concat([['soccer', /soccer|football|축구/i], ['basketball', /basket\s*ball|\bhoops?\b|농구/i], ['racing', /kart|racing|\brace\b|레이싱|카트|경주/i],
+  ['obby', /obby|parkour|장애물|파쿠르|점프\s*맵/i], ['maze', /\bmaze\b|\bescape\b|미로|탈출/i], ['defense', /tower\s*defen[cs]e|타워\s*디펜스|디펜스/i], ['space', /space\s*shoot|spaceship|우주선/i],
+  ['shooter', /shoot(?:ing|er)\s*game|\bfps\b|총\s*게임|슈팅/i], ['platformer', /platformer|adventure|플랫포머|모험/i], ['snake', /\bsnake\b|뱀/i], ['tetris', /tetris|block\s*stack|테트리스|블록\s*쌓기/i], ['flappy', /flappy|플래피/i], ['fighting', /fight(?:ing)?\s*game|격투/i]]);
+const NEG_BEFORE = /(?:\bnot|\bno|\bisn'?t|\bwasn'?t|\bnever|\binstead\s+of|\brather\s+than|\bnot\s+a|\bnot\s+an|\bnot\s+the)\s*(?:a\s+|an\s+|the\s+)?$/i, NEG_AFTER = /^\s*(?:게임)?\s*(?:이|가)?\s*(?:말고|아니고|아니라|아니야|아닌데|아니|대신)/;
+function negKinds(t) { // → { neg: [kind words], rest: text without them } or null
+  const neg = []; let rest = t;
+  for (const [k, re] of KINDS) { const g = new RegExp(re.source, 'gi'); let m; while ((m = g.exec(t))) { const before = t.slice(Math.max(0, m.index - 14), m.index), after = t.slice(m.index + m[0].length, m.index + m[0].length + 10);
+    if (NEG_BEFORE.test(before) || NEG_AFTER.test(after)) { neg.push(k); rest = rest.replace(m[0], ' '); } } }
+  if (!neg.length) return null;
+  rest = rest.replace(/(?:\bnot|\bno|\bisn'?t|\bwasn'?t|\binstead\s+of|\brather\s+than)\s*(?:a\s+|an\s+|the\s+)?(?=\s|[,.!?]|$)/gi, ' ').replace(/(?:말고|아니고|아니라|아니야|아닌데|대신)/g, ' ').replace(/\s+/g, ' ').trim();
+  return { neg, rest };
+}
+const KIND_NAME = { en: { soccer: 'soccer', basketball: 'basketball', racing: 'racing', obby: 'an obby', maze: 'a maze', defense: 'tower defense', space: 'a space shooter', shooter: 'a shooter', platformer: 'a platformer', snake: 'snake', tetris: 'block stacking', flappy: 'flappy', fighting: 'a fighting game' },
+  ko: { soccer: '축구', basketball: '농구', racing: '레이싱', obby: '장애물 점프', maze: '미로', defense: '타워 디펜스', space: '우주선 게임', shooter: '슈팅 게임', platformer: '모험 게임', snake: '뱀 게임', tetris: '블록 쌓기', flappy: '플래피', fighting: '격투 게임' } };
+const kindName = (k, K) => { const s = SPORT3.find(x => x[0] === k); return s ? (K ? s[4] : s[5].toLowerCase()) : KIND_NAME[K ? 'ko' : 'en'][k] || k; };
+
+// every new game is a little different: a fresh map seed, and Echo picks what the kid did not say
+const RND = a => a[Math.floor(Math.random() * a.length)];
+const VARY_MAPS = { blaster: ['city', 'forest', 'desert', 'snow', 'moon', 'castle', 'beach', 'lava', 'candy'], obby: ['candy', 'lava', 'snow', 'moon', 'castle', 'city', 'desert', 'forest', 'beach'], racer: ['forest', 'snow', 'desert', 'beach', 'candy', 'lava', 'moon', 'city'],
+  defense: ['forest', 'desert', 'snow', 'castle', 'beach', 'lava', 'candy'], space: ['moon', 'lava', 'candy', 'snow'], soccer: ['forest', 'city', 'beach', 'snow', 'moon', 'candy', 'desert'], basketball: ['city', 'beach', 'snow', 'moon', 'candy', 'forest'],
+  sport: ['city', 'forest', 'desert', 'snow', 'beach', 'candy', 'castle'], adventure: ['forest', 'candy', 'snow', 'desert', 'lava', 'castle'], trial: ['city', 'candy', 'snow', 'desert', 'forest', 'lava'], wall: ['castle', 'forest', 'snow', 'desert', 'lava', 'moon'] };
+const VARY_ENEMY = { blaster: ['robot', 'zombie', 'alien', 'slime', 'skeleton', 'dino', 'spider', 'pumpkin', 'bee', 'ninja', 'yeti'], defense: ['slime', 'robot', 'zombie', 'spider', 'skeleton', 'bee', 'pumpkin', 'yeti'], space: ['alien', 'robot', 'bots'], wall: ['zombie', 'robot', 'skeleton', 'slime', 'yeti', 'ninja'] };
+const COLORS3 = ['#3fc6d9', '#ff6fae', '#ffd84d', '#8ee05a', '#b28bff', '#ff8c42', '#4d96ff', '#e63946', '#2ec4b6', '#f72585'];
+function vary3(r, rd, t, vague) {
+  const said = rd.set, K = r.lang === 'ko', picked = [], P = (ko, en) => picked.push(K ? ko : en), G = r.genre === 'sport' ? 'sport' : r.goal === 'fight' || !r.goal ? r.genre : r.goal;
+  r.seed = 1 + Math.floor(Math.random() * 999998);
+  if (!said.color) r.color = RND(COLORS3);
+  if (G === 'escape') return picked; // a maze keeps its spooky night castle
+  const halloween = /halloween|할로윈/i.test(t), zombie = /zombie|좀비/i.test(t);
+  if (!said.map && VARY_MAPS[G] && !halloween) { r.map = RND(VARY_MAPS[G]); P(NAMES3.map.ko[r.map] + ' 맵', NAMES3.map.en[r.map] + ' map'); }
+  if (!said.time && !zombie && !halloween && r.map !== 'moon') { const x = Math.random(); r.time = x < 0.55 ? 'day' : x < 0.8 ? 'sunset' : 'night'; if (r.time !== 'day') P(r.time === 'night' ? '밤 🌙' : '노을 🌇', r.time === 'night' ? 'night 🌙' : 'sunset 🌇'); }
+  if (!said.enemy && VARY_ENEMY[G] && !/\b(?:robot|droid)s?\b|로봇/i.test(t) && !halloween) { r.enemy = RND(VARY_ENEMY[G]); P('적: ' + NAMES3.enemy.ko[r.enemy], NAMES3.enemy.en[r.enemy] + ' enemies'); }
+  if (vague) { // a twist nobody asked for, so two kids get two different games
+    const tw = [
+      [G === 'blaster' && !said.doubleJump, () => { r.doubleJump = true; P('더블 점프', 'double jump'); }], [G === 'blaster' && !said.jetpack, () => { r.jetpack = true; P('제트팩', 'a jetpack'); }],
+      [G === 'blaster' && !said.weapons, () => { r.weapons = ['blaster', RND(['shotgun', 'laser', 'rocket', 'freeze'])]; P('무기 2개', 'a second weapon'); }], [G === 'blaster' && !said.bots, () => { r.bots = 2; P('팀원 봇 2명', '2 teammate bots'); }],
+      [G === 'blaster', () => { r.enemyIQ = 2; P('똑똑한 적', 'smarter enemies'); }], 
+      [(G === 'obby' || G === 'trial') && !said.course, () => { r.course = RND(['zigzag', 'tower', 'rooftops']); P({ zigzag: '지그재그 코스', tower: '나선 탑 코스', rooftops: '지붕 코스' }[r.course], r.course + ' course'); }],
+      [G === 'obby' && !said.doubleJump, () => { r.doubleJump = true; P('더블 점프', 'double jump'); }], [(G === 'obby' || G === 'adventure') && !said.coins, () => { r.coins = 3; P('코인 가득', 'lots of coins'); }],
+      [G === 'racer' && !said.laps, () => { r.laps = RND([2, 4, 5]); P(r.laps + '바퀴', r.laps + ' laps'); }], [G === 'space' && !said.levels, () => { r.levels = RND([2, 4, 5]); P('레벨 ' + r.levels + '개', r.levels + ' levels'); }],
+      [G === 'defense' && !said.money, () => { r.money = 260; P('시작 코인 260', '260 starting coins'); }], [G === 'sport' && !said.levels, () => { r.levels = r.sport === 'bowling' ? RND([3, 10]) : RND([2, 4, 5]); P((K ? '' : '') + r.levels + (K ? '판' : ' rounds'), r.levels + ' rounds'); }],
+      [!said.look && Math.random() < 0.25, () => { r.look = RND(['neon', 'toon']); P(r.look === 'neon' ? '네온 ✨' : '만화 모습', r.look === 'neon' ? 'neon look ✨' : 'cartoon look'); }],
+      [(G === 'blaster' || G === 'space' || G === 'defense') && !said.boss && !r.boss, () => { r.boss = true; P('보스', 'a boss'); }], [r.genre === 'blaster' && r.boss && !said.bossSize, () => { r.bossSize = 3; P('거대 보스', 'a giant boss'); }]].filter(x => x[0]);
+    for (let i = 0; i < 2 && tw.length; i++) tw.splice(Math.floor(Math.random() * tw.length), 1)[0][1]();
+  }
+  return picked;
+}
+
+// questions first: on a short "make a 3d shooting game" Echo asks a few quick things, like a designer would
+let ASK = null;
+const ASKQ = {
+  blaster: [['🗺️', '어디에서 싸울까요?', 'Where does it happen?', ['🏙️ 도시', '🌲 정글', '❄️ 눈나라', '🌙 달나라', '🏰 성', '🌋 용암', '🍭 사탕 나라', '🏖️ 해변'], ['🏙️ City', '🌲 Jungle', '❄️ Snow', '🌙 Moon', '🏰 Castle', '🌋 Lava', '🍭 Candy', '🏖️ Beach']],
+    ['👾', '누구랑 싸워요?', 'Who are the bad guys?', ['🧟 좀비', '🤖 로봇', '👽 외계인', '🥷 닌자', '🦖 공룡', '👻 유령', '🎃 여러 종류 섞어서'], ['🧟 Zombies', '🤖 Robots', '👽 Aliens', '🥷 Ninjas', '🦖 Dinos', '👻 Ghosts', '🎃 All kinds mixed']],
+    ['⚡', '특별한 힘은 뭐로 할까요?', 'What special power do you get?', ['🎒 제트팩', '⤒ 더블 점프', '🗡️ 검', '🚀 로켓', '🔫 무기 전부', '🤖 팀원 봇 3명'], ['🎒 Jetpack', '⤒ Double jump', '🗡️ Sword', '🚀 Rocket launcher', '🔫 All weapons', '🤖 3 teammate bots']],
+    ['🏆', '어떻게 이겨요?', 'How do you win?', ['👑 레벨 3개와 보스', '♾️ 끝없는 생존', '🗝️ 미로 탈출', '🧱 벽 쌓고 크리스탈 지키기'], ['👑 3 levels and a boss', '♾️ Endless survival', '🗝️ Escape a maze', '🧱 Build walls, guard the crystal']],
+    ['🔥', '얼마나 어렵게?', 'How hard?', ['😊 쉽게', '😎 보통', '🔥 어렵게'], ['😊 Easy', '😎 Normal', '🔥 Hard']]],
+  space: [['🗺️', '어디를 날아요?', 'Where do you fly?', ['🌙 달나라', '🌋 용암 세상', '🍭 사탕 나라', '❄️ 얼음 세상'], ['🌙 Moon', '🌋 Lava world', '🍭 Candy land', '❄️ Ice world']],
+    ['👾', '누가 쳐들어와요?', 'Who is attacking?', ['👽 외계인', '🤖 로봇', '🔴 빨간 함대'], ['👽 Aliens', '🤖 Robots', '🔴 Red team fleet']],
+    ['🏆', '어떻게 이겨요?', 'How do you win?', ['👑 마지막에 보스', '레벨 5개', '♾️ 끝없이', '❤️ 목숨 5개'], ['👑 A boss at the end', '5 levels', '♾️ Endless', '❤️ 5 lives']],
+    ['🔥', '얼마나 어렵게?', 'How hard?', ['😊 쉽게', '😎 보통', '🔥 어렵게'], ['😊 Easy', '😎 Normal', '🔥 Hard']]],
+  racer: [['🗺️', '어디에서 달려요?', 'Where is the track?', ['🌲 숲', '❄️ 눈나라', '🏜️ 사막', '🏖️ 해변', '🍭 사탕 나라', '🌋 용암', '🌙 달나라', '🏙️ 도시'], ['🌲 Forest', '❄️ Snow', '🏜️ Desert', '🏖️ Beach', '🍭 Candy', '🌋 Lava', '🌙 Moon', '🏙️ City']],
+    ['🏎️', '누구랑 달려요?', 'Who do you race?', ['🏁 혼자 달리기 (시간 기록)', '상대 3명', '상대 7명'], ['🏁 Race alone (beat the clock)', '3 rivals', '7 rivals']],
+    ['🔄', '몇 바퀴?', 'How many laps?', ['3바퀴', '5바퀴', '9바퀴'], ['3 laps', '5 laps', '9 laps']],
+    ['🌇', '언제 달려요?', 'What time of day?', ['☀️ 낮', '🌇 노을', '🌙 밤', '✨ 네온'], ['☀️ Day', '🌇 Sunset', '🌙 Night', '✨ Neon']]],
+  obby: [['🗺️', '어떤 세상이에요?', 'What kind of world?', ['🍭 사탕 나라', '🌋 용암', '❄️ 눈나라', '🌙 달나라', '🏰 성', '🏙️ 도시', '🏜️ 사막'], ['🍭 Candy', '🌋 Lava', '❄️ Snow', '🌙 Moon', '🏰 Castle', '🏙️ City', '🏜️ Desert']],
+    ['🧱', '코스 모양은?', 'What shape is the course?', ['🧱 기본 코스', '↔️ 지그재그', '🌀 나선 탑', '🏙️ 지붕 점프'], ['🧱 Classic', '↔️ Zigzag', '🌀 Spiral tower', '🏙️ Rooftops']],
+    ['⚡', '뭘 넣을까요?', 'What should it have?', ['⤒ 더블 점프', '🎒 제트팩', '🪙 코인 더 많이', '🔫 블래스터', '👾 적 넣어줘'], ['⤒ Double jump', '🎒 Jetpack', '🪙 More coins', '🔫 A blaster', '👾 Enemies on the course']],
+    ['🏆', '어떻게 이겨요?', 'How do you win?', ['🏁 레벨 3개 깃발까지', '⏱️ 타임 어택', '💎 보석 모험과 보스'], ['🏁 3 levels to the flag', '⏱️ Time trial', '💎 Gem adventure with a boss']]]
+};
+const ASK_ANY = /^(?:🎲\s*)?(?:you\s*(?:choose|pick|decide)|surprise\s*me|random|any|whatever|idk|i\s*don'?t\s*know|네가\s*(?:골라|정해)(?:\s*줘)?|너가\s*(?:골라|정해)(?:\s*줘)?|아무거나|랜덤|몰라|상관\s*없어)[\s!.~?]*$/i;
+const ASK_GO = /^(?:⚡\s*)?(?:just\s*(?:make|build|do)\s*it|make\s*it\s*now|skip|go|start|done|that'?s\s*(?:it|all)|그냥\s*만들어(?:\s*줘)?|바로\s*만들어(?:\s*줘)?|이제\s*만들어(?:\s*줘)?|건너뛰기|됐어|시작)[\s!.~?]*$/i;
+function askChips(q, K) { return q[K ? 3 : 4].concat([K ? '🎲 네가 골라' : '🎲 You choose', K ? '⚡ 그냥 만들어' : '⚡ Just make it']); }
+function askSay(K, first) {
+  const qs = ASKQ[ASK.g], q = qs[ASK.step], n = `(${ASK.step + 1}/${qs.length})`;
+  return (first ? (K ? `좋아요, ${ASK.what} 만들어 볼게요! 딱 원하는 게임이 되게 몇 가지만 물어볼게요. 버튼을 누르거나 직접 써도 돼요. ` : `Cool, ${ASK.what}! A few quick questions so I make exactly your game. Tap a button or type your own idea. `) : '') + `${q[0]} ${K ? q[1] : q[2]} ${n}`;
+}
+function askStart(t, p3, K) {
+  const r = p3.recipe, g = r.goal === 'fight' ? r.genre : null;
+  ASK = { base: t, g, step: 0, ans: [], at: Date.now(), K, what: K ? { blaster: '3D 슈팅 게임', space: '3D 우주선 게임', racer: '3D 레이싱', obby: '3D 장애물 점프' }[g] : { blaster: 'a 3D shooting game', space: 'a 3D space shooter', racer: 'a 3D race', obby: 'a 3D obby' }[g] };
+  return { say: askSay(K, true), chips: askChips(ASKQ[g][0], K), asking: true };
+}
+function shouldAsk(t, p3, st) {
+  if (!p3 || st.code || st.recipe || p3.said.length || p3.surprise) return false;
+  if (!(MK_ASK.test(t) || /만들|\bwant\b/i.test(t))) return false;
+  if (/\b(?:just|right\s*now|quick(?:ly)?|now|asap)\b|바로|그냥|빨리|당장/i.test(t)) return false;
+  const r = p3.recipe; return r.goal === 'fight' && !!ASKQ[r.genre] && t.length < 60;
+}
+function askStep(t, st) {
+  const K = ASK.K, qs = ASKQ[ASK.g], q = qs[ASK.step];
+  let go = ASK_GO.test(t), picked = '';
+  if (!go) { if (ASK_ANY.test(t)) { picked = RND(q[K ? 3 : 4]); ASK.ans.push(picked); } else ASK.ans.push(t); ASK.step++; }
+  if (!go && ASK.step < qs.length) return { say: (picked ? (K ? `🎲 "${picked}"로 골랐어요! ` : `🎲 I picked "${picked}"! `) : (K ? '좋아요! ' : 'Got it! ')) + askSay(K), chips: askChips(qs[ASK.step], K), asking: true };
+  const text = ASK.base + ' ' + ASK.ans.join(' '), answered = ASK.ans.length; ASK = null;
+  const p3 = pick3(text, true); if (!p3) return null;
+  p3.answered = answered; return { p3 };
 }
 
 // The reply to one message. st = { code, params } of the project now.
@@ -655,7 +945,10 @@ const VOCAB = ('zombie zombies robot robots alien aliens slime slimes ghost ghos
   'jetpack double jump levels level weapons weapon shotgun laser rocket rockets freeze sword teammates teammate rivals enemies enemy story coins trees rocks hearts shields ' +
   'gravity music powerups lives minutes seconds make create build game ' +
   'shoot shoots shot jumps jumping hops hopping bounce bounces flies flying wings floats tough strong weak giant huge tiny small little purple green yellow orange black white brown called named custom monster monsters own spits throws lasers fireball fireballs ' +
-  'shop store buy soldier soldiers basketball hoop hoops platformer adventure survival survive wall walls parkour trial sports').split(' ');
+  'shop store buy soldier soldiers basketball hoop hoops platformer adventure survival survive wall walls parkour trial sports ' +
+  'baseball softball cricket bowling golf tennis badminton volleyball archery darts hockey rugby pingpong innings holes rounds pirate pirates dragon dragons ' +
+  'clicker clickers snake flappy breakout brick bricks breaker memory tetris dodge guess guessing number fighting fighter tic tac toe blocks block stacking cooking fishing farming quiz puppy skiing skating surfing swimming boxing karate pitcher batter ' +
+  'gold golden flame flames chest form farm cards card pulling goals goal heroes').split(' ');
 function lev(a, b) { // edit distance where swapping two letters counts as one slip
   if (Math.abs(a.length - b.length) > 2) return 9; const D = []; for (let i = 0; i <= a.length; i++) { D.push([i]); for (let j = 1; j <= b.length; j++) D[i][j] = i ? 0 : j; }
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { const cst = a[i - 1] === b[j - 1] ? 0 : 1; D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + cst); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) D[i][j] = Math.min(D[i][j], D[i - 2][j - 2] + 1); }
@@ -686,6 +979,7 @@ function myEnemy3(t, r) {
 // what is in the game right now, from recipe.json
 function describe3(r, K) {
   const N = (k, v) => NAMES3[k][K ? 'ko' : 'en'][v] || v, out = [];
+  if (r.genre === 'sport') { out.push((K ? '종류: ' : 'Kind: ') + sportEmoji(r) + ' ' + sportName(r, K)); out.push((K ? '맵: ' : 'Map: ') + N('map', r.map) + (r.time !== 'day' ? ' · ' + (K ? { night: '밤', sunset: '노을' }[r.time] : r.time) : '')); out.push(sportLv(r, K)); if (r.story) out.push('📖 ' + r.story); return out.join(' · '); }
   out.push((K ? '종류: ' : 'Kind: ') + (r.goal === 'adventure' ? (K ? '보석 모험 (보스 있음)' : 'platform adventure with a boss') : r.goal === 'wall' ? (K ? '벽 쌓고 지키기' : 'build walls and defend') : r.goal === 'trial' ? (K ? '파쿠르 타임 어택' : 'parkour time trial') : r.goal === 'soccer' ? (K ? '축구' : 'soccer') : r.goal === 'basketball' ? (K ? '농구' : 'basketball') : r.goal === 'escape' ? (K ? '미로 탈출' : 'maze escape') : N('genre', r.genre)));
   out.push((K ? '맵: ' : 'Map: ') + N('map', r.map) + (r.time !== 'day' ? ' · ' + (K ? { night: '밤', sunset: '노을' }[r.time] : r.time) : '') + (r.look !== 'normal' ? ' · ' + r.look : ''));
   if (r.genre === 'blaster' && r.goal !== 'soccer' && r.goal !== 'basketball' || r.genre === 'defense') out.push((K ? '적: ' : 'Enemies: ') + N('enemy', r.enemy) + (r.boss ? (K ? ' + 보스' : ' + boss') : ''));
@@ -700,6 +994,12 @@ function describe3(r, K) {
 function reply(text, st) {
   const t = fixTypos(String(text || '').trim()), K = isKo(t); st = st || {};
   if (!t) return null;
+  if (ASK && (Date.now() - ASK.at > 15 * 60e3 || st.recipe || st.code)) ASK = null;
+  if (ASK && !st._inner) {
+    const newReq = GAMEW.test(t) && (genre3(t) || sport3(t) || (pick(t) || {}).kind) && !ASK_ANY.test(t) && !ASK_GO.test(t);
+    if (newReq) ASK = null;
+    else { const a = askStep(t, st); if (a && a.p3) { const p3 = a.p3; return { say: (p3.K ? '✅ 대답대로 만들었어요!\n' : '✅ Built from your answers!\n') + plan3(p3.recipe, p3.K) + '\n' + say3new(p3), recipe: p3.recipe, newGame: true, chips: next3(p3.recipe, p3.K), K: p3.K }; } if (a) return a; }
+  }
   if (st.history && st.history.length && /what did (?:we|i) (?:change|ask|do)|what have we (?:changed|done)|(?:show|list) (?:the )?(?:changes|history)|뭐\s*바꿨|지금까지\s*(?:뭐|바꾼)|바꾼\s*(?:거|것)|기록\s*보여/i.test(t)) {
     const h = st.history.slice(-5).map((v, i) => (i + 1) + ') ' + (v.why || '?'));
     return { say: (K ? '최근에 바꾼 것:\n' : 'Recent changes:\n') + h.join('\n') + (K ? '\n"되돌려"라고 하면 마지막 것을 취소해요.' : '\nSay "undo" to take back the last one.') + (st.recipe ? '\n' + (K ? '지금 게임: ' : 'Your game now: ') + describe3(st.recipe, K) : ''), chips: st.recipe ? next3(st.recipe, K) : undefined }; }
@@ -709,6 +1009,13 @@ function reply(text, st) {
   if (/^(?:hi|hey|hello|yo|sup|안녕|하이|ㅎㅇ|헬로|에코야?)[\s!.~?]*$/i.test(t)) return { say: SAY(K, '안녕하세요! 오늘은 어떤 게임을 만들어 볼까요? 😄', 'Hi! What game should we make today? 😄'), chips: chips(K), gallery: !st.code };
   if (/^(?:help|what can you do|how does this work|\?)|도와|뭐\s*할\s*수|어떻게\s*해|도움말|사용법/i.test(t)) return { say: helpText(K), chips: st.recipe ? chips3(st.recipe, K) : st.code ? editChips(K) : chips(K) };
   if (/^(?:thanks?|thank you|thx|ty|고마워|감사|땡큐)/i.test(t)) return { say: SAY(K, '천만에요! 또 바꾸고 싶은 게 있으면 말해 줘요. 🙌', 'You\'re welcome! Tell me if you want to change anything else. 🙌'), chips: st.code ? editChips(K) : chips(K) };
+  // ---- creativity and coding help (request #235) ----
+  if (/\b(?:give me|any|some|got|need|new)\s+(?:game\s+)?ideas?\b|\bideas?\s*(?:please|plz|for a game)?\s*[?!.]*$|what (?:game )?should i (?:make|build)|i(?:'m| am)? (?:bored|out of ideas)|inspire me|(?:다른\s*|새\s*)?아이디어\s*(?:줘|좀|있어|내\s*줘|추천)?\s*[?!.]*$|아이디어\s*(?:줘|좀|있어|내\s*줘|추천)|뭐\s*(?:만들까|만들지|만들면)|무슨\s*게임\s*(?:만들|할까)|심심해/i.test(t) && !/name|이름/i.test(t)) {
+    const list = ideas(K, 3); return { say: (K ? '💡 이런 건 어때요? 마음에 드는 걸 누르면 바로 만들어요. 섞어서 말해도 돼요!\n' : '💡 How about one of these? Tap one and I\'ll make it. You can mix ideas too!\n') + list.map(x => '• ' + x).join('\n'), chips: [...list, K ? '다른 아이디어' : 'more ideas'] }; }
+  if ((st.code || st.recipe) && /\b(?:explain|teach me|walk me through|how does (?:the|this|my) (?:code|game) work|what does (?:the|this) code do|read the code)\b|코드\s*(?:를|을|좀)?\s*(?:설명|알려|가르쳐|읽어)|코딩\s*(?:을|를)?\s*(?:가르쳐|알려)|이\s*코드\s*뭐|어떻게\s*작동/i.test(t) && !(st.recipe && /my-code|write|써\s*줘|만들어\s*줘/i.test(t))) {
+    if (st.recipe) return { say: (K ? '🧑‍💻 3D 게임은 파일 세 개로 돼요:\n• recipe.json — 게임의 선택들(장르, 맵, 적, 레벨…). 제가 말로 바꾸는 곳이에요.\n• engine.js — 레시피를 보고 3D 게임을 움직이는 엔진이에요.\n• my-code.js — 나만의 코드를 쓰는 곳이에요. "목숨 5개 코드 써줘", "적 터뜨리면 보너스 코드"처럼 말하면 붙여 넣을 줄을 써 줄게요.\n' : '🧑‍💻 A 3D game is three files:\n• recipe.json — the game\'s choices (kind, map, enemies, levels…). That\'s what I change when you talk.\n• engine.js — the engine that reads the recipe and runs the 3D game.\n• my-code.js — your own code. Say "write code for 5 lives" or "code for bonus points" and I\'ll write lines to paste.\n') + (K ? '지금 레시피: ' : 'Your recipe now: ') + describe3(st.recipe, K), chips: [K ? '목숨 5개 코드 써줘' : 'write code for 5 lives', K ? '이기면 폭죽 코드 써줘' : 'write code for confetti when I win', K ? '적 터뜨리면 보너스 10점 코드' : 'code for 10 bonus points per pop'] };
+    return { say: explainCode(st.code, K), chips: editChips2(st.code, K) }; }
+  if (st.recipe && /\b(?:write|give me|show me|make)\s+(?:me\s+)?(?:the\s+|some\s+)?code\b|\bcode\s+(?:for|that|to)\b|my-code|코드\s*(?:로|를|좀)?\s*(?:써|짜|만들어|알려)|코드\s*써줘|(?:보너스|목숨|폭죽|인사|상자|이모지)[^.]*코드/i.test(t)) return { say: codeFor3(t, K), chips: [K ? '목숨 5개 코드 써줘' : 'write code for 5 lives', K ? '시작할 때 "가자!" 말하는 코드' : 'code that says "Let\'s go!" at the start', K ? '코드 설명해줘' : 'explain the code'] };
   // ---- 3D games (Zany Engine) ----
   if (st.recipe && /\b(?:name ideas?|ideas? for (?:a|the) name|suggest (?:a )?names?|what should i call it|good names?|description|describe it for|help me publish|publish)\b|이름\s*(?:추천|지어|뭐로|아이디어)|설명\s*(?:써|만들|추천)|올리고\s*싶|출시|발표/i.test(t) && !/\b(?:call it|name it)\b/i.test(t)) {
     const pb = pub3(st.recipe); return { say: (K ? '📝 이름 아이디어: ' : '📝 Name ideas: ') + pb.names.map(n => '“' + n + '”').join(', ') + '\n' + (K ? '설명: ' : 'Description: ') + pb.desc + '\n' + (K ? '마음에 드는 이름을 누르면 바꿔요. 📤 올리기를 누르면 표지 그림과 이 설명이 같이 가요.' : 'Tap a name to use it. Press 📤 Publish and the cover picture and this description go with it.'), chips: pb.names.map(n => (K ? '이름을 "' + n + '"' + (((c0 => c0 >= 0xAC00 && c0 <= 0xD7A3 && (c0 - 0xAC00) % 28 && (c0 - 0xAC00) % 28 !== 8)(n.charCodeAt(n.length - 1))) ? '으로' : '로') + ' 바꿔' : 'call it ' + n)), K }; }
@@ -723,7 +1030,25 @@ function reply(text, st) {
     if (me.jump) X('점프', 'jumps'); if (me.fly) X('날아다녀요', 'flies'); if (me.shoot) X('쏴요', 'shoots');
     return { say: (K ? '👾 새 적을 만들었어요: ' : '👾 Made your enemy: ') + (me.name ? '“' + me.name + '” — ' : '') + (K ? (NAMES3.enemy.ko[me.base] || me.base) : (NAMES3.enemy.en[me.base] || me.base)) + (me.color ? ' 🎨' : '') + (bits.length ? ' (' + bits.join(', ') + ')' : '') + SAY(K, '. 오른쪽에서 만나 보세요!', '. Meet it on the right!'), recipe: nr, chips: [SAY(K, '적을 더 크게', 'make the enemy bigger'), SAY(K, '보스 추가해', 'add a boss'), SAY(K, '적 더 많이', 'more enemies')], K };
   }
+  // "baseball, not basketball" / "농구 말고 야구": drop the kind they don't want and build the one they do
+  const ng = !st._inner && negKinds(t);
+  if (ng) {
+    const names = ng.neg.map(k => kindName(k, K)).join(', '), rest = ng.rest.replace(/^(?:a|an|the|it'?s|it\s+is|i\s+said|make\s+(?:a|an|it)?)\s+/i, '').trim();
+    const sorry = K ? `앗, 미안해요! ${names}${josa(names) === '을' ? '을' : '를'} 원한 게 아니었군요. ` : `Oops, sorry! Not ${names}. `;
+    const want = rest && (sport3(rest) || genre3(rest) || ALIKE.some(a => a[0].test(rest)) || (pick(rest) || {}).kind);
+    if (want) { const r2 = reply(K ? rest + (GAMEW.test(rest) ? '' : ' 게임') + ' 만들어줘' : 'make a ' + rest + (GAMEW.test(rest) ? '' : ' game'), Object.assign({}, st, { _inner: 1 })); if (r2 && (r2.recipe || r2.code)) { r2.say = sorry + r2.say; return r2; } }
+    if (st.recipe || st.code || !rest) return { say: sorry + (K ? '그럼 어떤 게임으로 할까요? 아래에서 고르거나 써 주세요.' : 'Which game should it be? Pick one below or type it.'), chips: K ? ['⚾ 야구 게임', '🎳 볼링 게임', '⛳ 미니 골프 게임', '🎾 테니스 게임', '🏹 양궁 게임', '⚽ 축구 게임'] : ['⚾ baseball game', '🎳 bowling game', '⛳ mini golf game', '🎾 tennis game', '🏹 archery game', '⚽ soccer game'] };
+  }
+  // a game Echo has no block for yet: build the closest one and say so
+  if (!st._alike && (MK_ASK.test(t) || /만들|\bwant\b/i.test(t) || GAMEW.test(t) && !st.code && !st.recipe) && (!st.code && !st.recipe || GAMEW.test(t)) && !sport3(t) && !(genre3(t) || {}).strong) {
+    const al = ALIKE.find(a => a[0].test(t)), p2 = al && pick(t);
+    if (al && !(p2 && p2.kind && SPECIFIC_2D.includes(p2.kind) && !/fight|격투/i.test(al[1]))) {
+      const r2 = reply(K ? t.replace(al[0], ' ') + ' ' + al[1] + ' 만들어줘' : 'make ' + t.replace(MK_ASK, '$1').replace(al[0], ' ') + ' ' + al[1], Object.assign({}, st, { _alike: 1 }));
+      if (r2 && (r2.recipe || r2.code)) { r2.say = (K ? al[2] : al[3]) + '\n' + r2.say; if (r2.recipe) r2.recipe.lang = K ? 'ko' : 'en'; return r2; }
+    }
+  }
   const p3 = pick3(t, !st.recipe && !st.code);
+  if (p3 && !st._inner && !st._alike && shouldAsk(t, p3, st)) return askStart(t, p3, K);
   if (p3 && !(st.code && !GAMEW.test(t) && !(MK_ASK.test(t) && (genre3(t) || {}).strong))) {
     if (st.recipe) { for (const k of ['time', 'look', 'color']) if (p3.recipe[k] === defaults3(p3.recipe.genre)[k] && st.recipe[k] != null && !p3.said.length) p3.recipe[k] = st.recipe[k]; }
     if (me3 && (p3.recipe.genre === 'blaster' || p3.recipe.genre === 'defense' || p3.recipe.goal === 'adventure')) { const me = myEnemy3(t, p3.recipe); p3.recipe.myEnemy = me; p3.recipe.enemy = me.base; }
@@ -744,17 +1069,26 @@ function reply(text, st) {
   if (p && p.menu) return { say: SAY(K, '좋아요! 어떤 게임을 만들까요? 아래에서 고르거나 "우주 뱀 게임"처럼 주제를 섞어도 돼요.', 'Sure! Which game? Pick one below, or mix in a theme like "space snake game".'), gallery: true, smart: true };
   if (p) {
     p.speed = 1; const code = build(p);
-    return { say: SAY(K, `"${p.title}"${p.app || /게임$/.test(p.title) ? '' : ' 게임'}${josa(p.app || /게임$/.test(p.title) ? p.title : '게임')} 만들었어요! 오른쪽에서 바로 해 보세요. 코드는 가운데에 있어요. 바꾸고 싶은 걸 말해 줘요.`, `I made "${p.title}"! Try it on the right. The code is in the middle. Tell me what to change.`), code, params: p, chips: editChips(K) };
+    return { say: SAY(K, `"${p.title}"${p.app || /게임$/.test(p.title) ? '' : ' 게임'}${josa(p.app || /게임$/.test(p.title) ? p.title : '게임')} 만들었어요! 오른쪽에서 바로 해 보세요. 코드는 가운데에 있어요. 바꾸고 싶은 걸 말해 줘요.`, `I made "${p.title}"! Try it on the right. The code is in the middle. Tell me what to change.`), code, params: p, chips: editChips2(code, K) };
   }
-  if (!st.code) return { say: SAY(K, '그건 아직 혼자서는 못 만들어요. 이 중에서 골라 볼래요? "똑똑한 에코"를 켜면 더 많은 걸 만들 수 있어요.', 'I can\'t make that one on my own yet. Want to pick one of these? With Smart Echo on I can try more ideas.'), gallery: true, smart: true };
+  if (!st.code) return { say: SAY(K, '음, 어떤 게임인지 조금만 더 알려 줄래요? 예를 들면: 스포츠(야구, 볼링, 골프, 테니스, 양궁, 축구, 농구), 슈팅, 레이싱, 장애물 점프, 미로 탈출, 타워 디펜스, 우주선… 주제를 섞어도 돼요("해적 게임", "용암에서 하는 볼링"). 아래에서 골라도 돼요!', 'Hmm, tell me a little more about the game? For example: a sport (baseball, bowling, golf, tennis, archery, soccer, basketball), a shooter, a race, an obby, a maze escape, tower defense, a space shooter… You can mix in a topic too ("a pirate game", "bowling on the moon"). Or pick one below!'), gallery: true, chips: K ? ['⚾ 야구 게임', '🏴‍☠️ 해적 게임', '🎳 볼링 게임', '🧟 좀비 게임'] : ['⚾ baseball game', '🏴‍☠️ pirate game', '🎳 bowling game', '🧟 zombie game'], smart: true };
   // ---- changes to the game that's open ----
-  const P = st.params, code = st.code, out = (say, c, np) => ({ say, code: c, params: np || P, chips: editChips(K) });
+  const P = st.params, code = st.code, out = (say, c, np) => ({ say, code: c, params: np || P, chips: editChips2(c || code, K) });
   if (/(?:normal|regular|original) speed|원래\s*속도|보통\s*속도/i.test(t)) return out(SAY(K, '속도를 원래대로 돌렸어요.', 'Back to normal speed.'), tune(code, 1));
   const faster = /\bfaster\b|speed (?:it )?up|more speed|\bharder\b|too slow|빠르게|빨리|더\s*빨|빠르|어렵게|더\s*어렵|너무\s*느려/i.test(t), slower = /\bslower\b|slow (?:it )?down|\beasier\b|too fast|느리게|천천히|느리|쉽게|더\s*쉽|너무\s*빨라/i.test(t);
   if (faster || slower) {
     const sp = speedOf(code), ns = Math.max(0.3, Math.min(3, faster ? sp * 1.3 : sp / 1.3));
     if (Math.abs(ns - sp) < 0.01) return out(SAY(K, faster ? '이미 가장 빠른 속도예요!' : '이미 가장 느린 속도예요!', faster ? 'It\'s already as fast as it goes!' : 'It\'s already as slow as it goes!'), code);
     return out(SAY(K, `${faster ? '더 빠르게' : '더 느리게'} 했어요! 지금 속도는 ${Math.round(ns * 100)}%예요. 코드 맨 위의 숫자를 직접 바꿔도 돼요.`, `Made it ${faster ? 'faster' : 'slower'}! Speed is now ${Math.round(ns * 100)}%. You can also change the number at the top of the code.`), tune(code, ns), P && { ...P, speed: Math.round(ns * 100) / 100 });
+  }
+  const ex = readExtras(t, code, K);
+  if (ex) {
+    if (ex.rules && ex.rules.goal && !hasScore(code)) return out(SAY(K, '이 게임에는 점수판이 없어서 "몇 점이면 이기기"는 못 넣어요. 타이머나 효과는 돼요!', 'This game has no score board, so a winning score won\'t work here. A timer or effects will!'), code);
+    return out(SAY(K, `넣었어요: ${ex.said.join(', ')}! 오른쪽에서 해 보세요. 코드 아래쪽 data-echo 스크립트의 숫자를 직접 바꿔도 돼요.`, `Done: ${ex.said.join(', ')}! Try it on the right. You can change the numbers in the data-echo script at the bottom of the code too.`), applyExtras(code, ex));
+  }
+  if (/\b(?:cool(?:er)?|fun(?:ner)?|more\s*fun|better|awesome|epic|exciting|crazier|surprise me|improve|upgrade)\b|재밌게|재미있게|더\s*재밌|멋지게|더\s*멋|신나게|업그레이드|화려하게|대박|깜짝/i.test(t)) {
+    const sp = spice2(code, P, K); if (sp) return out(SAY(K, `제가 골라서 넣었어요: ${sp.said.join(', ')}! 마음에 안 들면 "되돌려"나 버전에서 예전 걸 고르세요.`, `I picked these: ${sp.said.join(', ')}! Don't like it? Pick an older one under Versions.`), sp.code);
+    return out(SAY(K, '효과, 스타일, 도전 규칙이 벌써 다 들어 있어요! 이번엔 "바다 테마로", "더 빠르게", "보라색으로", 아니면 "아이디어 줘"로 새 게임은 어때요?', 'It already has effects, a style and a challenge! Try "ocean theme", "faster", "make it purple", or "give me ideas" for a new game.'), code);
   }
   let m = t.match(/(?:call it|name it|rename(?: it)?(?: to)?|title(?: it)?|change the (?:name|title) to)\s*[:"“']?\s*(.+?)["”']?[.!]*$/i) || t.match(/(?:이름|제목)(?:을|를|은|는)?\s*["“']?(.+?)["”']?\s*(?:으로|로|라고)\s*(?:바꿔|해|지어|정해)/);
   if (m && m[1].trim()) {
@@ -773,12 +1107,13 @@ function reply(text, st) {
   if (thi >= 0 && P && P.kind && /theme|make it|change|turn it|instead|테마|바꿔|으로|로\s*해|버전/i.test(t)) {
     const g = (P.app ? MK_APPS : MK_GAMES)[P.kind], th = MK_THEMES[thi];
     const np = { ...P, theme: thi, title: P.app ? P.title : (K ? th.ko + ' ' + g.ko : th.en + ' ' + g.en) };
-    return { ...out(SAY(K, `${th.ko} 테마로 다시 만들었어요! ${th.e} (손으로 고친 부분은 바뀌었어요. '버전'에서 예전 것으로 돌아갈 수 있어요.)`, `Rebuilt it with the ${th.en} theme! ${th.e} (Changes you typed yourself were replaced. Use Versions to go back.)`), build(np), np) };
+    const keep = c => { let o = c; const r0 = rulesOf(code), l0 = lookOf(code); if (Object.keys(r0).length) o = setRules(o, r0); if (Object.keys(l0).length) o = setLook(o, l0); return tune(o, speedOf(code)); };
+    return { ...out(SAY(K, `${th.ko} 테마로 다시 만들었어요! ${th.e} (손으로 고친 부분은 바뀌었어요. '버전'에서 예전 것으로 돌아갈 수 있어요.)`, `Rebuilt it with the ${th.en} theme! ${th.e} (Changes you typed yourself were replaced. Use Versions to go back.)`), keep(build(np)), np) };
   }
   if (/\bscores?\b|points?|점수/i.test(t) && !/remove|빼/i.test(t)) return out(SAY(K, '이 게임은 이미 점수와 최고 기록을 보여 줘요! 맨 위를 보세요. 다른 걸 바꿔 볼까요?', 'This game already keeps a score and your best! Look at the top. Want to change something else?'), code);
   if (/\bsound|music|mute|소리|음악|음소거/i.test(t)) return out(SAY(K, '오른쪽 위 🔊 버튼으로 소리를 켜고 끌 수 있어요.', 'The 🔊 button at the top right turns the sound on and off.'), code);
   if (/\bpause|멈춤|일시\s*정지/i.test(t)) return out(SAY(K, '⏸ 버튼이나 P 키로 멈출 수 있어요.', 'Press the ⏸ button or the P key to pause.'), code);
-  return { say: SAY(K, '그건 아직 혼자서는 못 바꿔요. 이런 건 할 수 있어요: 더 빠르게 · 더 느리게 · 색 바꾸기 · 테마 바꾸기 · 이름 바꾸기. 코드를 직접 고치거나, "똑똑한 에코"를 켜면 더 많이 바꿀 수 있어요.', 'I can\'t change that on my own yet. I can do: faster · slower · a new color · a new theme · a new name. You can edit the code yourself, or turn on Smart Echo for more.'), chips: editChips(K), smart: true };
+  return { say: SAY(K, '그건 아직 혼자서는 못 바꿔요. 이런 건 할 수 있어요: 더 빠르게 · 더 느리게 · 색 · 테마 · 이름 · 60초 타이머 · "30점이면 이기게" · 눈/별/비눗방울/색종이/하트/낙엽/반딧불 효과 · 네온/레트로/파스텔 스타일 · 화면 크게 · 더 재밌게 · 코드 설명. 코드를 직접 고치거나, "똑똑한 에코"를 켜면 더 많이 바꿀 수 있어요.', 'I can\'t change that on my own yet. I can do: faster · slower · color · theme · name · a 60 second timer · "win at 30 points" · snow/stars/bubbles/confetti/hearts/leaves/fireflies · neon/retro/pastel style · bigger screen · make it more fun · explain the code. You can edit the code yourself, or turn on Smart Echo for more.'), chips: editChips(K), smart: true };
 }
 
 // ---- 3D builder helper: "add 5 trees", "remove all zombies" ----
@@ -944,7 +1279,7 @@ function numNear(t, re) { // a number right before a word: "3 levels", "three le
   const m = t.match(new RegExp('(?:^|[^\\p{L}\\d])(\\d+|' + Object.keys(NUMW).join('|') + ')\\s*(?:more\\s*|extra\\s*|개의?\\s*|명의?\\s*|대의?\\s*)?(?:' + re + ')', 'iu')) || t.match(new RegExp('(?:' + re + ')\\s*(\\d+|' + Object.keys(NUMW).join('|') + ')(?![a-z\\d])', 'iu'));
   if (!m) return null; const v = /^\d+$/.test(m[1]) ? +m[1] : NUMW[m[1].toLowerCase()]; return v == null ? null : v;
 }
-function genre3(t) { for (const [g, re, strong] of G3) if (re.test(t)) return { genre: g, strong }; return null; }
+function genre3(t) { if (sport3(t)) return { genre: 'sport', strong: true }; for (const [g, re, strong] of G3) if (re.test(t)) return { genre: g, strong }; return null; }
 function defaults3(g) {
   const r = { v: 1, genre: g, title: '', lang: 'en', map: 'city', time: 'day', look: 'normal', color: '#3fc6d9', view: 'third', enemy: 'robot', enemyIQ: 1, enemyCount: 1, difficulty: 2, speed: 1,
     levels: 3, boss: true, bots: 0, lives: 3, doubleJump: false, jetpack: false, weapons: ['blaster'], powerups: true, music: true, armed: false, laps: 3, rivals: 5, timer: 0, gravity: 1, size: 2, goal: 'fight' };
@@ -958,10 +1293,12 @@ function defaults3(g) {
   if (g === 'racer') Object.assign(r, { map: 'forest', boss: false });
   if (g === 'defense') Object.assign(r, { map: 'forest', enemy: 'slime', lives: 20, money: 160 });
   if (g === 'space') Object.assign(r, { map: 'moon', enemy: 'alien' });
+  if (g === 'sport') Object.assign(r, { genre: 'sport', sport: 'baseball', skin: '', map: 'city', boss: false, enemyCount: 0, levels: 3 });
   return r;
 }
 function title3(r) {
   const K = r.lang === 'ko', N = k => NAMES3[k][K ? 'ko' : 'en'][r[k]];
+  if (r.genre === 'sport') return `${N('map')} ${sportName(r, K)}`;
   if (r.genre === 'blaster' && r.goal === 'soccer') return K ? `${N('map')} 축구 대회` : `${N('map')} Soccer Cup`;
   if (r.goal === 'adventure') return K ? `${N('map')} 보석 대모험` : `${N('map')} Gem Adventure`;
   if (r.goal === 'wall') return K ? `크리스탈 요새` : `Crystal Fort`;
@@ -975,6 +1312,9 @@ function title3(r) {
 }
 // publishing help: 3 name ideas and a short description from the recipe (no network, just words)
 function pub3(r) {
+  if (r.genre === 'sport') { const K = r.lang === 'ko', nm = sportName(r, K), map = NAMES3.map[K ? 'ko' : 'en'][r.map] || '', A = K ? ['슈퍼', '챔피언', '전설의', '번개', '황금'] : ['Super', 'Champion', 'Legendary', 'Lightning', 'Golden'], B = K ? ['리그', '컵', '대회', '챌린지'] : ['League', 'Cup', 'Classic', 'Challenge'], i = (r.seed || 1) % 5;
+    const names = [`${A[i]} ${nm} ${B[i % 4]}`, `${map} ${nm} ${B[(i + 1) % 4]}`, `${A[(i + 2) % 5]} ${nm} ${K ? '스타즈' : 'Stars'}`].map(x => x.slice(0, 30)).filter((x, j, a) => a.indexOf(x) === j && x !== r.title);
+    return { names, desc: ((r.story ? r.story.replace(/[.!?]*$/, '!') + ' ' : '') + (K ? `${map}에서 하는 진짜 ${nm} 게임! ` : `A real ${nm.toLowerCase()} game in the ${map.toLowerCase()}! `) + SPORT_HOW[r.sport][K ? 0 : 1]).slice(0, 200) }; }
   const K = r.lang === 'ko', N = k => (NAMES3[k][K ? 'ko' : 'en'][r[k]] || r[k] || ''), G = r.goal === 'soccer' || r.goal === 'basketball' || r.goal === 'trial' || r.goal === 'adventure' || r.goal === 'wall' ? r.goal : r.goal === 'escape' ? 'escape' : r.genre;
   const en0 = N('enemy'), en = r.myEnemy && r.myEnemy.name ? r.myEnemy.name : K ? en0 : (/s$/i.test(en0) ? en0 : en0.replace(/y$/i, 'ie') + 's'), map = N('map'), EO = w => w + (/[가-힣]$/.test(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'), IGA = w => w + (/[가-힣]$/.test(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가'), seed = (r.title || '').length + (r.levels || 0) + (r.difficulty || 2);
   const pickN = (a, i) => a[(seed + i) % a.length];
@@ -1029,9 +1369,9 @@ function read3(t, r) {
   if (/first.?person|\bfps\b|1인칭|일인칭/i.test(t)) { set.view = 'first'; S('1인칭 시점', 'first-person view'); }
   else if (/third.?person|3인칭|삼인칭|tps/i.test(t)) { set.view = 'third'; S('3인칭 시점', 'third-person view'); }
   // levels
-  let n = numNear(t, 'levels?|stages?|worlds?|레벨|스테이지|단계|판');
+  let n = numNear(t, 'levels?|stages?|worlds?|innings?|frames?|holes?|sets?|rounds?|레벨|스테이지|단계|판|이닝|프레임|홀|세트|라운드');
   if (/endless|infinite|forever|never.?ending|끝없|무한|계속/i.test(t)) { set.levels = 0; S('끝없는 모드 ♾️', 'endless mode ♾️'); }
-  else if (n != null) { const add = /\b(?:add|more|extra)\b|추가|더/i.test(t); set.levels = Math.max(1, Math.min(10, add ? (r.levels || 1) + n : n)); S('레벨 ' + set.levels + '개', set.levels + ' levels'); }
+  else if (n != null) { const add = /\b(?:add|more|extra)\b|추가|더/i.test(t); set.levels = Math.max(1, Math.min(10, add ? (r.levels || 1) + n : n)); if (r.genre === 'sport') { said.push(sportLv({ sport: r.sport, levels: set.levels }, K)); } else S('레벨 ' + set.levels + '개', set.levels + ' levels'); }
   else if (/more\s*levels|레벨\s*(?:을|를)?\s*더|레벨\s*추가/i.test(t)) { set.levels = Math.min(10, (r.levels || 1) + 2); S('레벨 ' + set.levels + '개', set.levels + ' levels'); }
   // enemies: smarter, more, fewer
   if (/smart|clever|intelligent|genius|tricky|똑똑|영리|머리\s*좋|지능/i.test(t)) { set.enemyIQ = Math.min(3, (r.enemyIQ || 1) + (/smartest|genius|가장|제일|엄청/i.test(t) ? 2 : 1)); S('더 똑똑한 적 🧠 (' + set.enemyIQ + '/3)', 'smarter enemies 🧠 (' + set.enemyIQ + '/3)'); }
@@ -1146,22 +1486,25 @@ function pick3(text, fresh) { // fresh: nothing open yet, so a clear kind ("kart
   if (/\b2d\b|2D|이차원|투디/i.test(t)) return null;
   let g = genre3(t), surprise = false;
   if (!g && (asked || threeD || fresh)) {
-    if (/^(?:a\s+|an?\s+)?(?:new\s+)?(?:game|games|something(?:\s+(?:cool|fun|awesome))?|anything|surprise(?:\s+me)?|random(?:\s+game)?|(?:a\s+)?3d(?:\s+game)?(?:\s+(?:plz|pls|please))?|make\s+(?:me\s+)?(?:a\s+)?(?:3d\s+)?(?:game|something(?:\s+(?:cool|fun))?)|아무거나|아무\s*게임|게임|재밌는\s*(?:거|게임)|랜덤|아무거나\s*만들어\s*줘)[\s!.~?]*$/i.test(t)) { const ks = ['blaster', 'obby', 'racer', 'soccer', 'basketball', 'escape', 'defense', 'space', 'adventure', 'wall', 'trial']; g = { genre: ks[Math.floor(Math.random() * ks.length)], strong: true }; surprise = true; }
+    if (/^(?:a\s+|an?\s+)?(?:new\s+)?(?:game|games|something(?:\s+(?:cool|fun|awesome))?|anything|surprise(?:\s+me)?|random(?:\s+game)?|(?:a\s+)?3d(?:\s+game)?(?:\s+(?:plz|pls|please))?|make\s+(?:me\s+)?(?:a\s+)?(?:3d\s+)?(?:game|something(?:\s+(?:cool|fun))?)|아무거나|아무\s*게임|게임|재밌는\s*(?:거|게임)|랜덤|아무거나\s*만들어\s*줘)[\s!.~?]*$/i.test(t)) { const ks = ['blaster', 'obby', 'racer', 'soccer', 'basketball', 'escape', 'defense', 'space', 'adventure', 'wall', 'trial', 'sport', 'sport']; g = { genre: ks[Math.floor(Math.random() * ks.length)], strong: true }; surprise = true; }
     else if ((asked || threeD) && (ENEMY3.some(([, re]) => re.test(t)) || MAP3.some(([, re]) => re.test(t)) || /\b(?:hard|easy|harder|levels?|teammates?|boss)\b|어려운|쉬운|레벨|팀원|보스/i.test(t))) g = { genre: 'blaster', strong: false };
   }
   if (!g || !(asked || threeD || fresh && g.strong)) return null;
-  const p2 = pick(t); if (p2 && !threeD && (p2.app || SPECIFIC_2D.includes(p2.kind) && !g.strong)) return null;
+  const p2 = g.genre === 'sport' ? null : pick(t); if (p2 && !threeD && (p2.app || SPECIFIC_2D.includes(p2.kind) && !g.strong)) return null;
   if (p2 && !threeD && SPECIFIC_2D.includes(p2.kind) && g.strong && !/\bguns?\b|shoot|blaster|총|슈팅/i.test(t)) return null;
-  const K = isKo(t), r = defaults3(g.genre); r.lang = K ? 'ko' : 'en'; const escape = r.goal === 'escape', soccer = r.goal === 'soccer' || r.goal === 'basketball' ? r.goal : null;
+  const K = isKo(t), r = defaults3(g.genre); r.lang = K ? 'ko' : 'en'; if (g.genre === 'sport') { const sp = sport3(t) || (x => ({ sport: x[1], skin: x[2] }))(RND(SPORT3)); r.sport = sp.sport; r.skin = sp.skin; if (sp.sport === 'bowling') r.levels = 5; } const escape = r.goal === 'escape', soccer = r.goal === 'soccer' || r.goal === 'basketball' ? r.goal : null;
   const rd = read3(t, r); Object.assign(r, rd.set); if (r.story === '') delete r.story;
   if (r.goal !== 'escape' && g.genre === 'blaster' && /survival|survive|waves?\b|horde|endless|생존|서바이벌|웨이브|끝없/i.test(t) && rd.set.levels == null) r.levels = 0;
   if (g.genre === 'blaster' && /zombie|좀비/i.test(t) && !rd.set.time) r.time = 'night';
   if (escape) r.goal = 'escape'; if (soccer) { r.goal = soccer; r.levels = rd.set.levels == null ? 3 : r.levels; }
   if (g.genre === 'blaster' && /\bswords?\s*(?:game|fight|battle)|knight\s*(?:game|battle)|검\s*(?:게임|싸움)|칼\s*(?:게임|싸움)|기사\s*게임/i.test(t) && !/\bguns?\b|shoot|blaster|총/i.test(t)) r.weapons = ['sword'];
   if (g.genre === 'blaster' && /halloween|할로윈/i.test(t)) { if (!rd.set.time) r.time = 'night'; if (!rd.set.enemy) r.enemy = 'pumpkin'; }
+  const vague = !rd.said.length, picked = vary3(r, rd, t, vague);
   r.title = title3(r);
+  if (vague) { const pb = pub3(r); r.title = RND([r.title].concat(pb.names)).slice(0, 40); }
+  if (picked.length) rd.note.push((K ? '🎲 제가 고른 것: ' : '🎲 My picks, so it\'s one of a kind: ') + picked.join(', ') + '.');
   if (surprise) rd.note.push(K ? '🎁 깜짝 게임이에요! 다른 걸 원하면 말해 줘요.' : '🎁 A surprise pick! Tell me if you want something else.');
-  return { recipe: r, said: rd.said, note: rd.note, K };
+  return { recipe: r, said: rd.said, note: rd.note, K, surprise };
 }
 // "make it cooler / more fun / better": Echo's best guess, two things that are not on yet
 function spice3(t, r, K) {
@@ -1217,6 +1560,7 @@ function edit3(text, r) {
 function plan3(r, K) { return (K ? '🗺️ 계획: ' : '🗺️ I\'ll make: ') + describe3(r, K); }
 // three ideas for next, skipping things the game already has
 function next3(r, K) {
+  if (r.genre === 'sport') { const X = (ko, en) => K ? ko : en, o = []; if (r.time === 'day') o.push(X('밤 경기로', 'make it a night game')); if ((r.levels || 3) < 5) o.push(X(SPORT_LVW[r.sport][0] + ' 5개로', 'make it 5 ' + SPORT_LVW[r.sport][1])); if (r.difficulty < 3) o.push(X('더 어렵게', 'make it harder')); if (o.length < 3) o.push(X('눈 맵으로', 'snow map')); return o.slice(0, 3); }
   const G = r.goal === 'soccer' || r.goal === 'basketball' ? 'soccer' : r.goal === 'escape' ? 'escape' : r.genre, X = (ko, en) => K ? ko : en, out = [];
   const ideas = [
     [G === 'blaster' && !r.boss, X('보스 추가해', 'add a boss')], [(G === 'blaster' || G === 'escape') && !(r.weapons || []).includes('sword'), X('검 넣어줘', 'add a sword')],
@@ -1243,6 +1587,7 @@ function chips3all(r, K) {
     racer: K ? ['5바퀴로', '밤으로 바꿔', '상대 7명', '사막 맵으로', '더 빠르게', '네온 모습으로'] : ['make it 5 laps', 'make it night', '7 rivals', 'desert map', 'faster', 'make it neon'],
     defense: K ? ['보스 추가해', '여러 종류 적', '더 어렵게', '눈 맵으로', '레벨 5개로', '목숨 30개'] : ['add a boss', 'mix up the enemies', 'harder', 'snow map', 'make it 5 levels', '30 lives'],
     space: K ? ['보스 추가해', '더 어렵게', '레벨 5개로', '적 더 많이', '빨간색으로', '네온 모습으로'] : ['add a boss', 'harder', 'make it 5 levels', 'more enemies', 'make it red', 'make it neon'] };
+  if (r.genre === 'sport') return K ? ['밤 경기로', SPORT_LVW[r.sport][0] + ' 5개로', '더 어렵게', '눈 맵으로', '네온 모습으로', '스토리 넣어줘'] : ['make it a night game', 'make it 5 ' + SPORT_LVW[r.sport][1], 'make it harder', 'snow map', 'make it neon', 'add a story'];
   if (r.goal === 'soccer' || r.goal === 'basketball') return K ? ['팀원 4명', '상대 5명', '더 어렵게', '경기 시간 3분', '눈 맵으로', '스토리 넣어줘'] : ['4 teammates', '5 rivals', 'make it harder', '3 minute matches', 'snow map', 'add a story'];
   if (r.goal === 'escape') return K ? ['미로 더 크게', '좀비로 바꿔', '검 넣어줘', '더 어렵게', '레벨 5개로', '스토리 넣어줘'] : ['make the maze bigger', 'zombies instead', 'add a sword', 'make it harder', 'make it 5 levels', 'add a story'];
   return c[r.genre] || c.blaster;
@@ -1250,6 +1595,8 @@ function chips3all(r, K) {
 const ieyo = w => { const c = String(w).trim().slice(-1).charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 && c % 28 ? '이에요' : '예요'; };
 function say3new(p) {
   const r = p.recipe, K = p.K;
+  if (r.genre === 'sport') { const nm = sportName(r, K), how = SPORT_HOW[r.sport][K ? 0 : 1].trim(), extra = ' ' + how + (p.said.length ? (K ? ' 넣은 것: ' : ' With: ') + p.said.join(', ') + '.' : '') + notes3(p);
+    return K ? `"${r.title}"${josa(r.title) === '을' ? '을' : '를'} 만들었어요! 진짜 ${nm} 게임이에요 ${sportEmoji(r)}.${extra} ▶ 시작을 눌러 해 보세요!` : `I made "${r.title}", a real 3D ${nm.toLowerCase()} game ${sportEmoji(r)}!${extra} Press ▶ Play to try it!`; }
   const what = r.goal === 'adventure' ? (K ? '3D 보석 대모험' : 'a 3D platform adventure') : r.goal === 'wall' ? (K ? '3D 벽 쌓기 생존 게임' : 'a 3D build-a-wall survival game') : r.goal === 'trial' ? (K ? '3D 파쿠르 타임 어택' : 'a 3D parkour time trial') : r.goal === 'basketball' ? (K ? '3D 농구 게임' : 'a 3D basketball game') : r.goal === 'soccer' ? (K ? '3D 축구 게임' : 'a 3D soccer game') : r.goal === 'escape' ? (K ? '3D 미로 탈출 게임' : 'a 3D maze escape game') : { blaster: K ? '3D 블래스터 게임' : 'a 3D blaster game', obby: K ? '3D 장애물 점프 게임' : 'a 3D obby (jump course)', racer: K ? '3D 카트 레이싱' : 'a 3D kart race', defense: K ? '3D 타워 디펜스' : 'a 3D tower defense game', space: K ? '3D 우주선 슈팅' : 'a 3D space shooter' }[r.genre];
   const how = r.goal === 'adventure' ? (K ? ' 💎 보석을 모으고, 옆에 반투명한 발판에 숨은 ⭐ 비밀 별을 찾아요. 끝에는 👑 보스가 기다려요. 쏘기는 클릭이나 F!' : ' Grab 💎 gems and look for secret ⭐ stars on the see-through side platforms. A 👑 boss waits at the end. Shoot with click or F!') : r.goal === 'wall' ? (K ? ' 가운데 💎 크리스탈을 지켜요. 웨이브 사이 쌓기 시간에 B(폰은 🧱 버튼)로 벽을 놓아요. 벽에 대고 또 누르면 나무 → 돌 → 포탑 🗼! 적은 벽을 부수려고 해요!' : ' Keep the 💎 crystal in the middle safe. In build time between waves, press B (or 🧱 on a phone) to place walls. Press B on a wall again: wood → stone → turret 🗼. Enemies chew through walls!') : r.goal === 'trial' ? (K ? ' 3, 2, 1, 출발! 떨어지면 3초가 더해져요. 목표 시간보다 빨리 들어오면 금메달!' : ' 3, 2, 1, GO! Falling adds 3 seconds. Beat the target time for gold!') : r.goal === 'basketball' ? (K ? ` 우리 팀 ${(r.bots || 0) + 1}명 대 상대 ${r.rivals}명! 공에 닿으면 드리블, 빨간 골대를 보고 클릭이나 F로 슛. 멀리서 넣으면 3점!` : ` Your team of ${(r.bots || 0) + 1} against ${r.rivals}! Run into the ball to dribble, face the red hoop and click or press F to shoot. Long shots count 3!`) : r.goal === 'soccer' ? (K ? ` 우리 팀 ${(r.bots || 0) + 1}명 대 상대 ${r.rivals}명! 공에 닿으면 몰고, 클릭이나 F로 차요. 빨간 골대에 골을 넣어요.` : ` Your team of ${(r.bots || 0) + 1} against ${r.rivals}! Run into the ball to dribble, click or F to kick. Score in the red goal.`) : r.goal === 'escape' ? (K ? ' 미로에서 🔑 열쇠를 모두 모으고 🚪 출구로 가요. 괴물에게 닿으면 다쳐요!' : ' Find every 🔑 key in the maze, then reach the 🚪 exit. Don\'t let the monsters touch you!') : '';
   const extra = how + (p.said.length ? (K ? ' 넣은 것: ' : ' With: ') + p.said.join(', ') + '.' : '') + notes3(p);
@@ -1261,5 +1608,5 @@ function say3edit(e) { if (e.same) return e.K ? `이미 그렇게 되어 있어�
 
 // Korean words for things in the 3D library (the Studio's search box understands "나무", "좀비"...)
 function koTypes(q, TYPES) { q = String(q || '').trim(); if (!q || !/[가-힣]/.test(q)) return []; return [...new Set(Object.entries(KO_T).filter(([ko]) => ko.includes(q) || q.includes(ko)).map(([, k]) => k))].filter(k => !TYPES || TYPES[k]); }
-return { GAL, reply, pick, build, tune, speedOf, world, koTypes, smart, clean, chips, editChips, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
+return { GAL, reply, pick, build, tune, speedOf, world, koTypes, smart, clean, chips, editChips, editChips2, ideas, explainCode, setRules, setLook, rulesOf, lookOf, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
 })();

@@ -8,7 +8,9 @@
 var VERSION = 1;
 
 // ---------------------------------------------------------------- recipe
-var GENRES = ['blaster', 'obby', 'racer', 'defense', 'space'];
+var GENRES = ['blaster', 'obby', 'racer', 'defense', 'space', 'sport'];
+// sport games: baseball (also cricket, softball), bowling, mini golf, net games (tennis, ping-pong, badminton, volleyball), archery (also darts)
+var SPORTS = ['baseball', 'bowling', 'golf', 'tennis', 'archery'], SKINS = { baseball: ['cricket', 'softball'], tennis: ['pingpong', 'badminton', 'volleyball'], archery: ['darts'] };
 // things a recipe can add to a blaster arena: "extras": { "tree": 5, "heart": 2 }
 var EXTRAS = ['tree', 'pine', 'rock', 'crystal', 'palm', 'cactus', 'lamp', 'snowman', 'lollipop', 'gumdrop', 'tower', 'building', 'heart', 'shield', 'fast', 'dbl'];
 var MAPS = ['city', 'forest', 'desert', 'snow', 'moon', 'castle', 'beach', 'lava', 'candy'];
@@ -25,6 +27,7 @@ function defaults(g) {
   if (r.genre === 'racer') { r.map = 'forest'; r.levels = 3; r.boss = false; }
   if (r.genre === 'defense') { r.map = 'forest'; r.enemy = 'slime'; r.levels = 3; r.lives = 20; r.money = 160; }
   if (r.genre === 'space') { r.map = 'moon'; r.enemy = 'alien'; r.levels = 3; }
+  if (r.genre === 'sport') { r.boss = false; r.enemyCount = 0; r.levels = 3; r.sport = 'baseball'; r.skin = ''; }
   return r;
 }
 function fixRecipe(x) {
@@ -49,6 +52,8 @@ function fixRecipe(x) {
   if (typeof x.story === 'string' && x.story.trim()) r.story = x.story.trim().slice(0, 200);
   if (r.genre === 'obby' && x.coins != null) r.coins = Math.round(cl(x.coins, 0, 3));
   if (r.genre === 'obby' && ['classic', 'zigzag', 'tower', 'rooftops'].indexOf(x.course) >= 0) r.course = x.course;
+  if (r.genre === 'sport') { r.sport = SPORTS.indexOf(x.sport) >= 0 ? x.sport : 'baseball'; r.skin = (SKINS[r.sport] || []).indexOf(x.skin) >= 0 ? x.skin : ''; }
+  if (x.seed != null && isFinite(+x.seed)) r.seed = Math.abs(Math.round(+x.seed)) % 1000000;
   r.title = String(r.title).slice(0, 40); r.lang = r.lang === 'ko' ? 'ko' : 'en';
   return r;
 }
@@ -92,6 +97,12 @@ var HOW = {
     ko: ['가속: W / ↑   브레이크: S / ↓', '방향: A D 또는 ← →', '드리프트: 돌면서 스페이스를 누르고, 떼면 부스트!', '아이템: E 또는 Shift', '일시 정지: P'] },
   defense: { en: ['Click an empty square to build a tower', 'Click a tower to upgrade or sell it', 'Stop the enemies before they reach the end', 'Drag to turn the camera, wheel to zoom', 'Pause: P'],
     ko: ['빈 칸을 눌러 타워를 지어요', '타워를 누르면 업그레이드하거나 팔 수 있어요', '적이 끝까지 가지 못하게 막아요', '드래그로 카메라 회전, 휠로 확대', '일시 정지: P'] },
+  baseball: { en: ['Watch the pitcher throw', 'Swing: click, Space or F when the ball reaches you', 'Early swing goes left, late swing goes right (A / D pushes it too)', 'Over the fence is a home run! 3 outs and the inning ends', 'Pause: P'],
+    ko: ['투수가 던지는 공을 봐요', '공이 오면 클릭, 스페이스 또는 F로 쳐요', '일찍 치면 왼쪽, 늦게 치면 오른쪽 (A / D로도 밀어요)', '담장을 넘기면 홈런! 아웃 3개면 이닝이 끝나요', '멈춤: P'] },
+  bowling: { en: ['Move left and right with ← → or the mouse, then click', 'Click again when the arrow points the right way', 'Click a third time for power', 'While the ball rolls, ← → curves it', 'Beat the Echo bot\'s score'], ko: ['← → 나 마우스로 자리를 잡고 클릭', '화살표 방향이 좋을 때 다시 클릭', '세 번째 클릭으로 힘!', '공이 굴러갈 때 ← → 로 휘게 해요', '에코 봇 점수를 넘겨요'] },
+  golf: { en: ['Press the mouse, pull it down, let go to putt (farther pull = harder)', 'A / D or ← → turns your aim', 'Or hold Space and let go', 'Red bumpers bounce you faster. Watch out for moving blocks!', 'Fewer strokes is better'], ko: ['마우스를 누르고 아래로 당겼다 놓으면 쳐요 (많이 당길수록 세게)', 'A / D 나 ← → 로 방향', '스페이스를 눌렀다 떼도 돼요', '빨간 범퍼는 더 빠르게 튕겨요. 움직이는 블록 조심!', '적은 타수가 좋아요'] },
+  tennis: { en: ['Move: WASD or arrows', 'Hit: click or Space when the ball is close', 'The yellow ring shows where the ball will land', 'Hit it high up for a smash!', 'Win points to win sets'], ko: ['이동: WASD 또는 방향키', '치기: 공이 가까우면 클릭이나 스페이스', '노란 동그라미가 공이 떨어질 곳이에요', '높은 공을 치면 스매시!', '점수를 내서 세트를 이겨요'] },
+  archery: { en: ['Aim with the mouse', 'Click to shoot', 'Wind pushes the arrow: aim a little the other way', 'Pop 🎈 balloons for bonus points', 'Beat the target score each round'], ko: ['마우스로 조준해요', '클릭해서 쏴요', '바람이 화살을 밀어요: 반대쪽을 조금 겨눠요', '🎈 풍선을 맞히면 보너스 점수', '라운드마다 목표 점수를 넘겨요'] },
   space: { en: ['Fly: WASD or arrows (or the mouse)', 'Shoot: hold click or Space', 'Barrel roll: Q / E', 'Bomb: B', 'Pause: P'],
     ko: ['비행: WASD 또는 방향키 (마우스도 돼요)', '쏘기: 클릭 또는 스페이스를 누르고 있기', '회피 회전: Q / E', '폭탄: B', '일시 정지: P'] }
 };
@@ -333,9 +344,17 @@ function start(THREE, recipe, mine) {
 
   // ---------- sky, light, fog ----------
   var skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(SKY[0]) }, bot: { value: new THREE.Color(SKY[1]) } },
+    uniforms: { top: { value: new THREE.Color(SKY[0]) }, bot: { value: new THREE.Color(SKY[1]) }, sunC: { value: new THREE.Color(NEON ? '#ff3fd0' : R.time === 'night' ? '#cfd8ff' : R.time === 'sunset' ? '#ffb070' : '#fff6dc') },
+      sunD: { value: new THREE.Vector3().fromArray(NEON ? [0, 0.06, -1] : R.time === 'sunset' ? [0.35, 0.1, -1] : R.time === 'night' ? [-0.45, 0.55, -0.8] : [0.45, 0.8, -0.55]).normalize() },
+      cl: { value: NEON || R.map === 'moon' || R.genre === 'space' ? 0 : R.time === 'night' ? 0.3 : R.time === 'sunset' ? 0.75 : R.map === 'desert' ? 0.35 : 0.9 }, tm: { value: 0 }, night: { value: R.time === 'night' || R.map === 'moon' ? 1 : 0 }, big: { value: NEON ? 1 : 0 } },
     vertexShader: 'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(vP.y*1.4+.15,0.,1.);gl_FragColor=vec4(mix(bot,top,pow(h,.8)),1.);}' });
+    fragmentShader: 'uniform vec3 top;uniform vec3 bot;uniform vec3 sunC;uniform vec3 sunD;uniform float cl;uniform float tm;uniform float night;uniform float big;varying vec3 vP;' +
+      'float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}' +
+      'float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n2(p);p*=2.03;a*=.5;}return v;}' +
+      'void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.4+.15,0.,1.);vec3 c=mix(bot,top,pow(h,.8));float s=max(dot(d,sunD),0.);' +
+      'float disc=big>.5?smoothstep(.985,.99,s)*(.6+.4*step(.5,fract(d.y*60.))):smoothstep(night>.5?.9993:.9985,night>.5?.9996:.9992,s);c+=sunC*(disc*(night>.5?1.2:2.5)+pow(s,10.)*(night>.5?.08:.3));' +
+      'if(d.y>0.&&cl>0.){vec2 uv=d.xz/(d.y+.22)*1.4+vec2(tm*.012,tm*.004);float k=smoothstep(.52,.82,fb(uv))*cl*smoothstep(0.,.22,d.y);vec3 cc=mix(vec3(1.),top,.2)*(1.-night*.7)+sunC*pow(s,4.)*.35;c=mix(c,cc,k*.85);}' +
+      'gl_FragColor=vec4(c,1.);}' });
   var sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 12), skyMat); scene.add(sky);
   if (R.time === 'night' || R.map === 'moon' || NEON || R.genre === 'space') {
     var sg = new THREE.BufferGeometry(), sp = [];
@@ -515,7 +534,7 @@ function start(THREE, recipe, mine) {
     tc.querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); AU.unlock(); AU.play('click'); lookI = (lookI + +b.dataset.pk + looks.length) % looks.length; nameIt(); }; });
     nameIt(); var cvp = tc.querySelector('.ze-pick canvas'); if (cvp) startPreview(cvp);
   }
-  function howScreen() { screen('<h2>' + L.how + '</h2><ul>' + HOW[R.goal === 'escape' || R.goal === 'soccer' || R.goal === 'basketball' ? R.goal : R.genre][R.lang].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (touch ? '<li>' + (K ? '휴대폰: 화면의 버튼과 조이스틱을 써요' : 'Phone: use the stick and buttons on screen') + '</li>' : '') + '</ul>', [{ t: L.close, f: titleScreen }]); }
+  function howScreen() { screen('<h2>' + L.how + '</h2><ul>' + HOW[R.genre === 'sport' ? R.sport : R.goal === 'escape' || R.goal === 'soccer' || R.goal === 'basketball' ? R.goal : R.genre][R.lang].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (touch ? '<li>' + (K ? '휴대폰: 화면의 버튼과 조이스틱을 써요' : 'Phone: use the stick and buttons on screen') + '</li>' : '') + '</ul>', [{ t: L.close, f: titleScreen }]); }
   function setScreen(back) {
     var c = screen('<h2>' + L.settings + '</h2>' +
       '<label class="ze-set">' + L.sound + '<input type="checkbox" id="ze-s1"' + (AU.sfxOn ? ' checked' : '') + '></label>' +
@@ -535,6 +554,13 @@ function start(THREE, recipe, mine) {
   function songFor() { var h = 0; for (var i = 0; i < R.title.length; i++) h = (h * 31 + R.title.charCodeAt(i)) >>> 0; var tense = R.time === 'night' || R.map === 'lava' || R.goal === 'escape'; return (tense ? [1, 3, 5] : [0, 2, 4])[h % 3]; }
   function resume() { closeScreen(); G.state = 'play'; if (R.music) AU.music(AU.mood() === 6 ? 6 : songFor()); if (mode.view === 'first' && !touch) lockMouse(); cv.focus(); }
   G.pause = pause;
+  // level-up: pick one of three upgrades. list = [{ i: '❤️', t: 'More health', f: fn }]
+  function perkScreen(list, done) {
+    G.state = 'pause'; unlockMouse(); var pick = list.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+    var sc = screen('<h2>⬆️ ' + (K ? '업그레이드를 골라요!' : 'Pick an upgrade!') + '</h2><p class="ze-sub">' + (K ? '하나만 고를 수 있어요' : 'Choose one') + '</p>', pick.map(function (p) { return { t: p.i + ' ' + p.t, f: function () { try { p.f(); } catch (e) {} closeScreen(); G.state = 'play'; AU.play('power'); if (mode.view === 'first' && !touch) lockMouse(); cv.focus(); G.emit('perk', p.t); if (done) done(p); } }; }));
+    return sc;
+  }
+  G.perkScreen = perkScreen;
   function endScreen(won, extra) {
     G.state = won ? 'won' : 'over'; unlockMouse(); AU.stopMusic(); AU.play(won ? 'win' : 'lose');
     var newBest = G.score > best && G.score > 0; if (G.score > best) { best = G.score; store.set('zany.best.' + R.genre + '.' + R.title, best); }
@@ -625,7 +651,7 @@ function start(THREE, recipe, mine) {
     PAL: PAL, lowGeo: lowGeo, NEON: NEON, TOON: TOON, liquidMat: liquidMat, solids: solids, addSolid: addSolid, refreshSolid: refreshSolid, burst: burst, shake: shake, say: say, feedMsg: feedMsg, dmgText: dmgText, hurtFlash: hurtFlash,
     keys: function () { return keys; }, moveInput: moveInput, takeLook: takeLook, mouse: mouse, joy: joy, tbtns: tbtns, touchBtn: touchBtn, tbtn: tbtn, touch: touch,
     lockMouse: lockMouse, unlockMouse: unlockMouse, isLocked: function () { return locked; }, isShift: function () { return shiftLock; }, sens: function () { return sens; },
-    endScreen: endScreen, screen: screen, closeScreen: closeScreen, bossUI: bossUI, el: el, esc: esc, rng: rng, clamp: clamp, lerp: lerp, damp: damp, angDiff: angDiff, S: S, sun: sun, WEAPONS: WEAPONS };
+    endScreen: endScreen, perkScreen: perkScreen, screen: screen, closeScreen: closeScreen, bossUI: bossUI, el: el, esc: esc, rng: rng, clamp: clamp, lerp: lerp, damp: damp, angDiff: angDiff, S: S, sun: sun, WEAPONS: WEAPONS };
   var mode = MODES[R.genre](ctx);
   G.mode = mode;
   if (mode.shiftLock && !touch) {
@@ -681,7 +707,7 @@ function start(THREE, recipe, mine) {
     if (vigT > 0) { vigT -= dt; vig.style.opacity = Math.max(0, vigT * 2); }
     // shake on top of the mode's camera
     if (shakeA > 0.01) { cam.position.x += (Math.random() - 0.5) * shakeA; cam.position.y += (Math.random() - 0.5) * shakeA; shakeA *= Math.pow(0.02, dt); } else shakeA = 0;
-    sky.position.copy(cam.position); if (typeof stars !== 'undefined') stars.position.copy(cam.position);
+    skyMat.uniforms.tm.value = now / 1000; sky.position.copy(cam.position); if (typeof stars !== 'undefined') stars.position.copy(cam.position);
     sun.position.set(cam.position.x + 40, 70, cam.position.z + 25); sun.target.position.set(cam.position.x, 0, cam.position.z);
     touchTick(); ambTick(dt); qTick(Math.min(0.25, (now - (frame.p || now)) / 1000)); frame.p = now;
     if (!ren.shadowMap.autoUpdate && (frame.n = (frame.n || 0) + 1) % 2 === 0) ren.shadowMap.needsUpdate = true; // medium quality: shadows every other frame
@@ -705,7 +731,7 @@ function start(THREE, recipe, mine) {
     var words = t.split(' '), lines = [t]; do { g.font = '900 ' + fs + 'px system-ui, sans-serif'; lines = []; var ln = ''; words.forEach(function (wd) { var tr = ln ? ln + ' ' + wd : wd; if (g.measureText(tr).width > S0 - 50 && ln) { lines.push(ln); ln = wd; } else ln = tr; }); lines.push(ln); fs -= 4; } while ((lines.length > 2 || lines.some(function (l) { return g.measureText(l).width > S0 - 40; })) && fs > 26);
     var y = S0 - 34 - (lines.length - 1) * (fs + 6);
     lines.forEach(function (l, i) { g.lineWidth = 8; g.strokeStyle = '#1a1033'; g.strokeText(l, S0 / 2, y + i * (fs + 6)); var tg = g.createLinearGradient(0, y - fs, 0, y + i * (fs + 6)); tg.addColorStop(0, '#ffffff'); tg.addColorStop(1, '#ffd84d'); g.fillStyle = tg; g.fillText(l, S0 / 2, y + i * (fs + 6)); });
-    var badge = R.goal === 'trial' ? '⏱️' : R.goal === 'adventure' ? '💎' : R.goal === 'wall' ? '🧱' : R.goal === 'soccer' ? '⚽' : R.goal === 'basketball' ? '🏀' : R.goal === 'escape' ? '🗝️' : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
+    var badge = R.goal === 'trial' ? '⏱️' : R.goal === 'adventure' ? '💎' : R.goal === 'wall' ? '🧱' : R.goal === 'soccer' ? '⚽' : R.goal === 'basketball' ? '🏀' : R.goal === 'escape' ? '🗝️' : R.genre === 'sport' ? ({ baseball: R.skin === 'cricket' ? '🏏' : '⚾', bowling: '🎳', golf: '⛳', tennis: { pingpong: '🏓', badminton: '🏸', volleyball: '🏐' }[R.skin] || '🎾', archery: R.skin === 'darts' ? '🎯' : '🏹' }[R.sport]) : { blaster: R.weapons && R.weapons[0] === 'sword' ? '🗡️' : '🔫', obby: '🏃', racer: '🏎️', defense: '🏰', space: '🚀' }[R.genre] || '🎮';
     g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(52, 52, 36, 0, 7); g.fill(); g.font = '44px serif'; g.textBaseline = 'middle'; g.fillText(badge, 52, 55);
     return o.toDataURL('image/jpeg', 0.86);
   }
@@ -898,7 +924,7 @@ function heroMode(c, kind) {
   function farLite(g) { if (c.lowGeo) g.traverse(function (o) { if (o.isMesh) o.castShadow = false; }); return g; }
   function buildArena() {
     extraPicks = []; var mergeFrom = objs.length;
-    var rnd = c.rng(level * 977 + R.map.length * 31);
+    var rnd = c.rng(level * 977 + R.map.length * 31 + (R.seed || 0));
     track(makeGround(c, arena * 2 + 120, 0, 0));
     // walls around the edge (low and friendly), and cover blocks
     var wm = c.mat(c.PAL.props[0]);
@@ -936,7 +962,7 @@ function heroMode(c, kind) {
 
   // obby: a course of platforms
   function buildCourse() {
-    var rnd = c.rng(level * 7919 + 13), segs = Math.round((16 + level * 8 + (R.difficulty - 1) * 4) * [0, 0.6, 1, 1.5][R.size]), z = 0, x = 0, y = 0, list = [], checks = [], coinsL = [];
+    var rnd = c.rng(level * 7919 + 13 + (R.seed || 0)), segs = Math.round((16 + level * 8 + (R.difficulty - 1) * 4) * [0, 0.6, 1, 1.5][R.size]), z = 0, x = 0, y = 0, list = [], checks = [], coinsL = [];
     var below = c.mesh(c.BOX, ({ lava: 1, candy: 1, beach: 1, snow: 1 })[R.map] ? c.liquidMat(R.map === 'beach' ? 'water' : R.map === 'snow' ? 'ice' : R.map, 2000) : c.mat('#2b2f45', { opacity: 0.9 }), 0, -6, 0, 2000, 1, 2000); track(below);
     below.castShadow = false;
     var colors = c.PAL.props;
@@ -1046,7 +1072,7 @@ function heroMode(c, kind) {
   G.spawnEnemy = function (o) { if (o && o.x != null && !o.pos) o = Object.assign({}, o, { pos: new THREE.Vector3(+o.x || 0, 0, +o.z || 0) }); return spawnEnemy(o); };
   function bossName(ty) { ty = ty || (EN === 'mix' ? MIXEN[level % MIXEN.length] : EN); if (R.myEnemy && R.myEnemy.name && R.myEnemy.base === ty) return (K ? '킹 ' : 'King ') + R.myEnemy.name; return K ? { robot: '메가 로봇', zombie: '좀비 킹', alien: '외계 대장', slime: '킹 슬라임', ghost: '유령 왕', skeleton: '해골 기사', dino: '티라노 대장', spider: '여왕 거미', bots: '레드 대장', pumpkin: '호박 대왕', bee: '여왕벌', ninja: '그림자 닌자', yeti: '설인 대장' }[ty] : { robot: 'Mega Bot', zombie: 'Zombie King', alien: 'Alien Captain', slime: 'King Slime', ghost: 'Ghost King', skeleton: 'Bone Knight', dino: 'Rex Boss', spider: 'Spider Queen', bots: 'Red Captain', pumpkin: 'Pumpkin King', bee: 'Queen Bee', ninja: 'Shadow Ninja', yeti: 'Yeti Chief' }[ty]; }
   function hurtEnemy(e, dmg, from, wpn) {
-    if (e.dead) return; var dbl = P.dbl > 0 ? 2 : 1; dmg *= dbl;
+    if (e.dead) return; var dbl = P.dbl > 0 ? 2 : 1; dmg *= dbl * (P.dmgUp || 1);
     if (e.arena) { if (e.st === 'stun') { dmg *= 2.5; if (Math.random() < 0.3) c.dmgText({ x: e.pos.x, y: e.pos.y + e.h + 1.2, z: e.pos.z }, K ? '약점!' : 'WEAK SPOT!', '#ffd84d'); } else dmg *= 0.3; } e.hp -= dmg; e.flash = 0.12; e.pop = 1;
     c.dmgText({ x: e.pos.x, y: e.pos.y + e.h + 0.3, z: e.pos.z }, Math.round(dmg), dbl > 1 ? '#ff6fae' : e.boss ? '#ffd84d' : '#ffffff');
     cross.classList.add('hit'); setTimeout(function () { cross.classList.remove('hit'); }, 90);
@@ -1565,11 +1591,21 @@ function heroMode(c, kind) {
       G.score += 100 * wave; c.AU.play('win');
       if (R.levels && wave >= wavesPerLevel()) {
         if (level >= R.levels) { c.endScreen(true, { stars: P.hp > 70 ? 3 : P.hp > 35 ? 2 : 1, stats: statsList() }); return; }
-        level++; G.level = level; wave = 0; c.say('🎉 ' + L.levelClear, L.level + ' ' + level, 2.2); nextLevel(); between = 3.2; return;
+        level++; G.level = level; wave = 0; c.say('🎉 ' + L.levelClear, L.level + ' ' + level, 2.2); nextLevel(); between = 3.2; heroPerks(); return;
       }
       if (WALL) { var gain = 4 + Math.min(6, wave); bricks += gain; between = 9; c.say('🧱 ' + (K ? '쌓기 시간!' : 'Build time!'), (K ? '벽돌 +' + gain + ' · ' + (c.touch ? '🧱 버튼' : 'B 키') + '로 벽을 놓아요' : '+' + gain + ' bricks · ' + (c.touch ? 'tap 🧱' : 'press B') + ' to place walls'), 2.6); c.AU.play('power'); }
       else { c.say('✅ ' + L.waveClear, '', 1.4); between = 2.5; }
     }
+  }
+  function heroPerks() {
+    if (!R.powerups || SOC) return; var X = function (ko, en) { return K ? ko : en; };
+    setTimeout(function () { if (G.state !== 'play') return; c.perkScreen([
+      { i: '❤️', t: X('체력 +30', '+30 max health'), f: function () { P.maxHp += 30; P.hp = P.maxHp; } },
+      { i: '💥', t: X('공격력 +25%', '+25% damage'), f: function () { P.dmgUp = (P.dmgUp || 1) * 1.25; } },
+      { i: '👟', t: X('이동 속도 +15%', '+15% move speed'), f: function () { P.spdUp = Math.min(1.6, (P.spdUp || 1) * 1.15); } },
+      { i: '🛡️', t: X('방패 20초', 'Shield for 20 seconds'), f: function () { P.shield = 20; } },
+      { i: '⭐', t: X('보너스 500점', '+500 bonus points'), f: function () { G.score += 500; } },
+      { i: '💗', t: X('목숨 +1', '+1 life'), f: function () { lives++; } }]); }, 900);
   }
   function nextLevel() {
     // a new map for the next level
@@ -1724,7 +1760,7 @@ function heroMode(c, kind) {
   }
   var autoFire = false;
   function movePlayer(dt) {
-    var inp = c.moveInput(), keys = c.keys(), spd = (BL ? 9 : 10) * (P.fast > 0 ? 1.5 : 1);
+    var inp = c.moveInput(), keys = c.keys(), spd = (BL ? 9 : 10) * (P.fast > 0 ? 1.5 : 1) * (P.spdUp || 1);
     var fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     var want = fwd.multiplyScalar(inp.y).add(right.multiplyScalar(inp.x)); if (want.lengthSq() > 1) want.normalize();
     var accel = P.onGround ? 14 : 5;
@@ -1919,7 +1955,7 @@ MODES.racer = function (c) {
   var ITEMS = { boost: '🍄', rocket: '🚀', shield: '🛡️', oil: '🛢️' };
   function add(o) { objs.push(o); return o; }
   function buildTrack() {
-    var rnd = c.rng(level * 4243 + 7), n = 9 + level, pts = [];
+    var rnd = c.rng(level * 4243 + 7 + (R.seed || 0)), n = 9 + level, pts = [];
     for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2, r = (110 + (rnd() - 0.5) * (70 + level * 12)) * [0, 0.72, 1, 1.35][R.size]; pts.push(new THREE.Vector3(Math.cos(a) * r * 1.2, 0, Math.sin(a) * r)); }
     var curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5), N = 600, P = curve.getSpacedPoints(N), W = 15;
     var tan = [], nor = [];
@@ -2117,7 +2153,7 @@ MODES.defense = function (c) {
   function add(o) { objs.push(o); return o; }
   function cellPos(x, z) { return new THREE.Vector3((x - CW / 2 + 0.5) * CS, 0, (z - CH / 2 + 0.5) * CS); }
   function buildMap() {
-    var rnd = c.rng(level * 3301 + 5); grid = []; path = [];
+    var rnd = c.rng(level * 3301 + 5 + (R.seed || 0)); grid = []; path = [];
     for (var x = 0; x < CW; x++) { grid[x] = []; for (var z = 0; z < CH; z++) grid[x][z] = 0; }
     var cz = 1 + ((rnd() * (CH - 2)) | 0), cx = 0; path.push([cx, cz]); grid[cx][cz] = 1;
     while (cx < CW - 1) {
@@ -2393,6 +2429,9 @@ MODES.space = function (c) {
   function nextLevel() {
     if (level >= Math.max(1, R.levels)) { c.endScreen(true, { stars: lives >= R.lives ? 3 : lives > 1 ? 2 : 1, stats: [[L.score, G.score], [L.kills, G.kills], [L.level, level], [L.lives, lives]] }); return; }
     level++; G.level = level; dist = 0; goal = (1200 + level * 300) * [0, 0.6, 1, 1.5][R.size]; makeXQ(); M.bossDone = false; c.say('🎉 ' + L.levelClear, L.level + ' ' + level, 2.2); c.AU.play('win'); G.emit('level', level);
+    if (R.powerups) setTimeout(function () { if (G.state !== 'play') return; var X = function (ko, en) { return K ? ko : en; }; c.perkScreen([
+      { i: '🔫', t: X('총 한 단계 업', 'Gun level up'), f: function () { S.gun = Math.min(3, S.gun + 1); } }, { i: '❤️', t: X('체력 가득 + 목숨 1', 'Full health + 1 life'), f: function () { S.hp = 100; lives++; } },
+      { i: '💣', t: X('폭탄 +2', '+2 bombs'), f: function () { bombs += 2; } }, { i: '🛡️', t: X('방패', 'A shield'), f: function () { S.shield = 1; } }]); }, 900);
   }
   function clearAll() { objs.forEach(function (o) { scene.remove(o); }); objs = []; [foes, rocks, pups].forEach(function (a) { a.forEach(function (x) { scene.remove(x.m); }); }); foes = []; rocks = []; pups = []; shots.forEach(function (s) { scene.remove(s.m); }); shots = []; eshots.forEach(function (s) { scene.remove(s.m); }); eshots = []; if (bossE) scene.remove(bossE.m); bossE = null; c.bossUI.style.display = 'none'; if (ship) { scene.remove(ship); ship = null; } }
   M.clear = clearAll;
@@ -2404,6 +2443,460 @@ MODES.space = function (c) {
   M.begin = function () { level = 1; G.level = 1; lives = R.lives; bombs = 3; dist = 0; goal = 1500 * [0, 0.6, 1, 1.5][R.size]; makeXQ(); M.bossDone = false; S.hp = 100; S.gun = 1; S.shield = 0; S.inv = 0; makeSpace(); ship = shipModel(R.color); M.player = { pos: ship.position }; c.say('🚀 ' + L.go, L.level + ' 1', 1.4); };
   M.idle = function () { if (!objs.length) makeSpace(); var t = performance.now() / 1000; cam.position.set(Math.sin(t * 0.2) * 6, 3, 14); cam.lookAt(0, 0, -30); var pos = M.dust.geometry.attributes.position; for (var i = 0; i < pos.count; i++) { var z = pos.getZ(i) + 0.6; if (z > 20) z -= 400; pos.setZ(i, z); } pos.needsUpdate = true; };
   M.useMouse = false;
+  return M;
+};
+
+// ---------------------------------------------------------------- sports: baseball, bowling, mini golf, net games (tennis, ping-pong, badminton, volleyball), archery (and darts)
+// recipe: { genre: 'sport', sport: 'baseball' | 'bowling' | 'golf' | 'tennis' | 'archery', skin: '' | 'cricket' | 'softball' | 'pingpong' | 'badminton' | 'volleyball' | 'darts', levels = innings / frames / holes / sets / rounds }
+MODES.sport = function (c) {
+  var THREE = c.THREE, G = c.G, R = c.R, L = c.L, K = c.K, scene = c.scene, cam = c.cam;
+  var SP0 = SPORTS.indexOf(R.sport) >= 0 ? R.sport : 'baseball', M = { view: 'third', shiftLock: false, drag: SP0 === 'golf' ? undefined : false, player: null };
+  var SP = SPORTS.indexOf(R.sport) >= 0 ? R.sport : 'baseball', SK = R.skin || '', objs = [], game = null, built = false, rnd = Math.random;
+  var X = function (ko, en) { return K ? ko : en; };
+  var row = c.el('div', 'ze-row'), hint = c.el('div', 'ze-hint'), meter = c.el('div', 'ze-bar', '<i style="width:0%;background:linear-gradient(90deg,#8ee05a,#ffd84d,#ff4d6d)"></i>');
+  meter.style.cssText = 'position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:260px;height:22px;display:none'; c.hud.append(row); c.ui.append(hint, meter); hint.style.display = 'none';
+  if (c.touch) c.touchBtn('go', { baseball: '🏏', bowling: '🎳', golf: '⛳', tennis: '🎾', archery: '🏹' }[SP], 24, 30, 96);
+  function add(o) { objs.push(o); return o; }
+  function m(col, o) { return c.mat(col, o); }
+  function box(col, x, y, z, w, h, d, o, par) { var b = c.mesh(c.BOX, m(col, o), x, y, z, w, h, d, par); if (!par) add(b); return b; }
+  function setRow(h) { if (row._h !== h) { row.innerHTML = h; row._h = h; } }
+  function tip(t) { hint.textContent = t; hint.style.display = t ? '' : 'none'; }
+  function pill(t) { return '<span class="ze-pill">' + t + '</span>'; }
+  var prevGo = false, goEdge = false, goHeld = false;
+  function readGo() { var k = c.keys(); goHeld = !!(k.Space || k.KeyF || k.Enter || c.mouse.down || c.tbtns.go); goEdge = goHeld && !prevGo; prevGo = goHeld; }
+  // a sporty person: legs, body in the team color, head, cap; arm groups to swing things with
+  function person(col, x, z, face, cap) {
+    var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face || 0; scene.add(g); add(g);
+    var pants = m('#2b2d42'), skin = m(['#f1c9a5', '#d9a273', '#a86b42', '#6b4226'][(rnd() * 4) | 0]);
+    c.mesh(c.CYL, pants, -0.2, 0.42, 0, 0.3, 0.84, 0.3, g); c.mesh(c.CYL, pants, 0.2, 0.42, 0, 0.3, 0.84, 0.3, g);
+    c.mesh(c.CYL, m(col), 0, 1.25, 0, 0.82, 0.95, 0.56, g); c.mesh(c.BOX, m('#ffffff'), 0, 1.3, 0.29, 0.34, 0.34, 0.02, g);
+    c.mesh(c.SPH, skin, 0, 2.02, 0, 0.62, 0.62, 0.62, g);
+    if (cap !== false) { c.mesh(c.SPH, m(col), 0, 2.16, 0, 0.66, 0.42, 0.66, g); c.mesh(c.BOX, m(col), 0, 2.12, 0.33, 0.5, 0.06, 0.34, g); }
+    c.mesh(c.SPH, m('#1a1a1a'), -0.12, 2.06, 0.29, 0.08, 0.08, 0.04, g); c.mesh(c.SPH, m('#1a1a1a'), 0.12, 2.06, 0.29, 0.08, 0.08, 0.04, g);
+    var arms = []; [-1, 1].forEach(function (s) { var a = new THREE.Group(); a.position.set(s * 0.5, 1.62, 0); g.add(a); c.mesh(c.CYL, skin, 0, -0.38, 0, 0.2, 0.75, 0.2, a); arms.push(a); });
+    g.userData.arms = arms; return g;
+  }
+  function animRun(g, t, on) { var a = g.userData.arms; if (!a) return; var s = on ? Math.sin(t * 14) * 0.9 : 0; a[0].rotation.x = s; a[1].rotation.x = -s; }
+  // seats full of fans around a spot; they jump when you do something great
+  var crowd = null, hype = 0;
+  function stands(cx, cz, rad, a0, a1, rows) {
+    var n = 0, list = []; for (var r = 0; r < rows; r++) { var rr = rad + r * 1.6, step = 1.3 / rr; for (var a = a0; a <= a1; a += step) list.push([cx + Math.sin(a) * rr, r * 0.9 + 0.6, cz - Math.cos(a) * rr, a]); }
+    var steps = new THREE.InstancedMesh(c.BOX, m('#6d7280'), list.length), fans = new THREE.InstancedMesh(c.SPH, new THREE.MeshStandardMaterial({ roughness: 0.8 }), list.length), d = new THREE.Object3D(), col = new THREE.Color();
+    var PALF = ['#e63946', '#3fc6d9', '#ffd84d', '#8ee05a', '#ff6fae', '#ffffff', R.color, R.color];
+    list.forEach(function (p, i) { d.position.set(p[0], p[1] - 0.5, p[2]); d.rotation.set(0, -p[3], 0); d.scale.set(1.4, 0.9 + p[1], 1.5); d.updateMatrix(); steps.setMatrixAt(i, d.matrix);
+      d.position.set(p[0], p[1] + 0.55, p[2]); d.scale.set(0.7, 0.95, 0.7); d.updateMatrix(); fans.setMatrixAt(i, d.matrix); fans.setColorAt(i, col.set(PALF[(rnd() * PALF.length) | 0])); n++; });
+    steps.receiveShadow = true; scene.add(steps); scene.add(fans); add(steps); add(fans); crowd = { m: fans, list: list, d: d };
+  }
+  function crowdTick(dt) {
+    if (!crowd) return; hype = Math.max(0, hype - dt * 0.5); if (hype <= 0 && !crowd.moving) return; crowd.moving = hype > 0;
+    var d = crowd.d, t = G.t || performance.now() / 1000; for (var i = 0; i < crowd.list.length; i++) { var p = crowd.list[i], j = hype > 0 ? Math.max(0, Math.sin(t * 12 + i * 1.7)) * 0.6 * Math.min(1, hype) : 0; d.position.set(p[0], p[1] + 0.55 + j, p[2]); d.rotation.set(0, 0, 0); d.scale.set(0.7, 0.95, 0.7); d.updateMatrix(); crowd.m.setMatrixAt(i, d.matrix); }
+    crowd.m.instanceMatrix.needsUpdate = true;
+  }
+  function cheer(v) { hype = Math.max(hype, v || 1.5); }
+  function lights(xs) { xs.forEach(function (p) { box('#9aa0a6', p[0], 9, p[1], 0.5, 18, 0.5); var head = box('#ffffff', p[0], 18.4, p[1], 3, 1.4, 0.6, { glow: 1, gi: R.time === 'night' ? 2.2 : 0.4 }); head.lookAt(0, 0, 0); }); }
+  function grassCol() { return { forest: '#4fa046', city: '#4a9a42', castle: '#5d9a45', desert: '#9dbb5a', snow: '#e6f1fb', moon: '#8d8f99', beach: '#e9d08f', lava: '#4a3a3e', candy: '#ff9ccc' }[R.map] || '#4fa046'; }
+  function plane(col, w, d, x, z, y, o) { var p = c.mesh(c.BOX, m(col, o), x || 0, (y || 0) - 0.05, z || 0, w, 0.1, d); p.castShadow = false; add(p); return p; }
+  function endGame(won, stars, stats, line) { tip(''); meter.style.display = 'none'; c.endScreen(won, { stars: stars, stats: stats, line: line }); }
+  function ballMesh(col, size, glow) { var b = c.mesh(c.SPH, m(col, glow ? { glow: 1, gi: 0.3 } : { rough: 0.5 }), 0, -50, 0, size, size, size); add(b); return b; }
+  function shadowDisc() { var s = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false })); s.rotation.x = -Math.PI / 2; scene.add(s); add(s); return s; }
+
+  // ============ BASEBALL (also cricket, softball): you bat, the other team fields ============
+  function baseball() {
+    var B = { inning: 1, top: true, outs: 0, balls: 0, strikes: 0, runs: 0, opp: 0, hits: 0, hr: 0, phase: 'wait', t: 1.5, innings: Math.max(1, R.levels || 3), swingT: -1, swung: false, pitch: null, fly: null, runners: [], fielders: [], msg: '' };
+    var FENCE = 60 + (R.size - 2) * 8, HOME = new THREE.Vector3(0, 0, 0), BASES = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(13.4, 0, -13.4), new THREE.Vector3(0, 0, -26.8), new THREE.Vector3(-13.4, 0, -13.4)];
+    var CR = SK === 'cricket', SOFT = SK === 'softball';
+    var ball, shadow, batter, bat, pitcher, fieldSpots = [[22, 40], [31, 14], [31, -14], [22, -40], [46, -30], [52, 0], [46, 30]];
+    function build() {
+      plane(grassCol(), 260, 260, 0, -40, 0);
+      for (var i = 0; i < 12; i++) plane(i % 2 ? grassCol() : new THREE.Color(grassCol()).offsetHSL(0, 0, 0.04).getStyle(), 8, 140, (i - 6) * 8 + 4, -60, 0.01).castShadow = false;
+      var dirt = plane('#c9955b', 19, 19, 0, -13.4, 0.03); dirt.rotation.y = Math.PI / 4;
+      var inner = plane(grassCol(), 12.6, 12.6, 0, -13.4, 0.05); inner.rotation.y = Math.PI / 4;
+      plane('#c9955b', 3.4, 3.4, 0, -13.4, 0.07).rotation.y = Math.PI / 4; add(c.mesh(c.CYL, m('#c08a52'), 0, 0.12, -13.4, 3.2, 0.25, 3.2));
+      BASES.forEach(function (b, i) { var s = box('#ffffff', b.x, 0.12, b.z, i ? 0.9 : 1, 0.12, i ? 0.9 : 1); s.rotation.y = Math.PI / 4; });
+      [-1, 1].forEach(function (s) { var ln = box('#ffffff', s * FENCE * 0.38, 0.09, -FENCE * 0.38, 0.18, 0.04, FENCE * 1.07); ln.rotation.y = -s * Math.PI / 4; ln.castShadow = false; });
+      for (var a = -47; a <= 47; a += 4) { var r = FENCE, x = Math.sin(a * Math.PI / 180) * r, z = -Math.cos(a * Math.PI / 180) * r, w = box(a % 8 ? '#1d5c3a' : '#215f3f', x, 1.6, z, 4.4, 3.2, 0.5); w.rotation.y = -a * Math.PI / 180; var tp = box('#ffd84d', x, 3.25, z, 4.4, 0.15, 0.55); tp.rotation.y = w.rotation.y; }
+      stands(0, 0, FENCE + 3, -0.82, 0.82, 7); stands(0, 0, 26, 2.4, 3.9, 5);
+      lights([[-40, -40], [40, -40], [-30, 14], [30, 14]]);
+      var bd = box('#1a1f2e', 0, 9, -FENCE - 14, 22, 8, 1); bd.userData.board = 1; B.board = bd;
+      pitcher = person('#e63946', 0, -13.4, 0); batter = person(R.color, -1.15, 0.25, Math.PI / 2);
+      bat = new THREE.Group(); bat.position.set(0.15, 1.5, 0.35); batter.add(bat);
+      if (CR) c.mesh(c.BOX, m('#e8d3a3'), 0, 0.75, 0, 0.32, 1.5, 0.08, bat); else c.mesh(c.CYL, m(SOFT ? '#ffd84d' : '#c68a4a', { rough: 0.4 }), 0, 0.8, 0, 0.14, 1.6, 0.14, bat);
+      bat.rotation.z = -0.5; bat.rotation.x = -0.9;
+      if (CR) { [-0.3, 0, 0.3].forEach(function (x) { box('#f2e6c9', x, 0.6, 1.1, 0.07, 1.2, 0.07); box('#f2e6c9', x, 0.6, -14.6, 0.07, 1.2, 0.07); }); }
+      fieldSpots.forEach(function (f) { var a = f[1] * Math.PI / 180, x = Math.sin(a) * f[0], z = -Math.cos(a) * f[0]; var p = person('#e63946', x, z, Math.atan2(-x, -z)); B.fielders.push({ m: p, home: new THREE.Vector3(x, 0, z) }); });
+      ball = ballMesh(CR ? '#b3202a' : SOFT ? '#f5e96a' : '#ffffff', SOFT ? 0.42 : 0.3); shadow = shadowDisc(); shadow.scale.setScalar(0.5);
+    }
+    function scoreTxt() { return pill('⚾ ' + X('이닝 ', 'Inning ') + B.inning + '/' + B.innings) + pill(X('나 ', 'You ') + B.runs + ' : ' + B.opp + X(' 상대', ' Rival')) + pill(X('아웃 ', 'Outs ') + '●'.repeat(B.outs) + '○'.repeat(3 - B.outs)) + pill('B ' + B.balls + ' · S ' + B.strikes) + pill(B.runners.some(function (r) { return r.base < 4; }) ? '🏃 ' + B.runners.map(function (r) { return ['', '1', '2', '3'][r.base] || ''; }).filter(Boolean).join(' ') : '◇'); }
+    function topHalf() { // the rival team bats (quickly, in words), then you bat
+      var w = [[0.5, 0.3, 0.12, 0.06, 0.02], [0.38, 0.32, 0.18, 0.08, 0.04], [0.28, 0.3, 0.22, 0.13, 0.07]][R.difficulty - 1], r = rnd(), n = 0; while (n < 4 && r > w[n]) { r -= w[n]; n++; }
+      B.opp += n; c.say(X('상대 팀 공격 끝', 'Rival team batted'), n ? X('상대가 ' + n + '점 냈어요', 'They scored ' + n) : X('0점! 잘 막았어요', 'No runs!'), 2); B.phase = 'wait'; B.t = 2.4; B.top = false;
+    }
+    function newBatter() { B.balls = 0; B.strikes = 0; }
+    function out(why) { B.outs++; c.say(why, X('아웃 ', 'Outs: ') + B.outs, 1.4); c.AU.play('hurt'); newBatter(); if (B.outs >= 3) endHalf(); else { B.phase = 'wait'; B.t = 1.6; } }
+    function endHalf() {
+      B.phase = 'wait'; B.t = 2.2; B.outs = 0; B.runners.forEach(function (r) { scene.remove(r.m); }); B.runners = [];
+      if (B.inning >= B.innings && B.runs !== B.opp) { B.phase = 'done'; setTimeout(finish, 1200); return; }
+      if (B.inning >= B.innings + 3) { B.phase = 'done'; setTimeout(finish, 1200); return; }
+      B.inning++; G.level = B.inning; B.top = true; c.say(X('이닝 ', 'Inning ') + B.inning, B.inning > B.innings ? X('연장전!', 'Extra innings!') : '', 1.6);
+    }
+    function finish() { var won = B.runs > B.opp, tie = B.runs === B.opp; G.score = B.runs * 100 + B.hits * 20 + B.hr * 150;
+      endGame(won || tie, won ? (B.runs - B.opp >= 3 ? 3 : 2) : 1, [[X('점수', 'Runs'), B.runs + ' : ' + B.opp], [X('안타', 'Hits'), B.hits], [X('홈런', 'Home runs'), B.hr], [X('점수', 'Score'), G.score]], tie ? X('무승부! 좋은 경기였어요.', 'A tie game! Great match.') : won ? '' : X('상대가 이겼어요. 다시 해 봐요!', 'The rival team won. Try again!')); }
+    function walkOffCheck() { if (!B.top && B.inning >= B.innings && B.runs > B.opp) { B.phase = 'done'; c.say('🎉 ' + X('끝내기!', 'Walk-off win!'), '', 2); cheer(4); setTimeout(finish, 1800); return true; } return false; }
+    function runnerTo(r, base) { r.path = []; for (var b = r.base + 1; b <= base; b++) r.path.push(BASES[b % 4]); r.base = base; }
+    function advance(n, walk) {
+      var scored = 0, list = B.runners.slice().sort(function (a, b) { return b.base - a.base; });
+      if (walk) { var occ = {}; B.runners.forEach(function (r) { occ[r.base] = r; }); var force = 1; while (occ[force]) force++; for (var b = force - 1; b >= 1; b--) { runnerTo(occ[b], b + 1); } }
+      else list.forEach(function (r) { runnerTo(r, Math.min(4, r.base + n)); });
+      var bt = person(R.color, BASES[0].x, BASES[0].z, 0); var me = { m: bt, base: 0, path: [] }; runnerTo(me, walk ? 1 : n); B.runners.push(me);
+      B.runners.forEach(function (r) { if (r.base >= 4 && !r.counted) { r.counted = 1; scored++; } });
+      if (scored) { B.runs += scored; G.score = B.runs * 100; cheer(2 + scored); c.feedMsg('🏃 +' + scored + X('점', (scored > 1 ? ' runs' : ' run'))); }
+      newBatter(); walkOffCheck();
+    }
+    function pitchNow() {
+      var kinds = R.difficulty === 1 ? ['fast', 'slow'] : ['fast', 'curve', 'slow', 'fast'], k = kinds[(rnd() * kinds.length) | 0];
+      var inZone = rnd() < 0.7, tx = inZone ? (rnd() - 0.5) * 0.9 : (rnd() < 0.5 ? -1 : 1) * (0.75 + rnd() * 0.5), ty = inZone ? 0.75 + rnd() * 0.65 : (rnd() < 0.5 ? 0.35 : 1.75);
+      var spd = ({ fast: 24, curve: 19, slow: 14 }[k]) * [0.72, 0.88, 1.05][R.difficulty - 1] * (SOFT ? 0.85 : 1) * Math.min(1.4, c.S);
+      B.pitch = { k: k, s: new THREE.Vector3(0.35, 1.9, -12.9), e: new THREE.Vector3(tx, ty, 0), u: 0, T: 12.9 / spd, curve: k === 'curve' ? (rnd() < 0.5 ? -1 : 1) * 0.9 : 0, zone: inZone };
+      B.phase = 'pitch'; B.swung = false; B.swingT = -1; c.AU.play('shoot'); tip(k === 'curve' ? X('🌀 커브!', '🌀 Curveball!') : k === 'slow' ? X('🐢 느린 공', '🐢 Slow pitch') : X('🔥 빠른 공', '🔥 Fastball'));
+    }
+    function ballAt(u) { var p = B.pitch, v = new THREE.Vector3().lerpVectors(p.s, p.e, u); v.x += Math.sin(u * Math.PI) * p.curve * (1 - u * 0.3) + p.curve * u * u * 0.4; v.y += Math.sin(u * Math.PI) * 0.35; return v; }
+    function swing() {
+      if (B.swung) return; B.swung = true; B.swingT = 0; c.AU.play('boost');
+      var p = B.pitch, ideal = 0.97, err = (ideal - p.u) * p.T, win = [0.17, 0.12, 0.085][R.difficulty - 1] * (SOFT ? 1.15 : 1), pos = ballAt(Math.min(1, p.u + 0.03));
+      if (p.u < 0.7 || Math.abs(err) > win || Math.abs(pos.x) > 1.05 || pos.y < 0.25 || pos.y > 1.95) return; // a miss: the ball keeps going
+      var q = Math.max(0, 1 - Math.abs(err) / win), aim = (c.keys().KeyA || c.keys().ArrowLeft ? -12 : 0) + (c.keys().KeyD || c.keys().ArrowRight ? 12 : 0) + (c.touch && c.joy.id != null ? c.joy.x * 14 : 0);
+      var ang = (-err / win) * 46 + aim + (rnd() - 0.5) * 10, vel = 12 + 30 * q * (0.92 + rnd() * 0.16), el = q < 0.22 ? 3 + rnd() * 5 : 12 + 26 * q + (rnd() - 0.5) * 10;
+      if (q > 0.93) { vel *= 1.08; c.hitStop(0.25); c.shake(0.6); }
+      var a = ang * Math.PI / 180, e = el * Math.PI / 180;
+      B.fly = { p: pos.clone(), v: new THREE.Vector3(Math.sin(a) * Math.cos(e) * vel, Math.sin(e) * vel, -Math.cos(a) * Math.cos(e) * vel), ang: ang, t: 0, q: q, air: el > 8, bounced: false, over: false };
+      B.phase = 'fly'; tip(''); c.AU.play(q > 0.8 ? 'boom' : 'hit'); c.burst(pos, ['#ffffff', '#ffd84d'], 14, 8, 0.15, 0.4);
+      // the closest fielder runs to where the ball will come down
+      var land = landing(B.fly), best = null, bd = 1e9; B.fielders.forEach(function (f) { var d = f.home.distanceTo(land); if (d < bd) { bd = d; best = f; } }); B.chase = best; B.land = land;
+    }
+    function landing(f) { var g = 22, t = (f.v.y + Math.sqrt(f.v.y * f.v.y + 2 * g * Math.max(0, f.p.y))) / g; return new THREE.Vector3(f.p.x + f.v.x * t, 0, f.p.z + f.v.z * t); }
+    function result(f) {
+      var d = Math.hypot(f.p.x, f.p.z), foul = Math.abs(f.ang) > 45;
+      if (foul) { c.say(X('파울!', 'Foul ball!'), '', 1.1); if (B.strikes < 2) B.strikes++; B.phase = 'wait'; B.t = 1.3; return; }
+      if (f.over) { B.hits++; B.hr++; c.say('💥 ' + X('홈런!', 'HOME RUN!'), '', 2.4); cheer(5); c.AU.play('win'); for (var i = 0; i < 5; i++) setTimeout(function () { c.burst({ x: (rnd() - 0.5) * 40, y: 14 + rnd() * 8, z: -FENCE - 5 }, ['#ffd84d', '#ff6fae', '#3fc6d9', '#8ee05a', '#ffffff'], 40, 18, 0.35, 1.4, 4); }, i * 220); advance(4); B.phase = B.phase === 'done' ? 'done' : 'wait'; B.t = 2.6; G.emit('kill', { hr: 1 }); return; }
+      var ch = B.chase, caught = f.air && ch && ch.m.position.distanceTo(new THREE.Vector3(f.p.x, 0, f.p.z)) < 2.2;
+      if (caught) { c.AU.play('pop'); out(X('잡혔어요! 아웃', 'Caught! Out')); return; }
+      if (!f.air && ch && ch.home.distanceTo(B.land) < [6, 9, 12][R.difficulty - 1]) { out(X('땅볼 아웃', 'Ground out')); return; }
+      var n = f.wall ? (d > FENCE * 0.8 ? 3 : 2) : d < 30 ? 1 : d < 46 ? 2 : 3; B.hits++;
+      c.say(['', X('안타!', 'Single!'), X('2루타!', 'Double!'), X('3루타!', 'Triple!')][n], '', 1.5); cheer(n); c.AU.play('coin'); advance(n); if (B.phase !== 'done') { B.phase = 'wait'; B.t = 2.2; } G.emit('kill', { hit: n });
+    }
+    return {
+      build: build,
+      state: function () { return { phase: B.phase, u: B.pitch ? B.pitch.u : 0, hits: B.hits, runs: B.runs, opp: B.opp, outs: B.outs, strikes: B.strikes, inning: B.inning, hr: B.hr }; },
+      begin: function () { B.inning = 1; B.top = true; B.outs = 0; B.runs = 0; B.opp = 0; B.hits = 0; B.hr = 0; B.phase = 'wait'; B.t = 1.2; newBatter(); B.runners.forEach(function (r) { scene.remove(r.m); }); B.runners = []; M.player = { pos: batter.position, mesh: batter }; },
+      update: function (dt) {
+        readGo(); var t = G.t;
+        if (B.phase === 'wait') { B.t -= dt; if (B.t <= 0) { if (B.top) topHalf(); else pitchNow(); } }
+        else if (B.phase === 'pitch') {
+          var p = B.pitch; p.u += dt / p.T; var pos = ballAt(Math.min(1.25, p.u)); ball.position.copy(pos); shadow.position.set(pos.x, 0.03, pos.z);
+          pitcher.userData.arms[1].rotation.x = Math.max(-3, -p.u * 6);
+          if (goEdge) swing();
+          if (B.phase === 'pitch' && p.u > 1.25) { // went past
+            if (B.swung) { B.strikes++; c.say(X('헛스윙!', 'Swing and a miss!'), 'S ' + B.strikes, 1); }
+            else if (p.zone) { B.strikes++; c.say(X('스트라이크!', 'Strike!'), 'S ' + B.strikes, 1); }
+            else { B.balls++; c.say(X('볼', 'Ball'), 'B ' + B.balls, 0.9); }
+            tip(''); if (B.strikes >= 3) out(X('삼진 아웃!', 'Strike three!')); else if (B.balls >= 4) { c.say(X('볼넷! 1루로', 'Walk! Take your base'), '', 1.4); advance(1, true); if (B.phase !== 'done') { B.phase = 'wait'; B.t = 1.6; } } else { B.phase = 'wait'; B.t = 1.1; }
+          }
+        } else if (B.phase === 'fly') {
+          var f = B.fly; f.t += dt; f.v.y -= 22 * dt; f.p.addScaledVector(f.v, dt);
+          var d = Math.hypot(f.p.x, f.p.z);
+          if (!f.over && !f.wall && d >= FENCE && Math.abs(f.ang) <= 45) { if (f.p.y > 3.3) f.over = true; else { f.wall = true; f.v.x *= -0.3; f.v.z *= -0.3; c.AU.play('hit'); } }
+          if (f.p.y <= 0.15) { f.p.y = 0.15; if (!f.bounced) { f.bounced = true; f.air = f.air && !f.wall; result(f); } f.v.y = Math.abs(f.v.y) * 0.35; f.v.x *= 0.6; f.v.z *= 0.6; }
+          if (f.over && f.t > 0.2 && !f.done) { f.done = 1; result(f); }
+          ball.position.copy(f.p); shadow.position.set(f.p.x, 0.03, f.p.z);
+          if (B.chase) { var ch = B.chase.m, tg = B.land, dv = new THREE.Vector3(tg.x - ch.position.x, 0, tg.z - ch.position.z); var spd = [6.5, 8, 9.5][R.difficulty - 1]; if (dv.length() > 0.5) { dv.setLength(Math.min(dv.length(), spd * dt)); ch.position.add(dv); ch.rotation.y = Math.atan2(dv.x, dv.z); animRun(ch, t, true); } }
+          if (f.bounced && f.v.length() < 2 || f.t > 7) { if (!f.bounced) result(f); }
+        }
+        // fielders walk back home between plays
+        if (B.phase !== 'fly') B.fielders.forEach(function (f) { var dv = f.home.clone().sub(f.m.position); dv.y = 0; if (dv.length() > 0.3) { dv.setLength(Math.min(dv.length(), 7 * dt)); f.m.position.add(dv); f.m.rotation.y = Math.atan2(dv.x, dv.z); animRun(f.m, t, true); } else { f.m.rotation.y = Math.atan2(-f.home.x, -f.home.z); animRun(f.m, t, false); } });
+        if (B.phase !== 'pitch' && B.phase !== 'fly') { ball.position.set(0.35, 1.9, -12.9); shadow.position.set(0, -5, 0); pitcher.userData.arms[1].rotation.x = 0; }
+        // runners run the bases
+        for (var i = B.runners.length - 1; i >= 0; i--) { var r = B.runners[i]; if (r.path.length) { var tgt = r.path[0], dv2 = tgt.clone().sub(r.m.position); dv2.y = 0; var st = 10 * dt; if (dv2.length() <= st) { r.m.position.copy(tgt); r.path.shift(); } else { dv2.setLength(st); r.m.position.add(dv2); r.m.rotation.y = Math.atan2(dv2.x, dv2.z); } animRun(r.m, t, true); }
+          else { animRun(r.m, t, false); if (r.base >= 4) { c.burst(r.m.position, ['#ffd84d', R.color], 20, 8, 0.2, 0.7); scene.remove(r.m); B.runners.splice(i, 1); } } }
+        // bat swing
+        if (B.swingT >= 0) { B.swingT += dt; var k = Math.min(1, B.swingT / 0.22); bat.rotation.x = -0.9 + k * 2.6; bat.rotation.z = -0.5 + k * 0.4; batter.userData.arms[0].rotation.x = -k * 1.4; batter.userData.arms[1].rotation.x = -k * 1.4; if (B.swingT > 0.6) { B.swingT = -1; bat.rotation.set(-0.9, 0, -0.5); batter.userData.arms[0].rotation.x = batter.userData.arms[1].rotation.x = -0.6; } }
+        // camera: behind the plate, then follow a big hit
+        if (B.phase === 'fly' && B.fly.q > 0.25) { var fp = B.fly.p; cam.position.x = c.damp(cam.position.x, fp.x * 0.35, 2.5, dt); cam.position.y = c.damp(cam.position.y, 4 + Math.min(10, fp.y * 0.4), 2.5, dt); cam.position.z = c.damp(cam.position.z, 6 + fp.z * 0.25, 2.5, dt); cam.lookAt(fp.x, fp.y * 0.8, fp.z); }
+        else { cam.position.x = c.damp(cam.position.x, -0.2, 4, dt); cam.position.y = c.damp(cam.position.y, 2.4, 4, dt); cam.position.z = c.damp(cam.position.z, 5.2, 4, dt); cam.lookAt(0, 1.3, -12); }
+        setRow(scoreTxt());
+      },
+      coach: function () { var T = c.touch; return { goal: X('상대보다 점수를 더 많이 내요! 담장을 넘기면 홈런!', 'Score more runs than the rival team! Over the fence is a home run!'),
+        steps: [{ t: '👀 ' + X('투수가 던지는 공을 봐요', 'Watch the pitch'), max: 3 }, { t: '🏏 ' + X('공이 오면 ' + (T ? '🏏 버튼' : '클릭이나 스페이스') + '로 쳐요', 'Swing with ' + (T ? 'the 🏏 button' : 'click or Space') + ' as the ball reaches you'), done: function () { return B.hits > 0; }, max: 20 },
+          { t: '↔️ ' + X('일찍 치면 왼쪽, 늦게 치면 오른쪽으로 가요', 'Swing early to pull it left, late to push it right'), max: 6 }] }; }
+    };
+  }
+
+  // ============ BOWLING ============
+  function bowling() {
+    var W = { frame: 0, roll: 0, rolls: [], frames: Math.min(10, Math.max(1, R.levels || 10)), phase: 'aim', x: 0, ang: 0, pow: 0, t: 0, pins: [], ball: null, bv: null, gut: false, rival: 0, spin: 0 };
+    var LW = 2.2, PIN0 = -24;
+    function build() {
+      var floor = plane('#2a2236', 60, 80, 0, -14, 0);
+      for (var l = -2; l <= 2; l++) { plane(l ? '#c9935a' : '#d9a66b', LW * 2, 34, l * 6.4, -10, 0.02, { rough: 0.25 }); [-1, 1].forEach(function (s) { plane('#55505e', 0.6, 34, l * 6.4 + s * (LW + 0.3), -10, 0.0); }); if (l) for (var p = 0; p < 10; p++) { var r = p < 1 ? 0 : p < 3 ? 1 : p < 6 ? 2 : 3, q = p - [0, 1, 3, 6][r]; add(c.mesh(c.CYL, m('#ffffff'), l * 6.4 + (q - r / 2) * 0.55, 0.45, PIN0 - r * 0.5, 0.24, 0.9, 0.24)); } }
+      for (var a = 0; a < 7; a++) { var ar = box('#7a4a2a', (a - 3) * 0.6, 0.03, -4 - Math.abs(a - 3) * 0.5, 0.18, 0.02, 0.5); ar.castShadow = false; }
+      box('#1b1726', 0, 3, PIN0 - 4, 40, 6, 1); box('#ff6fae', 0, 5.6, PIN0 - 3.4, 30, 0.3, 0.3, { glow: 1, gi: 1.2 }); box('#3fc6d9', 0, 5.2, PIN0 - 3.4, 30, 0.2, 0.3, { glow: 1, gi: 1.2 });
+      for (var i = 0; i < 6; i++) box(['#ff6fae', '#3fc6d9', '#ffd84d', '#8ee05a'][i % 4], (i - 2.5) * 7, 7.5, -14, 0.3, 0.3, 30, { glow: 1, gi: 0.8 });
+      W.ball = c.mesh(c.SPH, m(R.color, { rough: 0.15, metal: 0.3 }), 0, 0.36, 2, 0.72, 0.72, 0.72); add(W.ball);
+      W.arrow = box('#ffd84d', 0, 0.06, -1, 0.12, 0.04, 3, { glow: 1, gi: 0.8 }); W.arrow.castShadow = false;
+    }
+    function rackPins(all) {
+      W.pins.forEach(function (p) { if (all || p.down) { scene.remove(p.m); p.gone = true; } }); W.pins = W.pins.filter(function (p) { return !p.gone; });
+      if (all || !W.pins.length) { W.pins.forEach(function (p) { scene.remove(p.m); }); W.pins = []; for (var p = 0; p < 10; p++) { var r = p < 1 ? 0 : p < 3 ? 1 : p < 6 ? 2 : 3, q = p - [0, 1, 3, 6][r];
+        var g = new THREE.Group(); c.mesh(c.CYL, m('#ffffff', { rough: 0.3 }), 0, 0.45, 0, 0.26, 0.9, 0.26, g); c.mesh(c.SPH, m('#ffffff', { rough: 0.3 }), 0, 0.95, 0, 0.22, 0.26, 0.22, g); c.mesh(c.CYL, m('#e63946'), 0, 0.78, 0, 0.27, 0.07, 0.27, g);
+        var x = (q - r / 2) * 0.55, z = PIN0 - r * 0.5; g.position.set(x, 0, z); scene.add(g); add(g); W.pins.push({ m: g, x: x, z: z, vx: 0, vz: 0, down: false, tilt: 0, dir: 0 }); } }
+      else W.pins.forEach(function (p) { p.vx = p.vz = 0; });
+    }
+    function total(upTo) { var r = W.rolls, s = 0, i = 0; for (var f = 0; f < (upTo == null ? W.frames : upTo); f++) { if (i >= r.length) break; if (r[i] === 10) { s += 10 + (r[i + 1] || 0) + (r[i + 2] || 0); i++; } else if ((r[i] || 0) + (r[i + 1] || 0) === 10) { s += 10 + (r[i + 2] || 0); i += 2; } else { s += (r[i] || 0) + (r[i + 1] || 0); i += 2; } } return s; }
+    function roll() { var spd = (11 + W.pow * 13) * Math.min(1.3, c.S); W.bv = new THREE.Vector2(Math.sin(W.ang) * spd, -Math.cos(W.ang) * spd); W.phase = 'roll'; W.t = 0; W.gut = false; meter.style.display = 'none'; W.arrow.visible = false; c.AU.play('boost'); tip(''); }
+    function afterRoll() {
+      var down = W.pins.filter(function (p) { return p.down; }).length, before = W.roll === 0 ? 0 : W.rolls[W.rolls.length - 1], n = W.roll === 0 ? down : down - 0; // pins down this roll (downed pins were cleared after roll 1)
+      W.rolls.push(n); var strike = W.roll === 0 && n === 10, spare = W.roll === 1 && before + n === 10, last = W.frame === W.frames - 1;
+      if (strike) { c.say('🎳 ' + X('스트라이크!', 'STRIKE!'), '', 2); c.AU.play('win'); c.burst({ x: 0, y: 2, z: PIN0 }, ['#ffd84d', '#ff6fae', '#3fc6d9'], 70, 16, 0.3, 1.2); c.shake(0.6); }
+      else if (spare) { c.say(X('스페어!', 'SPARE!'), '', 1.6); c.AU.play('power'); }
+      else if (W.gut) c.say(X('도랑에 빠졌어요', 'Gutter ball'), '', 1.2); else c.feedMsg('🎳 ' + n);
+      G.score = total();
+      var fr = W.rolls, endFrame = strike && !last || W.roll === 1 && !(last && (spare || fr[fr.length - 2] === 10)) || W.roll === 2;
+      if (last && W.roll === 1 && (spare || fr[fr.length - 2] === 10)) endFrame = false;
+      if (endFrame) { W.frame++; W.roll = 0; rackPins(true); if (W.frame >= W.frames) { var you = total(); endGame(you >= W.rival, you >= W.rival + 30 ? 3 : you >= W.rival + 10 ? 2 : 1, [[X('내 점수', 'You'), you], [X('에코 봇', 'Echo bot'), W.rival], [X('스트라이크', 'Strikes'), W.rolls.filter(function (x, i) { return x === 10; }).length], [X('프레임', 'Frames'), W.frames]], you >= W.rival ? '' : X('에코 봇이 이겼어요!', 'Echo bot won this time!')); W.phase = 'done'; return; } }
+      else { W.roll++; rackPins(strike || spare); }
+      W.phase = 'aim'; W.x = 0; W.ball.position.set(0, 0.36, 2); W.arrow.visible = true;
+    }
+    return {
+      build: build,
+      begin: function () { W.frame = 0; W.roll = 0; W.rolls = []; W.phase = 'aim'; W.x = 0; rackPins(true); W.ball.position.set(0, 0.36, 2); W.arrow.visible = true;
+        var per = [4.5, 6.5, 8.2][R.difficulty - 1]; W.rival = Math.round(W.frames * (per + rnd() * 2.2) + (R.difficulty - 1) * W.frames * 1.2); M.player = { pos: W.ball.position, mesh: W.ball }; c.say('🎳 ' + X('에코 봇 점수: ', 'Echo bot scored ') + W.rival, X('이겨 봐요!', 'Can you beat it?'), 2.4); },
+      update: function (dt) {
+        readGo(); var k = c.keys(), t = G.t;
+        if (W.phase === 'aim' || W.phase === 'angle' || W.phase === 'power') {
+          if (W.phase === 'aim') { var mv = (k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0) + (c.touch && c.joy.id != null ? c.joy.x : 0); if (!mv && !c.touch && c.mouse.x) W.x = c.damp(W.x, c.clamp((c.mouse.x / innerWidth - 0.5) * 4, -1.8, 1.8), 6, dt); else W.x = c.clamp(W.x + mv * 3 * dt, -1.8, 1.8); W.ang = 0; tip(X('← → 로 자리 잡고 클릭 (또는 스페이스)', 'Move with ← → or the mouse, then click (or Space)')); if (goEdge) { W.phase = 'angle'; W.t = 0; } }
+          else if (W.phase === 'angle') { W.t += dt; W.ang = Math.sin(W.t * 2.4) * 0.12; tip(X('방향이 맞을 때 클릭!', 'Click when the arrow points the right way!')); if (goEdge) { W.phase = 'power'; W.t = 0; meter.style.display = 'block'; } }
+          else { W.t += dt; W.pow = Math.abs(Math.sin(W.t * 2)); meter.firstChild.style.width = Math.round(W.pow * 100) + '%'; tip(X('힘이 셀 때 클릭!', 'Click for power!')); if (goEdge) roll(); }
+          W.ball.position.set(W.x, 0.36, 2); W.arrow.position.set(W.x + Math.sin(W.ang) * 2, 0.06, 0.2 - Math.cos(W.ang) * 2); W.arrow.rotation.y = -W.ang;
+        } else if (W.phase === 'roll') {
+          W.t += dt; var b = W.ball.position, spin = ((k.KeyA || k.ArrowLeft ? -1 : 0) + (k.KeyD || k.ArrowRight ? 1 : 0) + (c.touch && c.joy.id != null ? c.joy.x : 0)) * 2.2;
+          if (!W.gut) W.bv.x += spin * dt; b.x += W.bv.x * dt; b.z += W.bv.y * dt; W.ball.rotation.x -= W.bv.y * dt * 2.6;
+          if (!W.gut && Math.abs(b.x) > LW - 0.15) { W.gut = true; b.x = Math.sign(b.x) * (LW + 0.3); W.bv.x = 0; b.y = 0.2; c.AU.play('hurt'); }
+          if (!W.gut) W.pins.forEach(function (p) { if (p.down && p.hit) return; var dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < 0.56) { var s = W.bv.length(); p.vx = dx / d * s * 0.75 + W.bv.x * 0.25; p.vz = dz / d * s * 0.75 + W.bv.y * 0.25; W.bv.multiplyScalar(0.93); W.bv.x += -dx / d * 0.4; p.hit = true; c.AU.play('hit'); } });
+          if (b.z < PIN0 - 3 || W.t > 6) { W.phase = 'settle'; W.t = 0; }
+        } else if (W.phase === 'settle') { W.t += dt; if (W.t > 1.6) afterRoll(); }
+        // pins knock each other over
+        W.pins.forEach(function (p) {
+          var s = Math.hypot(p.vx, p.vz); if (s > 0.05) { p.x += p.vx * dt; p.z += p.vz * dt; var f = Math.max(0, 1 - 2.2 * dt); p.vx *= f; p.vz *= f; if (s > 1.2 && !p.down) { p.down = true; p.dir = Math.atan2(p.vx, p.vz); } }
+          W.pins.forEach(function (o) { if (o === p || o.hit2 || s < 1) return; var dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz); if (d < 0.42 && d > 0) { o.vx += dx / d * s * 0.7; o.vz += dz / d * s * 0.7; p.vx *= 0.6; p.vz *= 0.6; o.hit2 = true; } });
+          if (p.down) p.tilt = Math.min(Math.PI / 2, p.tilt + dt * 7); p.m.position.set(p.x, p.tilt > 0.1 ? 0.22 : 0, p.z); p.m.rotation.set(Math.cos(p.dir) * p.tilt, 0, -Math.sin(p.dir) * p.tilt);
+          if (p.x < -LW - 1.2 || p.x > LW + 1.2 || p.z < PIN0 - 2.5) { p.down = true; p.vx *= 0.5; p.vz *= 0.5; }
+        });
+        W.pins.forEach(function (p) { p.hit2 = false; });
+        var bz = W.ball.position.z; cam.position.x = c.damp(cam.position.x, W.ball.position.x * 0.5, 3, dt); cam.position.y = c.damp(cam.position.y, W.phase === 'roll' || W.phase === 'settle' ? 3 : 2.4, 3, dt); cam.position.z = c.damp(cam.position.z, W.phase === 'roll' || W.phase === 'settle' ? Math.max(PIN0 + 9, bz + 6) : 7.5, 3, dt); cam.lookAt(0, 0.6, Math.min(-6, bz - 14));
+        setRow(pill('🎳 ' + X('프레임 ', 'Frame ') + Math.min(W.frames, W.frame + 1) + '/' + W.frames) + pill(X('점수 ', 'Score ') + total()) + pill(X('에코 봇 ', 'Echo bot ') + W.rival) + pill(X('남은 핀 ', 'Pins up ') + W.pins.filter(function (p) { return !p.down; }).length));
+      },
+      coach: function () { return { goal: X('에코 봇보다 점수를 더 많이 내요!', 'Beat the Echo bot\'s score!'), steps: [{ t: '↔️ ' + X('자리를 잡고 클릭', 'Pick a spot, then click'), done: function () { return W.phase !== 'aim'; } }, { t: '🎯 ' + X('방향, 그다음 힘! 공이 굴러갈 때 ← → 로 휘게 할 수 있어요', 'Aim, then power! While it rolls, ← → curves it'), max: 8 }] }; }
+    };
+  }
+
+  // ============ MINI GOLF ============
+  function golf() {
+    var Gf = { hole: 0, holes: Math.max(1, R.levels || 3), strokes: 0, card: [], pars: [], phase: 'aim', aim: 0, pow: 0, drag: null, walls: [], movers: [], cup: null, ball: null, v: new THREE.Vector2(), t: 0, hole3: [] };
+    var ICE = R.map === 'snow', FR = ICE ? 0.55 : 1.25, carpet = { candy: '#ff8cc6', snow: '#cfe8ff', moon: '#7d7fa0', lava: '#3b8f4a', desert: '#6cbf5a', beach: '#39b46a' }[R.map] || '#2fae5a';
+    function clearHole() { Gf.hole3.forEach(function (o) { scene.remove(o); }); Gf.hole3 = []; Gf.walls = []; Gf.movers = []; }
+    function hb(col, x, z, w, d, h, o) { var b = c.mesh(c.BOX, m(col, o), x, (h || 0.6) / 2, z, w, h || 0.6, d); Gf.hole3.push(b); return b; }
+    function makeHole(n) {
+      clearHole(); var r = c.rng((R.seed || 7) * 131 + n * 977 + 3), len = 26 + n * 6 + r() * 8, wd = 7 + r() * 2, obs = 1 + n + (R.difficulty - 1);
+      var base = c.mesh(c.BOX, m(carpet, { rough: 0.95 }), 0, -0.05, -len / 2 + 2, wd, 0.1, len + 4); base.castShadow = false; Gf.hole3.push(base);
+      var rim = R.map === 'candy' ? '#ffffff' : R.map === 'castle' ? '#9aa0a6' : '#8b5a2b';
+      [[-wd / 2 - 0.25, -len / 2 + 2, 0.5, len + 4], [wd / 2 + 0.25, -len / 2 + 2, 0.5, len + 4], [0, 4.25, wd + 1, 0.5], [0, -len - 0.25, wd + 1, 0.5]].forEach(function (q) { hb(rim, q[0], q[1], q[2], q[3], 0.7); Gf.walls.push({ x: q[0], z: q[1], w: q[2], d: q[3] }); });
+      for (var i = 0; i < obs; i++) { var z = -6 - (i + 0.5) * (len - 10) / obs, side = i % 2 ? 1 : -1, w = wd * (0.35 + r() * 0.2), x = side * (wd / 2 - w / 2);
+        if (n >= 1 && i === obs - 1 && r() < 0.8) { var mv = hb('#ff6fae', 0, z, wd * 0.3, 0.6, 0.8, { glow: 1, gi: 0.2 }); Gf.movers.push({ m: mv, z: z, w: wd * 0.3, d: 0.6, amp: wd / 2 - wd * 0.15, sp: 1 + r() + R.difficulty * 0.3, x: 0 }); continue; }
+        hb(['#ffd84d', '#3fc6d9', '#b28bff', '#8ee05a'][i % 4], x, z, w, 0.8, 0.7); Gf.walls.push({ x: x, z: z, w: w, d: 0.8 });
+        if (r() < 0.5) { var bx = -side * (wd / 4), bz = z - (len - 10) / obs / 2, cy = c.mesh(c.CYL, m('#e63946'), bx, 0.4, bz, 0.9, 0.8, 0.9); Gf.hole3.push(cy); Gf.walls.push({ x: bx, z: bz, w: 0.9, d: 0.9, bump: 1 }); } }
+      var cx = (r() - 0.5) * (wd - 2.5); Gf.cup = new THREE.Vector2(cx, -len + 2.2);
+      var hole = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: '#111111' })); hole.rotation.x = -Math.PI / 2; hole.position.set(cx, 0.012, -len + 2.2); scene.add(hole); Gf.hole3.push(hole);
+      var pole = c.mesh(c.CYL, m('#ffffff'), cx, 1.5, -len + 2.2, 0.06, 3, 0.06); Gf.hole3.push(pole); var flag = c.mesh(c.BOX, m('#e63946'), cx + 0.5, 2.7, -len + 2.2, 1, 0.6, 0.04); Gf.hole3.push(flag); Gf.flag = flag;
+      Gf.pars[n] = 2 + Math.round(obs / 2); Gf.strokes = 0; Gf.v.set(0, 0); Gf.ball.position.set(0, 0.22, 1.5); Gf.aim = 0; Gf.phase = 'aim';
+      c.say('⛳ ' + X('홀 ', 'Hole ') + (n + 1), X('파 ', 'Par ') + Gf.pars[n], 1.8);
+    }
+    function collide() {
+      var b = Gf.ball.position, rr = 0.22, all = Gf.walls.concat(Gf.movers.map(function (q) { return { x: q.x, z: q.z, w: q.w, d: q.d, mv: 1 }; }));
+      all.forEach(function (w) { var nx = c.clamp(b.x, w.x - w.w / 2, w.x + w.w / 2), nz = c.clamp(b.z, w.z - w.d / 2, w.z + w.d / 2), dx = b.x - nx, dz = b.z - nz, d = Math.hypot(dx, dz);
+        if (d < rr && d > 1e-5) { var px = dx / d, pz = dz / d; b.x = nx + px * rr; b.z = nz + pz * rr; var dot = Gf.v.x * px + Gf.v.y * pz; if (dot < 0) { var k = w.bump ? 1.6 : 1.75; Gf.v.x -= k * dot * px; Gf.v.y -= k * dot * pz; if (w.bump) { Gf.v.multiplyScalar(1.15); c.AU.play('boost'); } else c.AU.play('hit'); } } });
+    }
+    return {
+      build: function () { plane(R.map === 'candy' ? '#ffc6e0' : new THREE.Color(grassCol()).offsetHSL(0, -0.1, -0.08).getStyle(), 120, 140, 0, -30, -0.02); for (var i = 0; i < 18; i++) { var s = rnd() < 0.5 ? -1 : 1; var tr = c.mesh(c.CONE, m(R.map === 'snow' ? '#2f6f5a' : R.map === 'candy' ? '#ff6fae' : '#3f8f3a'), s * (9 + rnd() * 14), 2, -rnd() * 60, 2.4, 4, 2.4); add(tr); }
+        Gf.ball = c.mesh(c.SPH, m('#ffffff', { rough: 0.3 }), 0, 0.22, 1.5, 0.44, 0.44, 0.44); add(Gf.ball); Gf.line = []; for (var j = 0; j < 8; j++) { var d = box('#ffffff', 0, 0.05, 0, 0.12, 0.03, 0.12, { glow: 1, gi: 0.6 }); d.castShadow = false; Gf.line.push(d); } },
+      begin: function () { Gf.hole = 0; Gf.card = []; Gf.pars = []; makeHole(0); M.player = { pos: Gf.ball.position, mesh: Gf.ball }; },
+      update: function (dt) {
+        readGo(); var k = c.keys(), b = Gf.ball.position, t = G.t;
+        Gf.movers.forEach(function (q) { q.x = Math.sin(t * q.sp) * q.amp; q.m.position.x = q.x; });
+        if (Gf.flag) Gf.flag.rotation.y = Math.sin(t * 3) * 0.3;
+        if (Gf.phase === 'aim') {
+          var turn = (k.KeyA || k.ArrowLeft ? 1 : 0) - (k.KeyD || k.ArrowRight ? 1 : 0) - (c.touch && c.joy.id != null ? c.joy.x : 0); Gf.aim += turn * 1.6 * dt;
+          if (c.mouse.down && !c.touch) { var lk = c.takeLook(); if (!Gf.drag) Gf.drag = { y: 0 }; Gf.drag.y += lk.y; Gf.aim -= lk.x * 0.004; Gf.pow = c.clamp(Gf.drag.y / 240, 0, 1); }
+          else if (k.Space || c.tbtns.go) { Gf.drag = Gf.drag || { y: 0, key: 1 }; Gf.drag.t = (Gf.drag.t || 0) + dt; Gf.pow = Math.abs(Math.sin(Gf.drag.t * 1.6)); }
+          else if (Gf.drag) { if (Gf.pow > 0.04) { var s = (2.5 + Gf.pow * 19) * Math.min(1.3, c.S); Gf.v.set(-Math.sin(Gf.aim) * s, -Math.cos(Gf.aim) * s); Gf.strokes++; Gf.phase = 'roll'; c.AU.play('hit'); G.emit('shoot'); } Gf.drag = null; Gf.pow = 0; }
+          else c.takeLook();
+          meter.style.display = Gf.drag ? 'block' : 'none'; meter.firstChild.style.width = Math.round(Gf.pow * 100) + '%';
+          tip(c.touch ? X('조이스틱으로 방향, ⛳ 버튼을 누르고 떼서 쳐요', 'Aim with the stick, hold and let go of ⛳ to putt') : X('마우스를 누르고 아래로 당겼다 놓아요 (A D로 방향)', 'Press, pull the mouse down, let go! (A D to aim)'));
+          Gf.line.forEach(function (d, i) { var l = 0.8 + i * (0.4 + Gf.pow * 0.6); d.visible = true; d.position.set(b.x - Math.sin(Gf.aim) * l, 0.05, b.z - Math.cos(Gf.aim) * l); });
+        } else {
+          Gf.line.forEach(function (d) { d.visible = false; }); tip('');
+          var sp = Gf.v.length(), steps = Math.ceil(sp * dt / 0.15) || 1;
+          for (var s2 = 0; s2 < steps; s2++) { b.x += Gf.v.x * dt / steps; b.z += Gf.v.y * dt / steps; collide(); }
+          var dec = FR * 2.2 * dt; if (sp > dec) Gf.v.multiplyScalar((sp - dec) / sp); else Gf.v.set(0, 0);
+          Gf.ball.rotation.x -= Gf.v.y * dt * 3; Gf.ball.rotation.z += Gf.v.x * dt * 3;
+          var dc = Math.hypot(b.x - Gf.cup.x, b.z - Gf.cup.y);
+          if (dc < 0.4 && sp < 11) { Gf.phase = 'in'; Gf.t = 0; var par = Gf.pars[Gf.hole], d2 = Gf.strokes - par; Gf.card.push(Gf.strokes);
+            c.say(Gf.strokes === 1 ? '🏆 ' + X('홀인원!', 'HOLE IN ONE!') : d2 <= -2 ? X('이글!', 'Eagle!') : d2 === -1 ? X('버디!', 'Birdie!') : d2 === 0 ? X('파!', 'Par!') : d2 === 1 ? X('보기', 'Bogey') : '+' + d2, Gf.strokes + X('타', ' strokes'), 2);
+            c.AU.play(d2 <= 0 ? 'win' : 'coin'); c.burst({ x: Gf.cup.x, y: 0.5, z: Gf.cup.y }, ['#ffd84d', '#ffffff', R.color], d2 <= 0 ? 60 : 20, 10, 0.25, 1); G.score += Math.max(10, (par - Gf.strokes + 3) * 100); G.emit('kill', { hole: Gf.hole }); }
+          else if (Gf.v.lengthSq() === 0) { if (Gf.strokes >= Gf.pars[Gf.hole] + 4) { Gf.card.push(Gf.strokes + 1); c.say(X('다음 홀로!', 'Next hole!'), X('공을 주웠어요', 'Picked up'), 1.6); Gf.phase = 'in'; Gf.t = 0; } else Gf.phase = 'aim'; }
+        }
+        if (Gf.phase === 'in') { Gf.t += dt; b.y = Math.max(-0.4, 0.22 - Gf.t); if (Gf.t > 1.8) { Gf.hole++; G.level = Gf.hole + 1; if (Gf.hole >= Gf.holes) { var tot = Gf.card.reduce(function (a, x) { return a + x; }, 0), par = Gf.pars.reduce(function (a, x) { return a + x; }, 0); Gf.phase = 'done';
+          endGame(true, tot <= par ? 3 : tot <= par + Gf.holes ? 2 : 1, [[X('타수', 'Strokes'), tot], [X('파', 'Par'), par], [X('홀', 'Holes'), Gf.holes], [X('점수', 'Score'), G.score]]); } else { b.y = 0.22; makeHole(Gf.hole); } } }
+        var behind = Gf.phase === 'aim' ? Gf.aim : Math.atan2(-Gf.v.x || -Math.sin(Gf.aim) * 0.01, -Gf.v.y || -Math.cos(Gf.aim) * 0.01);
+        cam.position.x = c.damp(cam.position.x, b.x + Math.sin(behind) * 6, 3, dt); cam.position.y = c.damp(cam.position.y, 4.2, 3, dt); cam.position.z = c.damp(cam.position.z, b.z + Math.cos(behind) * 6, 3, dt); cam.lookAt(b.x - Math.sin(behind) * 4, 0, b.z - Math.cos(behind) * 4);
+        setRow(pill('⛳ ' + X('홀 ', 'Hole ') + Math.min(Gf.holes, Gf.hole + 1) + '/' + Gf.holes) + pill(X('타수 ', 'Strokes ') + Gf.strokes) + pill(X('파 ', 'Par ') + (Gf.pars[Gf.hole] || '')) + (ICE ? pill('🧊 ' + X('미끄러워요', 'Icy!')) : ''));
+      },
+      coach: function () { return { goal: X('적은 타수로 모든 홀에 넣어요!', 'Sink every hole in as few strokes as you can!'), steps: [{ t: '⛳ ' + X(c.touch ? '⛳ 버튼을 누르고 떼서 쳐요' : '마우스를 누르고 아래로 당겼다 놓아요', c.touch ? 'Hold and let go of ⛳ to putt' : 'Press, pull the mouse down, let go'), done: function () { return Gf.strokes > 0 || Gf.hole > 0; } }, { t: '🎯 ' + X('빨간 범퍼에 맞으면 더 빨라져요!', 'Red bumpers bounce you faster!'), max: 6 }] }; }
+    };
+  }
+
+  // ============ NET GAMES: tennis, ping-pong, badminton, volleyball ============
+  function tennis() {
+    var V = SK === 'volleyball', BD = SK === 'badminton', PP = SK === 'pingpong';
+    var CW = PP ? 7 : V ? 9 : 10, CL = PP ? 10 : V ? 9 : 12, NET = V ? 2.4 : BD ? 1.6 : PP ? 0.55 : 1.0, GR = BD ? 9 : V ? 12 : 16, HS = BD ? 10 : V ? 9.5 : PP ? 13 : 15, BOUNCE = !(V || BD);
+    var Tn = { me: 0, cpu: 0, setMe: 0, setCpu: 0, sets: Math.max(1, R.levels || 3), to: 5, phase: 'serve', server: 0, last: -1, bounces: 0, side: 0, t: 0, swingT: -1, rally: 0, b: new THREE.Vector3(), v: new THREE.Vector3() };
+    var me, cpu, ball, shadow, ring, myRack, cpuRack;
+    function racket(g) { var r = new THREE.Group(); g.userData.arms[1].add(r); r.position.set(0, -0.8, 0.1); if (V) return r; if (PP) c.mesh(c.CYL, m('#e63946'), 0, -0.25, 0, 0.5, 0.06, 0.5, r).rotation.x = Math.PI / 2; else { c.mesh(c.CYL, m('#222'), 0, -0.1, 0, 0.06, 0.5, 0.06, r); var h = c.mesh(c.CYL, m(BD ? '#ffffff' : '#ffd84d'), 0, -0.6, 0, 0.62, 0.05, 0.75, r); h.rotation.x = Math.PI / 2; } return r; }
+    function build() {
+      var court = PP ? '#1f5fa8' : V ? '#e9c87a' : BD ? '#2f8f5a' : { snow: '#5b8fc9', candy: '#ff8cc6', desert: '#c76b3a', beach: '#e9c87a', lava: '#7a3a2a' }[R.map] || '#3d8fd1';
+      plane(new THREE.Color(court).offsetHSL(0, -0.1, -0.12).getStyle(), CW + 16, CL * 2 + 16, 0, 0, 0); plane(court, CW, CL * 2, 0, 0, 0.02, { rough: 0.6 });
+      [[0, CL, CW, 0.12], [0, -CL, CW, 0.12], [CW / 2, 0, 0.12, CL * 2], [-CW / 2, 0, 0.12, CL * 2], [0, CL / 2, CW, 0.08], [0, -CL / 2, CW, 0.08], [0, 0, 0.08, CL]].forEach(function (q) { plane('#ffffff', q[2], q[3], q[0], q[1], 0.04).castShadow = false; });
+      var net = box('#f5f5f5', 0, NET / 2, 0, CW + 1, NET, 0.05, { opacity: 0.55 }); box('#ffffff', 0, NET, 0, CW + 1, 0.08, 0.08); [-1, 1].forEach(function (s) { box('#555', s * (CW / 2 + 0.5), NET / 2, 0, 0.12, NET + 0.1, 0.12); });
+      if (PP) { [-1, 1].forEach(function (s) { [-1, 1].forEach(function (u) { box('#333', s * CW * 0.4, -0.3, u * CL * 0.8, 0.2, 0.6, 0.2); }); }); }
+      stands(0, 0, Math.max(CW, CL) + 10, 1.0, 2.1, 5); stands(0, 0, Math.max(CW, CL) + 10, -2.1, -1.0, 5); lights([[-CW, -CL - 6], [CW, -CL - 6], [-CW, CL + 6], [CW, CL + 6]]);
+      me = person(R.color, 0, CL - 1, Math.PI, !V); cpu = person('#e63946', 0, -CL + 1, 0, !V); myRack = racket(me); cpuRack = racket(cpu);
+      ball = BD ? (function () { var g = new THREE.Group(); c.mesh(c.SPH, m('#ffffff'), 0, 0, 0, 0.22, 0.22, 0.22, g); c.mesh(c.CONE, m('#f5f5f5', { opacity: 0.85 }), 0, 0.22, 0, 0.4, 0.45, 0.4, g); scene.add(g); add(g); return g; })() : ballMesh(V ? '#ffffff' : PP ? '#ffb000' : '#d7f542', V ? 0.6 : PP ? 0.16 : 0.24);
+      shadow = shadowDisc(); ring = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 24), new THREE.MeshBasicMaterial({ color: '#ffd84d', transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; scene.add(ring); add(ring);
+    }
+    function shoot(from, toSide, power, aimX) { // send the ball to the other side
+      var tz = toSide < 0 ? -(CL * 0.3 + rnd() * CL * 0.55) : CL * 0.3 + rnd() * CL * 0.55, tx = c.clamp(aimX, -CW / 2 + 0.6, CW / 2 - 0.6), dist = Math.hypot(tx - from.x, tz - from.z), hs = HS * (power ? 1.35 : 1) * Math.min(1.3, c.S), T = dist / hs;
+      var vy = (0 - from.y + 0.5 * GR * T * T) / T, tn = Math.abs(from.z) / Math.max(0.1, Math.abs(tz - from.z)) * T, yn = from.y + vy * tn - 0.5 * GR * tn * tn;
+      if (yn < NET + 0.4) vy += (NET + 0.4 - yn) / Math.max(0.15, tn);
+      Tn.b.copy(from); Tn.v.set((tx - from.x) / T, vy, (tz - from.z) / T); Tn.bounces = 0; Tn.side = toSide; Tn.rally++; Tn.land = new THREE.Vector3(tx, 0, tz);
+      c.AU.play(power ? 'boom' : 'hit'); if (power) { c.say(V ? X('스파이크!', 'SPIKE!') : X('스매시!', 'SMASH!'), '', 0.8); c.shake(0.3); }
+    }
+    function point(toMe, why) {
+      if (Tn.phase !== 'play') return; Tn.phase = 'point'; Tn.t = 0; if (toMe) { Tn.me++; G.score += 100; cheer(2); c.AU.play('coin'); } else { Tn.cpu++; c.AU.play('hurt'); }
+      c.say(toMe ? X('내 점수!', 'Your point!') : X('상대 점수', 'Their point'), why + ' · ' + Tn.me + ' : ' + Tn.cpu, 1.5); Tn.server = toMe ? 0 : 1;
+      if (Tn.me >= Tn.to || Tn.cpu >= Tn.to) { var meWon = Tn.me > Tn.cpu; if (meWon) Tn.setMe++; else Tn.setCpu++; c.say(meWon ? X('세트 승리!', 'Set won!') : X('세트를 졌어요', 'Set lost'), Tn.setMe + ' : ' + Tn.setCpu, 2); Tn.me = Tn.cpu = 0; G.level = Tn.setMe + Tn.setCpu + 1;
+        var need = Math.floor(Tn.sets / 2) + 1; if (Tn.setMe >= need || Tn.setCpu >= need) { Tn.phase = 'done'; setTimeout(function () { var won = Tn.setMe > Tn.setCpu; endGame(won, won ? (Tn.setCpu === 0 ? 3 : 2) : 0, [[X('세트', 'Sets'), Tn.setMe + ' : ' + Tn.setCpu], [X('가장 긴 랠리', 'Longest rally'), Tn.best || 0], [X('점수', 'Score'), G.score]], won ? '' : X('상대가 이겼어요. 다시 해 봐요!', 'They won this match. Try again!')); }, 1600); } }
+    }
+    function inCourt(p, side) { return Math.abs(p.x) <= CW / 2 + 0.15 && (side < 0 ? p.z <= 0.05 && p.z >= -CL - 0.15 : p.z >= -0.05 && p.z <= CL + 0.15); }
+    return {
+      build: build,
+      begin: function () { Tn.me = Tn.cpu = Tn.setMe = Tn.setCpu = 0; Tn.phase = 'serve'; Tn.server = 0; Tn.t = 0; Tn.best = 0; me.position.set(0, 0, CL - 1); cpu.position.set(0, 0, -CL + 1); M.player = { pos: me.position, mesh: me }; },
+      update: function (dt) {
+        readGo(); var t = G.t, inp = c.moveInput(), reach = [2.6, 2.1, 1.75][R.difficulty - 1] + (V ? 0.6 : 0);
+        var mvx = inp.x, mvz = -inp.y; me.position.x = c.clamp(me.position.x + mvx * 9 * dt, -CW / 2 - 2, CW / 2 + 2); me.position.z = c.clamp(me.position.z + mvz * 9 * dt, 1.2, CL + 3); animRun(me, t, Math.abs(mvx) + Math.abs(mvz) > 0.1 && Tn.swingT < 0);
+        if (Tn.swingT >= 0) { Tn.swingT += dt; me.userData.arms[1].rotation.x = -Math.sin(Math.min(1, Tn.swingT / 0.25) * Math.PI) * 2.2; if (Tn.swingT > 0.35) Tn.swingT = -1; }
+        if (Tn.phase === 'serve') {
+          var srv = Tn.server ? cpu : me; Tn.t += dt; Tn.b.set(srv.position.x + 0.4, 2.2 + Math.abs(Math.sin(Tn.t * 3)) * 0.8, srv.position.z + (Tn.server ? 0.4 : -0.4));
+          tip(Tn.server ? '' : X('서브: 클릭이나 스페이스', 'Serve: click or Space'));
+          if (!Tn.server && goEdge) { Tn.phase = 'play'; Tn.swingT = 0; Tn.rally = 0; shoot(Tn.b, -1, false, (rnd() - 0.5) * CW * 0.6); Tn.last = 0; tip(''); }
+          if (Tn.server && Tn.t > 1.4) { Tn.phase = 'play'; Tn.rally = 0; shoot(Tn.b, 1, false, (rnd() - 0.5) * CW * 0.6); Tn.last = 1; }
+        } else if (Tn.phase === 'play') {
+          var pz = Tn.b.z; Tn.v.y -= GR * dt; if (BD) { Tn.v.x *= 1 - 0.25 * dt; Tn.v.z *= 1 - 0.25 * dt; } Tn.b.addScaledVector(Tn.v, dt);
+          if (pz * Tn.b.z <= 0 && Tn.b.y < NET) { point(Tn.last === 1, X('네트에 걸렸어요', 'Into the net')); }
+          if (Tn.b.y <= (V ? 0.3 : 0.12) && Tn.phase === 'play') { Tn.b.y = V ? 0.3 : 0.12; var sideNow = Tn.b.z < 0 ? -1 : 1;
+            if (Tn.bounces === 0 && !inCourt(Tn.b, Tn.side)) point(Tn.last === 1, X('밖으로 나갔어요', 'Out!'));
+            else if (!BOUNCE || Tn.bounces >= 1) point(sideNow < 0, X('못 받았어요', sideNow < 0 ? 'They missed it' : 'You missed it'));
+            else { Tn.bounces++; Tn.v.y = Math.abs(Tn.v.y) * (PP ? 0.85 : 0.7); c.AU.play('click'); } }
+          // you hit it
+          if (Tn.phase === 'play' && Tn.side > 0 && Tn.last === 1) { var d = Math.hypot(Tn.b.x - me.position.x, Tn.b.z - me.position.z);
+            if (d < reach && Tn.b.y < 3.4 && (goEdge || R.difficulty === 1 && d < reach * 0.6 && Tn.b.y < 2.2)) { var aim = (Tn.b.x - me.position.x) * 1.6 + inp.x * 3 + (rnd() - 0.5) * 1.5; Tn.swingT = 0; shoot(Tn.b.clone(), -1, Tn.b.y > 2.1 && goEdge, aim); Tn.last = 0; Tn.best = Math.max(Tn.best || 0, Tn.rally); G.emit('shoot'); } }
+          // the other side hits it back
+          if (Tn.phase === 'play' && Tn.side < 0 && Tn.last === 0) { var cd = Math.hypot(Tn.b.x - cpu.position.x, Tn.b.z - cpu.position.z);
+            if (cd < 2 && Tn.b.y < 3.2) { var miss = [0.3, 0.15, 0.06][R.difficulty - 1] + Tn.rally * 0.01; if (rnd() < miss) { Tn.v.x += (rnd() - 0.5) * 8; Tn.v.y += 2; Tn.last = 1; Tn.side = 1; Tn.bounces = 0; } else { shoot(Tn.b.clone(), 1, rnd() < R.difficulty * 0.08, (rnd() - 0.5) * CW * 0.9); Tn.last = 1; } cpu.userData.arms[1].rotation.x = -2; setTimeout(function () { cpu.userData.arms[1].rotation.x = 0; }, 250); } }
+          shadow.position.set(Tn.b.x, 0.03, Tn.b.z); var hs2 = Math.max(0.3, 1 - Tn.b.y * 0.12); shadow.scale.setScalar(V ? hs2 * 1.2 : hs2 * 0.6);
+          if (Tn.land && Tn.side > 0) { ring.visible = true; ring.position.set(Tn.land.x, 0.04, Tn.land.z); } else ring.visible = false;
+        } else if (Tn.phase === 'point') { Tn.t += dt; ring.visible = false; if (Tn.t > 1.6) { Tn.phase = 'serve'; Tn.t = 0; me.position.set(0, 0, CL - 1); cpu.position.set(0, 0, -CL + 1); } }
+        // the other side runs to the ball
+        var tx = Tn.side < 0 && Tn.phase === 'play' && Tn.land ? Tn.land.x : 0, tz = Tn.side < 0 && Tn.phase === 'play' && Tn.land ? c.clamp(Tn.land.z - 1, -CL - 2, -1.5) : -CL + 1, cs = [4.2, 6, 8][R.difficulty - 1];
+        var dvx = tx - cpu.position.x, dvz = tz - cpu.position.z, dl = Math.hypot(dvx, dvz); if (dl > 0.2) { cpu.position.x += dvx / dl * Math.min(dl, cs * dt); cpu.position.z += dvz / dl * Math.min(dl, cs * dt); } animRun(cpu, t, dl > 0.3);
+        ball.position.copy(Tn.b); if (BD) { ball.lookAt(Tn.b.x - Tn.v.x, Tn.b.y - Tn.v.y, Tn.b.z - Tn.v.z); ball.rotateX(-Math.PI / 2); }
+        cam.position.x = c.damp(cam.position.x, me.position.x * 0.5, 3, dt); cam.position.y = c.damp(cam.position.y, PP ? 5 : 7, 3, dt); cam.position.z = c.damp(cam.position.z, CL + 9, 3, dt); cam.lookAt(me.position.x * 0.3, 0, -CL * 0.35);
+        setRow(pill({ tennis: '🎾', pingpong: '🏓', badminton: '🏸', volleyball: '🏐' }[SK || 'tennis'] + ' ' + X('나 ', 'You ') + Tn.me + ' : ' + Tn.cpu + X(' 상대', ' Rival')) + pill(X('세트 ', 'Sets ') + Tn.setMe + ' : ' + Tn.setCpu) + pill(X(Tn.to + '점 내면 세트', 'First to ' + Tn.to)) + pill(X('랠리 ', 'Rally ') + Tn.rally));
+      },
+      coach: function () { var T = c.touch; return { goal: X('상대보다 먼저 ' + Tn.to + '점을 내서 세트를 이겨요!', 'Get to ' + Tn.to + ' points first to win each set!'), steps: [{ t: '🏃 ' + X(T ? '조이스틱으로 움직여요' : 'WASD나 방향키로 움직여요', T ? 'Move with the stick' : 'Move with WASD or the arrows'), max: 5 },
+        { t: '🎾 ' + X('공이 가까이 오면 ' + (T ? '버튼' : '클릭이나 스페이스') + '로 쳐요. 노란 동그라미가 공이 떨어질 곳이에요', 'When the ball comes close, hit it with ' + (T ? 'the button' : 'click or Space') + '. The yellow ring shows where it lands'), done: function () { return Tn.rally > 1; }, max: 20 }] }; }
+    };
+  }
+
+  // ============ ARCHERY (also darts) ============
+  function archery() {
+    var D = SK === 'darts', A = { round: 0, rounds: Math.max(1, R.levels || 3), shots: 0, per: 5, score: 0, roundScore: 0, phase: 'aim', aim: new THREE.Vector2(), sway: 0, wind: 0, arrows: [], fly: null, t: 0, balloons: [], tgt: null, tgtX: 0, need: 0, bulls: 0 };
+    var DIST = D ? 9 : 32, RAD = D ? 0.9 : 1.6, TY = D ? 1.75 : 1.6;
+    function build() {
+      plane(D ? '#3a2a22' : grassCol(), 60, 80, 0, -20, 0);
+      if (D) { box('#5a3d2e', 0, 3, -DIST - 0.4, 14, 6, 0.4); box('#2a1d16', 0, 0.02, 0, 14, 0.04, 22); for (var i = 0; i < 4; i++) box('#ffcf6b', (i - 1.5) * 3.5, 5.5, -DIST, 0.4, 0.4, 0.4, { glow: 1, gi: 1.5 }); }
+      else { for (var j = 0; j < 14; j++) { var s = j % 2 ? 1 : -1; add(c.mesh(c.CONE, m(R.map === 'snow' ? '#2f6f5a' : '#3f8f3a'), s * (8 + rnd() * 10), 2.5, -rnd() * 50, 2.6, 5, 2.6)); } box('#8b5a2b', 0, 0.6, -DIST - 0.6, 5, 1.2, 1.2); stands(0, 4, 12, 1.7, 2.3, 3); stands(0, 4, 12, -2.3, -1.7, 3); }
+      var tg = new THREE.Group(); tg.position.set(0, TY, -DIST); scene.add(tg); add(tg);
+      var cols = D ? ['#111111', '#f2e6c9', '#111111', '#f2e6c9', '#e63946', '#2f8f5a', '#e63946', '#2f8f5a', '#111111', '#e63946'] : ['#ffffff', '#ffffff', '#222222', '#222222', '#3fa7ff', '#3fa7ff', '#e63946', '#e63946', '#ffd84d', '#ffd84d'];
+      for (var k = 0; k < 10; k++) { var r = RAD * (1 - k / 10), d = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshStandardMaterial({ color: cols[k], roughness: 0.8 })); d.position.z = 0.01 + k * 0.004; tg.add(d); }
+      if (!D) { c.mesh(c.CYL, m('#d9b26a', { rough: 1 }), 0, 0, -0.15, RAD * 2.1, 0.28, RAD * 2.1, tg).rotation.x = Math.PI / 2; [-1, 1].forEach(function (s) { var lg = c.mesh(c.BOX, m('#7a5230'), s * 0.9, -1.2, -0.4, 0.15, 2.6, 0.15, tg); lg.rotation.z = s * 0.2; }); }
+      A.tgt = tg; A.cross = c.el('div', 'ze-cross'); c.ui.appendChild(A.cross);
+      A.bow = new THREE.Group(); cam.add(A.bow); scene.add(cam); if (!D) { var arc = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.018, 6, 20, Math.PI), m('#7a4a2a')); arc.rotation.z = -Math.PI / 2; arc.position.set(0.5, -0.3, -1.1); A.bow.add(arc); } else { var dt0 = c.mesh(c.CYL, m('#ffd84d'), 0.3, -0.25, -0.8, 0.04, 0.4, 0.04, A.bow); dt0.rotation.x = Math.PI / 2; }
+    }
+    function newRound() { A.shots = 0; A.roundScore = 0; A.need = Math.round(A.per * ([4, 5, 6.2][R.difficulty - 1] + A.round * 0.5)); A.arrows.forEach(function (a) { scene.remove(a); }); A.arrows = [];
+      A.balloons.forEach(function (b) { scene.remove(b.m); }); A.balloons = []; if (A.round >= 1 && !D) for (var i = 0; i < 3 + A.round; i++) { var b = c.mesh(c.SPH, m(['#ff4d6d', '#ffd84d', '#3fc6d9', '#8ee05a', '#b28bff'][i % 5], { rough: 0.3 }), (rnd() - 0.5) * 12, 3 + rnd() * 4, -DIST + 2 + rnd() * 4, 0.7, 0.85, 0.7); add(b); A.balloons.push({ m: b, y0: b.position.y, ph: rnd() * 6 }); }
+      c.say((D ? '🎯 ' : '🏹 ') + X('라운드 ', 'Round ') + (A.round + 1), X(A.need + '점 넘기기', 'Score ' + A.need + ' to pass'), 2); newWind(); }
+    function newWind() { A.wind = (rnd() - 0.5) * (D ? 0 : [1, 2.2, 3.4][R.difficulty - 1] * (1 + A.round * 0.3)); }
+    function shoot() {
+      var dir = new THREE.Vector3(); cam.getWorldDirection(dir); var sp = D ? 22 : 62; A.fly = { p: cam.position.clone().add(new THREE.Vector3(0.3, -0.25, 0)), v: dir.multiplyScalar(sp), t: 0 };
+      var ar = new THREE.Group(); c.mesh(c.CYL, m(D ? '#ffd84d' : '#c9a36b'), 0, 0, 0, 0.05, D ? 0.45 : 1.1, 0.05, ar).rotation.x = Math.PI / 2; c.mesh(c.CONE, m(R.color), 0, 0, D ? 0.25 : 0.55, 0.16, 0.25, 0.16, ar).rotation.x = Math.PI / 2; scene.add(ar); add(ar); A.fly.m = ar; A.arrows.push(ar); A.shots++; A.phase = 'fly'; c.AU.play('shoot'); G.emit('shoot');
+    }
+    function hit(score, p) {
+      A.roundScore += score; A.score += score; G.score = A.score; if (score >= 10) { A.bulls++; c.say('🎯 ' + X('정중앙!', 'BULLSEYE!'), '+10', 1.2); cheer(3); c.AU.play('win'); c.burst(p, ['#ffd84d', '#ffffff', '#ff6fae'], 40, 10, 0.2, 0.9); } else if (score) { c.dmgText(p, '+' + score, score >= 8 ? '#ffd84d' : '#ffffff'); c.AU.play(score >= 7 ? 'coin' : 'hit'); } else c.say(X('빗나갔어요', 'Missed!'), '', 0.8);
+      if (A.shots >= A.per) setTimeout(function () { if (G.state !== 'play') return; if (A.roundScore >= A.need) { A.round++; G.level = A.round + 1; if (A.round >= A.rounds) endGame(true, A.bulls >= A.rounds * 2 ? 3 : A.bulls >= 1 ? 2 : 1, [[X('점수', 'Score'), A.score], [X('정중앙', 'Bullseyes'), A.bulls], [X('라운드', 'Rounds'), A.rounds]]); else newRound(); } else endGame(false, 0, [[X('이번 라운드', 'This round'), A.roundScore + ' / ' + A.need], [X('점수', 'Score'), A.score]], X('조금만 더! 바람을 보고 조준해요.', 'So close! Watch the wind when you aim.')); }, 1100);
+      else newWind();
+    }
+    return {
+      build: build,
+      begin: function () { A.round = 0; A.score = 0; A.bulls = 0; A.phase = 'aim'; A.aim.set(0, 0); newRound(); M.player = { pos: cam.position }; },
+      update: function (dt) {
+        readGo(); var t = G.t;
+        A.tgtX = A.round >= 1 ? Math.sin(t * (0.6 + A.round * 0.25)) * (D ? 0.8 : 2.2 + A.round * 0.6) : 0; A.tgt.position.x = A.tgtX;
+        A.balloons.forEach(function (b) { b.m.position.y = b.y0 + Math.sin(t * 1.5 + b.ph) * 0.6; });
+        if (c.touch) { if (c.joy.id != null) { A.aim.x = c.clamp(A.aim.x + c.joy.x * 0.6 * dt, -0.35, 0.35); A.aim.y = c.clamp(A.aim.y - c.joy.y * 0.4 * dt, -0.2, 0.25); } }
+        else if (c.mouse.x) { A.aim.x = c.clamp((c.mouse.x / innerWidth - 0.5) * 0.7, -0.35, 0.35); A.aim.y = c.clamp(-(c.mouse.y / innerHeight - 0.5) * 0.45, -0.2, 0.25); }
+        A.sway += dt; var sw = (D ? 0.004 : 0.008) * R.difficulty, ax = A.aim.x + Math.sin(A.sway * 1.3) * sw + Math.sin(A.sway * 3.1) * sw * 0.4, ay = A.aim.y + Math.cos(A.sway * 1.7) * sw;
+        cam.position.set(0, TY + 0.1, D ? 1.2 : 4); cam.rotation.set(ay, -ax, 0, 'YXZ');
+        if (A.phase === 'aim') { tip((D ? '' : (Math.abs(A.wind) > 0.05 ? (A.wind > 0 ? X('바람 → ', 'Wind → ') : X('← 바람 ', '← Wind ')) + Math.abs(A.wind).toFixed(1) + ' · ' : X('바람 없음 · ', 'No wind · '))) + X('조준하고 클릭!', 'Aim and click!') + ' (' + (A.per - A.shots) + ' ' + (D ? '🎯' : '🏹') + ')'); if (goEdge && A.shots < A.per) shoot(); }
+        else if (A.phase === 'fly') { var f = A.fly; f.t += dt; f.v.y -= (D ? 3 : 9.8) * dt; f.v.x += A.wind * dt; var prev = f.p.z; f.p.addScaledVector(f.v, dt); f.m.position.copy(f.p); f.m.lookAt(f.p.clone().add(f.v));
+          for (var i = A.balloons.length - 1; i >= 0; i--) if (A.balloons[i].m.position.distanceTo(f.p) < 0.6) { var bp = A.balloons[i].m.position; c.burst(bp, ['#ffffff', '#ffd84d'], 25, 8, 0.2, 0.6); c.AU.play('pop'); scene.remove(A.balloons[i].m); A.balloons.splice(i, 1); A.roundScore += 5; A.score += 5; G.score = A.score; c.dmgText(bp, '🎈 +5', '#ff6fae'); }
+          if (f.p.z <= -DIST && prev > -DIST) { var dx = f.p.x - A.tgtX, dy = f.p.y - TY, r = Math.hypot(dx, dy), sc = r <= RAD ? Math.max(1, 10 - Math.floor(r / RAD * 10)) : 0; if (sc) { f.p.z = -DIST + 0.2; f.m.position.copy(f.p); A.tgt.attach(f.m); } A.phase = 'wait'; A.t = 0; hit(sc, f.p.clone()); }
+          if (f.t > 4) { A.phase = 'wait'; A.t = 0; hit(0, f.p.clone()); } }
+        else if (A.phase === 'wait') { A.t += dt; if (A.t > 0.5 && A.shots < A.per) A.phase = 'aim'; }
+        A.cross.style.display = A.phase === 'aim' ? '' : 'none';
+        setRow(pill((D ? '🎯 ' : '🏹 ') + X('라운드 ', 'Round ') + Math.min(A.rounds, A.round + 1) + '/' + A.rounds) + pill(X('이번 ', 'This round ') + A.roundScore + ' / ' + A.need) + pill(X('총점 ', 'Total ') + A.score) + pill((D ? '🎯 ' : '🏹 ') + (A.per - A.shots)));
+      },
+      clear: function () { if (A.cross) A.cross.remove(); if (A.bow) { cam.remove(A.bow); } cam.rotation.set(0, 0, 0); },
+      coach: function () { return { goal: X('라운드마다 목표 점수를 넘겨요!', 'Beat the target score every round!'), steps: [{ t: '🎯 ' + X(c.touch ? '조이스틱으로 조준, 버튼으로 쏴요' : '마우스로 조준하고 클릭!', c.touch ? 'Aim with the stick, shoot with the button' : 'Aim with the mouse and click!'), done: function () { return A.shots > 0; } }, (D ? { t: '🎯 ' + X('2라운드부터 판이 움직여요!', 'From round 2 the board moves!'), max: 6 } : { t: '💨 ' + X('바람이 화살을 밀어요. 반대쪽을 조금 겨눠요', 'Wind pushes the arrow. Aim a little the other way'), max: 7 })] }; }
+    };
+  }
+
+  game = { baseball: baseball, bowling: bowling, golf: golf, tennis: tennis, archery: archery }[SP]();
+  function clearAll() { if (game.clear) game.clear(); objs.forEach(function (o) { if (o.parent) o.parent.remove(o); }); objs = []; crowd = null; built = false; tip(''); meter.style.display = 'none'; }
+  function ensure() { if (!built) { built = true; rnd = c.rng((R.seed || 1) * 977 + 11); game.build(); rnd = Math.random; } }
+  M.begin = function () { if (built) clearAll(); game = { baseball: baseball, bowling: bowling, golf: golf, tennis: tennis, archery: archery }[SP](); ensure(); game.begin(); c.say({ baseball: '⚾', bowling: '🎳', golf: '⛳', tennis: '🎾', archery: '🏹' }[SP] + ' ' + L.go, '', 1.2); };
+  M.update = function (dt) { game.update(dt); crowdTick(dt); };
+  M.clear = clearAll;
+  M.state = function () { return game.state ? game.state() : null; };
+  M.coach = function () { return game.coach ? game.coach() : null; };
+  M.idle = function () { ensure(); var t = performance.now() / 1000; cam.position.set(Math.sin(t * 0.15) * 16, 7, 14 + Math.cos(t * 0.15) * 4); cam.lookAt(0, 1, SP === 'baseball' ? -18 : SP === 'archery' || SP === 'bowling' ? -12 : 0); crowdTick(0.016); };
   return M;
 };
 
