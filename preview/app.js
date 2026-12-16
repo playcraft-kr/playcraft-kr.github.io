@@ -1049,7 +1049,7 @@ async function playGameInner() {
     pgLive = { slug: current.slug, frame: f, keys: Object.assign({}, saved.keys), t: saved.t, dirty: false, cache: pgCacheKey(current.slug), uid: csUid() };
     const loadGame = (tries = 0) => fetch(current.fileUrl, { cache: tries ? 'reload' : 'no-cache' })
       .then(r => { if (!r.ok) throw new Error('file ' + r.status); return r.text(); })
-      .then(html => {
+      .then(avatarFresh).then(html => {
         const linked = signedIn() && COIN.on && COIN.bridge.has(game.slug);
         if (linked) html = coinPatch(game.slug, html);
         const shim = pgShim(saved.keys) + (linked ? coinShim(COIN.coins) : '');
@@ -1200,6 +1200,16 @@ addEventListener('pagehide', () => { if (csLive) csPush(csLive.slug); if (pgLive
 
 // Player-made games can't use the site's storage inside the sandbox, so give them a temporary one.
 const SANDBOX_SHIM = '<script>(function(){var m={};var s={getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}};try{window.localStorage.getItem("x")}catch(e){try{Object.defineProperty(window,"localStorage",{value:s});Object.defineProperty(window,"sessionStorage",{value:s})}catch(_){}}})();<\/script>';
+// Games made in Zany Studio carry a copy of avatar.js from the day they were published. Swap it for today's, so every
+// Studio game shows the new person avatar (request: old Studio games use the new character). Left alone if not found.
+let avatarSrc = null;
+function avatarFresh(html) {
+  const RE = /\/\/ Zanycade avatar:[\s\S]*?window\.ZanyAvatar = \{[^{}]*\};\s*\}\)\(\);/;
+  if (!RE.test(html)) return html;
+  const tag = document.querySelector('script[src*="avatar.js"]'), url = tag ? tag.src : ROOT + 'preview/avatar.js';
+  avatarSrc = avatarSrc || fetch(url).then(r => r.ok ? r.text() : '').catch(() => '');
+  return avatarSrc.then(src => (src && RE.test(src)) ? html.replace(RE, () => src.match(RE)[0].replace(/<\/script/gi, '<\\/script')) : html);
+}
 // Player games can't read the site's storage, so hand them the player's avatar (only allowed choices, see avatar.js)
 function avatarShim() { try { return '<script>window.ZANY_AVATAR=' + JSON.stringify(window.ZanyAvatar.local()).replace(/</g, '\\u003c') + ';</' + 'script>'; } catch { return ''; } }
 // PROJECT: OVERLOAD (player-made) brings its own online menu that needs a game server. overload-net.js plays that server
