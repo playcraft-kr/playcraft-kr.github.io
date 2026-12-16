@@ -334,12 +334,41 @@ body.paused #stage *,body.paused #stage *::before,body.paused #stage *::after{an
 .w3boss .bar3{color:#fff}.w3boss .hpbar{height:12px}
 @media(max-width:600px){.w3{height:calc(100svh - 100px);border-radius:14px}.w3q{padding:6px 12px}.w3q .q{font-size:18px}.joy{width:110px;height:110px;left:12px;bottom:14px}.w3btns{right:12px;bottom:14px}.w3btns .jump,.w3btns .fire{min-width:84px;min-height:84px}#stage.wrap{padding:8px}}
 #stage.wrap,.wrap#stage{padding-top:12px}
+/* team mode (request #237) */
+.tmnote{background:#3a2a12;border:2px solid var(--gold);color:#ffe6a8;border-radius:14px;padding:10px 14px;font-weight:700}
+.tmbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.tmcol h3{margin:0 0 6px}.tmcol .hint{margin:0 0 10px}
+.tmjoin{display:flex;gap:8px;margin-top:8px}.tmjoin input{text-transform:uppercase;font:900 22px "Noto Sans KR";letter-spacing:4px;min-width:0}
+.tmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.tmcard{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px;color:var(--ink);box-shadow:0 4px 0 var(--line)}
+.tmcard:not([disabled]):hover{transform:translateY(-2px)}.tmcard.on{border-color:var(--gold);box-shadow:0 4px 0 var(--goldd),0 0 0 3px rgba(242,182,50,.35)}.tmcard[disabled]{opacity:.75;cursor:default}.tmcard.on[disabled]{opacity:1}
+.tmart{flex:none;width:54px;height:54px;border-radius:14px;background:var(--c);display:grid;place-items:center;font-size:30px}
+.tmtx{display:flex;flex-direction:column;gap:2px;min-width:0}.tmtx b{font-size:17px}.tmmode{font-size:12px;font-weight:800;color:var(--gold)}.tmtx .gd{font-size:13px;color:var(--mute);line-height:1.35}
+.rmhead{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:center;margin:12px 0}
+.rmcode{font:400 56px "Black Han Sans",sans-serif;letter-spacing:8px;color:var(--gold);line-height:1.1}.rmc .hint{margin:4px 0 0}
+.rmpl,.tgpl{display:flex;flex-wrap:wrap;gap:8px}.rmdt{font-weight:800;font-size:18px;margin:0}
+.tmp{position:relative;display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:2px solid var(--pc,var(--line));border-radius:999px;padding:5px 12px 5px 6px;font-size:14px}
+.tmp i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--pc);display:grid;place-items:center;font-size:16px}.tmp.me{box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.tmp.empty{border-style:dashed;opacity:.7}.tmp.empty i{background:none}.tmp u{text-decoration:none;font-weight:900;color:var(--gold)}
+.tmp s{text-decoration:none;font-weight:900;font-size:12px;border-radius:8px;padding:1px 6px;background:rgba(255,255,255,.12)}.tmp s.ok{background:var(--ok);color:#fff}.tmp s.no{background:var(--red);color:#fff}.tmp s.turn{background:var(--gold);color:#222}
+.tbub{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%) scale(.6);opacity:0;background:#fff;color:#222;font-style:normal;font-weight:800;font-size:15px;padding:4px 10px;border-radius:12px;white-space:nowrap;pointer-events:none;transition:opacity .2s,transform .2s;z-index:3}
+.tbub.on{opacity:1;transform:translateX(-50%) scale(1)}
+.emorow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.emob{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:6px 10px;min-height:40px;min-width:40px;font-weight:800;color:var(--ink)}
+.tgtop{display:flex;align-items:center;gap:12px;margin-bottom:8px}.tgt{font-size:20px;flex:1;min-width:0}.tgtime{font:900 22px "Noto Sans KR";color:var(--ink)}.tgtime.low{color:var(--red)}
+.tgstat{font-weight:800;color:var(--gold);margin-bottom:8px}
+.tgscene canvas{display:block;width:100%;aspect-ratio:640/230;border-radius:16px;background:#111}
+.tgpl{margin:28px 0 6px}.tgq{margin-top:8px}
+.ans button.held{background:var(--panel2);color:var(--mute);font-weight:700}.ans button.picked{outline:4px solid #fff}.ans button[disabled]:not(.right):not(.bad):not(.gone):not(.held){filter:saturate(.75)}
+.tgend{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:40;padding:16px}.tgend.hide{display:none}
+.tgec{max-width:440px;width:100%;text-align:center}.tgbig{font-size:64px}.tgec h2{margin:4px 0}
+.tgsc{text-align:left;padding-left:22px;margin:10px 0}.tgsc li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tggain{font:900 22px "Noto Sans KR";color:var(--gold);margin:8px 0 12px;display:flex;gap:6px;align-items:center;justify-content:center}
+@media(max-width:760px){.tmbar{grid-template-columns:1fr}.rmhead{grid-template-columns:1fr}.rmcode{font-size:44px}}
 </style>
 </head>
 <body>
 <header class="nav" id="nav"><div class="navin">
   <button class="logo" id="logo">Study Arcade</button>
-  <nav class="ntabs" aria-label="Main menu"><a class="ntab" data-tab="home" href="#home">Home</a><a class="ntab" data-tab="decks" href="#decks">My Decks</a><a class="ntab" data-tab="games" href="#games">Games</a><a class="ntab" data-tab="packs" href="#packs">Packs</a><a class="ntab" data-tab="shop" href="#shop">Shop</a><a class="ntab" data-tab="stats" href="#stats">Records</a></nav>
+  <nav class="ntabs" aria-label="Main menu"><a class="ntab" data-tab="home" href="#home">Home</a><a class="ntab" data-tab="decks" href="#decks">My Decks</a><a class="ntab" data-tab="games" href="#games">Games</a><a class="ntab" data-tab="team" href="#team">Team</a><a class="ntab" data-tab="packs" href="#packs">Packs</a><a class="ntab" data-tab="shop" href="#shop">Shop</a><a class="ntab" data-tab="stats" href="#stats">Records</a></nav>
   <div class="navr"><span class="sync" id="sync"></span><span class="gtchip" id="gtChip" hidden title="Zanycade game time for other games (learning mode)">⏱ <b id="gtN">0</b> min</span><button class="coinchip" id="coinChip" aria-label="Your Study Arcade coins, open the shop" title="Study Arcade coins: only for the shop and packs here"><i class="cico"></i><b id="coinN">0</b></button><button class="btn sm" id="navNew">+ New deck</button></div>
 </div></header>
 
@@ -452,6 +481,43 @@ body.paused #stage *,body.paused #stage *::before,body.paused #stage *::after{an
   </div>
 </section>
 
+<section id="vTeam" class="wrap hide">
+  <div class="sechead top"><div><h1>Team games</h1><p class="hint" style="font-size:15px;margin:0">Answer together and win as a team! Make a room and share the code, join a friend's room, or play with bots.</p></div></div>
+  <p class="tmnote hide" id="tmNote" role="status"></p>
+  <div class="tmbar">
+    <div class="card tmcol"><h3>🏠 Make a room</h3><p class="hint">You get a code. Friends type it to join (2 to 6 players).</p><button class="btn" id="tmMake">Make a room</button></div>
+    <div class="card tmcol"><h3>🔑 Join a room</h3><label class="lab" for="tmCode">Room code</label><div class="tmjoin"><input id="tmCode" maxlength="4" placeholder="K7PM" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" id="tmJoin">Join</button></div></div>
+    <div class="card tmcol"><h3>🤖 Play with bots</h3><p class="hint">Bots join your team. No internet needed.</p><button class="btn ghost" id="tmBots">Play with bots</button></div>
+  </div>
+  <p class="err" id="tmErr" role="alert"></p>
+  <div class="sechead"><h2>10 team games</h2><span class="hint">Tap one to try it with bots</span></div>
+  <div class="tmgrid" id="tmGames"></div>
+</section>
+
+<section id="vRoom" class="wrap hide">
+  <button class="btn ghost sm" id="rmLeave">← Leave room</button>
+  <div class="card rmhead"><div class="rmc"><span class="gcat" id="rmCodeLab">Room code</span><div class="rmcode" id="rmCode"></div><p class="hint" id="rmHint"></p></div><div class="rmpl" id="rmPl"></div></div>
+  <div class="emorow" id="rmEmo" aria-label="Quick messages"></div>
+  <div class="card sform">
+    <label class="lab" for="rmDeck">Deck</label><select id="rmDeck"></select><p class="rmdt hide" id="rmDeckTxt"></p>
+    <div class="row" id="rmBots"><button class="btn ghost sm" id="rmBot">➕ Add a bot</button><button class="btn ghost sm" id="rmBotX">➖ Remove a bot</button></div>
+    <p class="hint" id="rmInfo"></p>
+    <button class="btn big" id="rmStart">Start!</button><p class="hint hide" id="rmWait">Waiting for the host to start…</p>
+  </div>
+  <div class="sechead"><h2>Team game</h2></div>
+  <div class="tmgrid" id="rmGames"></div>
+</section>
+
+<section id="vTGame" class="wrap hide">
+  <div class="tgtop"><button class="btn ghost sm" id="tgLeave">← Leave</button><b class="tgt" id="tgTitle"></b><span class="tgtime" id="tgTime"></span></div>
+  <div class="tgstat" id="tgStat"></div>
+  <div class="tgscene"><canvas id="tgCv" aria-hidden="true"></canvas></div>
+  <div class="tgpl" id="tgPl"></div>
+  <div class="card tgq"><span class="gcat" id="tgTag"></span><div class="q" id="tgQ"></div><p class="fb" id="tgMsg"></p><div class="ans" id="tgAns"></div></div>
+  <div class="emorow" id="tgEmo" aria-label="Quick messages"></div>
+  <div class="tgend hide" id="tgEnd" role="dialog" aria-modal="true"></div>
+</section>
+
 <section id="vPacks" class="wrap hide">
   <div class="sechead top"><div><h1>Packs</h1><p class="hint" style="font-size:15px;margin:0">Earn coins by studying, then open packs to collect characters. Tap a character in your collection to make it your main character.</p></div><div class="wallet"><i class="cico big"></i><b id="pkCoins">0</b></div><p class="hint" style="margin:6px 0 0">Coins stay in Study Arcade.</p></div>
   <div class="packs" id="packList"></div>
@@ -492,10 +558,11 @@ body.paused #stage *,body.paused #stage *::before,body.paused #stage *::after{an
 
 <div id="packOv" class="pov hide" role="dialog" aria-modal="true" aria-label="Open pack"><div class="pin" id="packIn"></div></div>
 <script src="decks.js"></script>
-<script src="core.js?v=12"></script>
+<script src="core.js?v=13"></script>
 <script src="env3d.js?v=11"></script>
 <script src="engine3d.js?v=11"></script>
 <script src="games3d.js?v=11"></script>
+<script src="team.js?v=1"></script>
 <script>SA.boot()</script>
 </body>
 </html>

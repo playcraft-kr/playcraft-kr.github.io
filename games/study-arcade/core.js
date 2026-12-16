@@ -163,7 +163,7 @@ const allDecks=()=>[...DECKS,...SAMPLES];
 const findDeck=id=>DECKS.find(d=>d.id===id)||SAMPLES.find(d=>d.id===id);
 
 /* ---------- views ---------- */
-const VIEWS=['vHome','vDecks','vDeck','vEdit','vGames','vSetup','vPlay','vResult','vStats','vShop','vPacks'];
+const VIEWS=['vHome','vDecks','vDeck','vEdit','vGames','vSetup','vPlay','vResult','vStats','vShop','vPacks','vTeam','vRoom','vTGame'];
 let G=null,CUR=null,LAST=null,SET={game:'gr',deck:null},CAT='all',WRONG=[];
 const last=lget('sa-last',{});
 function show(v,tab){VIEWS.forEach(x=>$('#'+x).classList.toggle('hide',x!==v));document.body.classList.toggle('playing',v==='vPlay');if(tab)$$('.ntab').forEach(a=>a.classList.toggle('on',a.dataset.tab===tab));window.scrollTo(0,0)}
@@ -184,14 +184,15 @@ function pauseOn(){if(PZ.on||$('#vPlay').classList.contains('hide'))return;PZ.on
 function pauseOff(drop){if(!PZ.on)return;PZ.total+=PZ.rP()-PZ.since;PZ.on=false;document.body.classList.remove('paused');$('#pzOv').classList.add('hide');
   const q=PZ.q,r=PZ.raf;PZ.q=[];PZ.raf=[];if(drop)return;q.forEach(f=>{try{f()}catch(e){console.error(e)}});r.forEach(cb=>PZ.rR(t=>cb(t-PZ.off())))}
 function stopGame(){pauseOff(true);CD++;if(G){try{G.stop()}catch(e){}G=null}}
-const TABS={home:'vHome',decks:'vDecks',games:'vGames',packs:'vPacks',shop:'vShop',stats:'vStats'};
+const TABS={home:'vHome',decks:'vDecks',games:'vGames',team:'vTeam',packs:'vPacks',shop:'vShop',stats:'vStats'};
+let TEAMH=null;
 let curView='home';
 function route(soft){
   const h=(location.hash||'#home').slice(1),t=TABS[h]?h:'home';
   if(soft===true){if(['home','decks','games','packs','shop','stats'].includes(curView)&&curView===t){render(t)}return}
-  stopGame();curView=t;render(t);show(TABS[t],t);
+  stopGame();if(t!=='team'&&TEAMH)try{TEAMH.leave()}catch(e){}curView=t;render(t);if(t==='team'&&TEAMH&&TEAMH.view)show(TEAMH.view(),t);else show(TABS[t],t);
 }
-function render(t){({home:renderHome,decks:renderDecks,games:renderGames,shop:renderShop,packs:renderPacks,stats:renderStats})[t]()}
+function render(t){({home:renderHome,decks:renderDecks,games:renderGames,shop:renderShop,packs:renderPacks,stats:renderStats,team:()=>{if(TEAMH)TEAMH.render()}})[t]()}
 function go(t){if(location.hash!=='#'+t)location.hash=t;else route()}
 window.addEventListener('hashchange',route);
 
@@ -763,5 +764,12 @@ $('#navNew').addEventListener('click',()=>openEditor(null));
 $('#newDeck').addEventListener('click',()=>openEditor(null));
 
 function boot(){FX.init();if(!PCA)loadLocal();wallet();setMascot();renderCoin();const sb=$('#sound'),upd=()=>{sb.innerHTML=SFX.on?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';sb.setAttribute('aria-label',SFX.on?'Sound off':'Sound on')};upd();sb.onclick=()=>{SFX.on=!SFX.on;lset('sa-sound',SFX.on);SFX.init();upd();SFX.play('good')};setSync('local');route();setTimeout(initCloud,0)}
-return{IMPL,boot,GM};
+/* Team mode (request #237): team.js plugs in here and gets the shared pieces it needs. */
+function teamReward(o){wallet();const right=o.right|0,total=o.total|0;if(!total)return 0;
+  R.tot.games++;R.tot.ans+=total;R.tot.right+=right;if(!R.days.includes(today()))R.days.push(today());R.days=R.days.slice(-90);
+  R.hist.unshift({d:String(o.deckId||''),t:String(o.deckTitle||'Team'),g:'Team · '+o.name,s:String(o.score||''),at:Date.now()});R.hist=R.hist.slice(0,30);
+  let gain=right+(o.win?10:3);if(!R.earn||R.earn.d!==today())R.earn={d:today(),n:0};if(R.earn.n>=400)gain=Math.ceil(gain/2);
+  R.earn.n+=gain;addCoins(gain,'Team · '+o.name+' · '+(o.deckTitle||''));bumpMissions({game:'team',right,total,weak:0,over:0,done:false});saveRec();pushRank();return gain}
+const api={show,go,allDecks,findDeck,esc,shuf,rnd,uniq,fmt,SFX,FX,mascotSVG,flyCoins,PCA,makeCtx,teamReward,myId,setTeam:h=>{TEAMH=h}};
+return{IMPL,boot,GM,api};
 })();
