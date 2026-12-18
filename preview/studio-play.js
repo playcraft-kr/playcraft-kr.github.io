@@ -159,6 +159,8 @@
     magic: { name: 'Magic swirl', icon: '🌀', solid: false, group: 'fx', fx: 'magic', c: 5, tags: 'effect spell portal' },
     confetti: { name: 'Confetti', icon: '🎉', solid: false, group: 'fx', fx: 'confetti', c: 6, tags: 'effect party celebrate' },
     snowfall: { name: 'Snow cloud', icon: '🌨️', solid: false, group: 'fx', fx: 'snowfall', c: 13, tags: 'effect snow winter weather' },
+    // one of the 30,000 Block Kit blocks (blockkit.js); which one is in its settings: b[8].kid
+    kit: { name: 'Block Kit', icon: '🧩', solid: true, group: 'kit', hide: true },
   };
   const GROUPS = [['blocks', '🧱 Blocks'], ['build', '🏠 Buildings'], ['house', '🛋️ House'], ['garden', '🌳 Nature'], ['props', '🏙️ Town'], ['vehicles', '🚗 Vehicles'], ['fantasy', '🏰 Castle & Space'], ['sea', '🐠 Underwater'], ['animals', '🐶 Animals'], ['items', '🪙 Pick-ups'], ['chars', '🧟 Characters'], ['fx', '✨ Effects']];
   // ---------- sounds and music: all made right here with Web Audio (no sound files to download) ----------
@@ -305,6 +307,15 @@
   // turn (b[5]) is in quarter turns: 0-3 are the old 90° steps; any angle is allowed, kept to whole degrees
   const cleanTurn = r => { if (typeof r !== 'number' || !isFinite(r)) return 0; const d = ((Math.round(r * 90) % 360) + 360) % 360; return d / 90; };
   const cleanTilt = v => { if (!Number.isInteger(v)) return 0; const d = ((v % 360) + 540) % 360 - 180; return d === -180 ? 180 : d; };
+  // extra settings (Studio → Properties → Light & effects / Surface & timing), shared by every thing that can have them
+  const KIT_N = 30000;
+  const XFX = { fire: '🔥 Fire', smoke: '💨 Smoke', sparkle: '✨ Sparkles', fireflies: '🪲 Fireflies', magic: '🌀 Magic', confetti: '🎉 Confetti', snowfall: '🌨️ Snow' };
+  const XAN = { pulse: '💓 Pulse', wobble: '〰️ Wobble', bob: '🎐 Bob', rainbow: '🌈 Rainbow', flicker: '💡 Flicker' };
+  const XSF = { none: 'Normal', ice: '🧊 Slippery', sticky: '🍯 Sticky', conv: '➡️ Conveyor', fall: '🍂 Falls' };
+  const XBL = [1, 2, 3, 5];
+  // surfaces only for solid things you stand on; effects and blinking not for characters
+  const canSurf = t => t === 'kit' || canPass(t) || t === 'vanish' || t === 'ice';
+  const canXtra = t => !!TYPES[t] && !TYPES[t].char && !TYPES[t].fx && t !== 'spawn';
   function cleanProps(p, t) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
     const o = {};
@@ -318,6 +329,18 @@
     // Studio only (the game ignores them): locked, hidden while building, group number
     if (p.lk === true) o.lk = true; if (p.eh === true) o.eh = true; if (Number.isInteger(p.g) && p.g >= 1 && p.g <= 99999) o.g = p.g;
     const bh = cleanBh(p.bh, t); if (bh) o.bh = bh;
+    // Block Kit and extra settings: which kit block, own color / second color, glow, light, effect, motion, surface, blinking, label
+    if (t === 'kit' && Number.isInteger(p.kid) && p.kid >= 0 && p.kid < KIT_N) o.kid = p.kid;
+    if (p.cu === true && t === 'kit') o.cu = true;
+    const ci = v => Number.isInteger(v) && v >= 0 && v < COLORS.length;
+    if (ci(p.c2) && t === 'kit') o.c2 = p.c2;
+    if (Number.isInteger(p.gl) && p.gl >= 1 && p.gl <= 10) o.gl = p.gl;
+    if (ci(p.lt)) { o.lt = p.lt; o.lr = Number.isInteger(p.lr) && p.lr >= 2 && p.lr <= 20 ? p.lr : 8; }
+    if (XFX[p.pt]) o.pt = p.pt;
+    if (XAN[p.an]) o.an = p.an;
+    if (XSF[p.sf] && p.sf !== 'none') { o.sf = p.sf; if (p.sf === 'conv') o.cs = Number.isInteger(p.cs) && p.cs >= 1 && p.cs <= 10 ? p.cs : 4; }
+    if (XBL.includes(p.bl)) o.bl = p.bl;
+    { const lb = sayText(p.lb).slice(0, 30).trim(); if (lb) o.lb = lb; }
     return Object.keys(o).length ? o : null;
   }
   const GAME_TYPES = {
@@ -440,8 +463,10 @@
       if (sz && sz.some(n => n > 1)) nb.push(sz.slice()); else if (t !== 'bot') nb.pop();
       // [8]: extra settings from the Studio inspector (see-through, material, no collision, hidden, no shadow)
       const pr = cleanProps(b[8], t);
-      if (pr) { if (pr.hide && !canHide(t)) delete pr.hide; if (pr.nc && !canPass(t)) delete pr.nc; if (!canTilt(t)) { delete pr.tx; delete pr.tz; } }
-      if (pr && Object.keys(pr).length) { while (nb.length < 8) nb.push(null); nb.push(pr); }
+      let pr2 = pr;
+      if (pr2) { if (pr2.hide && !canHide(t)) delete pr2.hide; if (pr2.nc && !canPass(t)) delete pr2.nc; if (!canTilt(t)) { delete pr2.tx; delete pr2.tz; } if (!canSurf(t)) { delete pr2.sf; delete pr2.cs; } if (!canXtra(t)) for (const k of ['gl', 'lt', 'lr', 'pt', 'an', 'bl', 'lb']) delete pr2[k]; }
+      if (t === 'kit') { pr2 = pr2 || {}; if (pr2.kid == null) pr2.kid = 0; }
+      if (pr2 && Object.keys(pr2).length) { while (nb.length < 8) nb.push(null); nb.push(pr2); }
       o.blocks.push(nb);
     }
     return o;
@@ -1324,8 +1349,8 @@
     me.traverse(o => {
       if (!o.isMesh || o.userData.noProps) return;
       if (pr.ns || pr.mat === 'glass') o.castShadow = false;
-      if (fade < 1 || pr.mat || tex) {
-        const m0 = o.material, k = 'pp' + m0.uuid + (pr.mat || '') + fade + (pr.tex || '');
+      if (fade < 1 || pr.mat || tex || pr.gl) {
+        const m0 = o.material, k = 'pp' + m0.uuid + (pr.mat || '') + fade + (pr.tex || '') + (pr.gl || '');
         o.material = cache[k] || (cache[k] = (() => {
           const m = m0.clone();
           if (pr.mat === 'shiny') { m.roughness = 0.12; m.metalness = 0.1; }
@@ -1335,6 +1360,7 @@
           if (pr.mat === 'neon' && m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = 2.4; m.roughness = 0.35; }
           if (pr.mat === 'glass') { m.transparent = true; m.opacity = Math.min(m.opacity == null ? 1 : m.opacity, 0.3); m.roughness = 0.04; m.metalness = 0.2; m.depthWrite = false; }
           if (tex && 'map' in m && !m.map) { m.map = tex; m.needsUpdate = true; }
+          if (pr.gl && m.emissive) { if (!m.emissiveIntensity || m.emissive.getHex() === 0) m.emissive.copy(m.color); m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, pr.gl * 0.22); }
           if (fade < 1) { m.transparent = true; m.opacity = (m.opacity == null ? 1 : m.opacity) * fade; m.depthWrite = fade > 0.6 && pr.mat !== 'glass'; }
           return m;
         })());
@@ -1376,6 +1402,12 @@
       // a faint marker so you can find and select the effect in the editor; in the game only the dots show
       if (ed) { const mk = part(me, ball(0.16, 1), M(col, { transparent: true, opacity: 0.5, emissive: col, emissiveIntensity: 0.7 }), 0, -0.3, 0); mk.castShadow = false; mk.userData.noProps = true; }
       addFx(THREE, me, b, TYPES[t].fx, 0, t === 'snowfall' ? -0.5 : -0.45, 0, 1);
+      return finish(me, b, cache, ed);
+    }
+    if (t === 'kit') {
+      const K = window.ZanyKit, pr = b[8] || {};
+      if (K) { const id = K.ok(pr.kid) ? pr.kid : 0, D = K.def(id), g = new THREE.Group(); g.scale.set(1 / D[0], 1 / D[1], 1 / D[2]); g.position.y = -0.5; me.add(g); K.build(THREE, id, g, cache, geo, pr.cu ? col : null, Number.isInteger(pr.c2) ? COLORS[pr.c2] : null, surfTex); }
+      else part(me, box(1, 1, 1), M(col), 0, 0, 0);
       return finish(me, b, cache, ed);
     }
     if (TYPES[t] && TYPES[t].tags && !SURF[t]) {
@@ -1434,7 +1466,23 @@
     }
     return finish(me, b, cache, ed);
   }
-  function finish(me, b, cache, ed) { if (b[8] && typeof b[8] === 'object') applyProps(me, b[8], cache, ed); return place(me, b); }
+  function finish(me, b, cache, ed) { if (b[8] && typeof b[8] === 'object') { applyProps(me, b[8], cache, ed); extras(me, b, cache); } return place(me, b); }
+  // a light that shines on what is around it: only the first few in a world (more lights make every screen slow)
+  let LIGHTS = 8;
+  const lightBudget = n => { LIGHTS = n; };
+  const labelTex = {};
+  function extras(me, b, cache) {
+    const pr = b[8], THREE = THREE_; if (!THREE) return;
+    if (pr.pt && XFX[pr.pt]) addFx(THREE, me, b, pr.pt, 0, pr.pt === 'snowfall' ? 0.6 : 0.45, 0, 0.8);
+    if (Number.isInteger(pr.lt) && LIGHTS > 0) {
+      LIGHTS--; const L = new THREE.PointLight(COLORS[pr.lt], 2.2, pr.lr || 8, 1.4), E = ext(b); L.position.set(0, 0.5 + 0.4 / E.sy, 0); L.castShadow = false; me.add(L); me.userData.light = L;
+    }
+    if (pr.lb && typeof document !== 'undefined') {
+      let T0 = labelTex[pr.lb];
+      if (!T0) { const c = document.createElement('canvas'), x = c.getContext('2d'); if (!x) return; x.font = 'bold 40px system-ui, sans-serif'; const w = Math.min(1024, Math.ceil(x.measureText(pr.lb).width) + 40); c.width = w; c.height = 64; x.font = 'bold 40px system-ui, sans-serif'; x.fillStyle = 'rgba(23,21,58,.78)'; x.beginPath(); x.roundRect ? x.roundRect(2, 4, w - 4, 56, 22) : x.rect(2, 4, w - 4, 56); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(pr.lb, w / 2, 34); const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; T0 = labelTex[pr.lb] = { t, a: w / 64 }; }
+      const E = ext(b), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T0.t, transparent: true, depthWrite: false })); sp.scale.set(0.55 * T0.a / E.sx, 0.55 / E.sy, 1); sp.position.y = 0.5 + 0.55 / E.sy; sp.userData.noProps = true; sp.userData.label = true; sp.raycast = () => {}; me.add(sp);
+    }
+  }
   // ---------- sky, fog, weather, particles, animated water, graphics quality (Studio v4) ----------
   // Skies: a gradient dome that follows the camera, with a sun, drifting clouds and twinkling stars drawn in one shader.
   const SKY = {
@@ -1724,6 +1772,7 @@ void main(){
     const cache = {}, geo = {};
     // everything you can bump into, in 4x4 buckets so it stays fast with thousands of blocks
     const boxes = [], buckets = new Map(), movers = [], ramps = [], waters = [], pickups = [], vanishers = [], chars = [], portals = [], spinners = [], turners = [];
+    const fallers = [], blinkers = [], anims = [], KIT = window.ZanyKit; LIGHTS = 8;
     const bk = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
     const addBox = bx => { boxes.push(bx); for (let i = Math.floor(bx.x0 / 4); i <= Math.floor(bx.x1 / 4); i++) for (let j = Math.floor(bx.z0 / 4); j <= Math.floor(bx.z1 / 4); j++) { const k = i + ',' + j; (buckets.get(k) || buckets.set(k, []).get(k)).push(bx); } };
     let spawn = [0, 1, 0], checksTotal = 0;
@@ -1783,7 +1832,10 @@ void main(){
       if (t === 'check') checksTotal++;
       const pr = b[8] || {};
       if (me.userData.turn) turners.push(me.userData.turn);
-      if (T.ramp && !pr.nc) ramps.push(s);
+      const kitR = t === 'kit' && KIT && KIT.ramp(pr.kid || 0); if (kitR && KIT.stairs(pr.kid || 0)) s.stairs = true;
+      if ((T.ramp || kitR) && !pr.nc) ramps.push(s);
+      if (pr.bl) blinkers.push(s);
+      if (pr.an && !(pr.bh && (pr.an === 'pulse' || pr.an === 'wobble' || pr.an === 'bob'))) anims.push(newAnim(s, pr.an));
       if (t === 'water') waters.push({ x0: E.cx - E.ex / 2, x1: E.cx + E.ex / 2, y0: y, y1: y + E.ey * 0.9, z0: E.cz - E.ez / 2, z1: E.cz + E.ez / 2 });
       if (t === 'coin' || t === 'heart' || t === 'chest') pickups.push(s);
       if (t === 'spawner') portals.push({ s, x: E.cx, y, z: E.cz, k: E.sy, timer: 2 + Math.random() * 2, alive: 0 });
@@ -1792,9 +1844,10 @@ void main(){
       else if (pr.g && GLEAD.has(pr.g) && !T.char && !T.ramp && canMoveBh(t)) { s.dyn = true; s.lead = GLEAD.get(pr.g); s.home = me.position.clone(); s.rot0 = me.rotation.clone(); s.vis0 = me.visible; s.ox = s.oy = s.oz = 0; riders.push(s); }
       if (t === 'soccer' || t === 'hoop') goals.push({ t, E, y, r: b[5] || 0 });
       if (isBall(b)) { balls.push(newBall(s)); continue; }
-      if (!T.solid || pr.nc || s.walk) continue;
+      if (!T.solid || pr.nc || s.walk || kitR || (t === 'kit' && KIT && !KIT.box(pr.kid || 0))) continue;
       if (t === 'vanish') vanishers.push(s);
-      let [wx, hy, wz] = T.box || [1, 1, 1]; if (t === 'spawn' && SPAWN_PAD) hy = 0.12; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
+      if (pr.sf === 'fall' && !s.dyn && t !== 'move') { s.home = me.position.clone(); s.fallT = 0; fallers.push(s); }
+      let [wx, hy, wz] = (t === 'kit' && KIT ? KIT.box(pr.kid || 0) : T.box) || [1, 1, 1]; if (t === 'spawn' && SPAWN_PAD) hy = 0.12; const r = b[5] || 0, ang = r * Math.PI / 2; let bx;
       if (pr.tx || pr.tz) {
         // tilted: bump into the box that holds the whole tilted thing (simple and safe, never fall through)
         const eu = new THREE.Euler((pr.tx || 0) * Math.PI / 180, ang, (pr.tz || 0) * Math.PI / 180), v = new THREE.Vector3(), cy = y + E.sy / 2;
@@ -1916,6 +1969,19 @@ void main(){
     }
     function G2(k, f) { return geo[k] || (geo[k] = f()); }
     // ---------- behaviors (set in Studio: Properties → Behaviors) ----------
+    // Light & effects → Motion: a little life for a thing (looks only; what you bump into stays put)
+    function newAnim(s, an) {
+      const me = s.me, B = me.userData.base.slice(), r0 = me.rotation.clone(), y0 = me.position.y, ph = s.b[0] * 0.37 + s.b[2] * 0.21, L = me.userData.light;
+      let mats = [];
+      if (an === 'rainbow' || an === 'flicker') me.traverse(o => { if (o.isMesh && !o.userData.noProps && o.material && o.material.color) { o.material = o.material.clone(); mats.push(o.material); } });
+      return { up(t) {
+        if (an === 'pulse') { const f = 1 + Math.sin(t * 4 + ph) * 0.07; me.scale.set(B[0] * f, B[1] * f, B[2] * f); }
+        else if (an === 'wobble') me.rotation.z = r0.z + Math.sin(t * 3 + ph) * 0.14;
+        else if (an === 'bob') { if (!(s.fallT < 0)) me.position.y = y0 + Math.sin(t * 2.4 + ph) * 0.15; }
+        else if (an === 'rainbow') for (const m of mats) { m.color.setHSL(((t * 0.15 + ph) % 1 + 1) % 1, 0.75, 0.6); if (m.emissive && m.emissiveIntensity > 0) m.emissive.copy(m.color); }
+        else if (an === 'flicker') { const k = 0.5 + 0.5 * Math.abs(Math.sin(t * 13 + ph) * Math.sin(t * 7.3)); if (L) L.intensity = 2.2 * k; for (const m of mats) if (m.emissive) { if (m.userData.e0 == null) { m.userData.e0 = Math.max(0.7, m.emissiveIntensity || 0); if (m.emissive.getHex() === 0) m.emissive.copy(m.color); } m.emissiveIntensity = m.userData.e0 * k; } }
+      } };
+    }
     function newActor(s, list, solid) {
       const E = s.E, a = { s, me: s.me, E, y: s.y, k: {}, solid, home: s.me.position.clone(), rot: s.me.rotation.clone(), vis0: s.me.visible, ox: 0, oy: 0, oz: 0, tch: false, gone: false, open: false, doorT: 0, pressed: false, cx: E.cx, cz: E.cz, y0: s.y, y1: s.y + E.ey };
       for (const x of list) a.k[x.k] = x;
@@ -2268,6 +2334,7 @@ void main(){
       msg(''); intro(); P.check = spawn.slice(); respawn(); P.coins = 0; P.won = false; P.over = false; P.score = 0; P.lives = GM.lives || 0; P.tp = 0; chOn.clear(); resetActors(); musicOn = false; gesture(); P.t0 = performance.now(); P.passed.clear(); P.kos = 0;
       for (const s of pickups) { s.on = true; s.me.visible = true; if (s.me.userData.lid) s.me.userData.lid.rotation.x = 0; }
       for (const s of vanishers) { s.on = true; s.me.visible = true; s.timer = 0; }
+      for (const s of fallers) { s.fallT = 0; s.on = true; s.me.visible = !(s.b[8] && s.b[8].hide); s.me.position.copy(s.home); }
       for (let i = chars.length - 1; i >= 0; i--) { const c = chars[i]; if (c.portal) { scene.remove(c.me); chars.splice(i, 1); continue; } c.on = true; c.me.visible = true; c.x = c.hx; c.z = c.hz; c.hp = c.max; }
       for (const p of portals) p.alive = 0; W8.n = 0; W8.left = 0; W8.wait = 2;
     };
@@ -2298,7 +2365,7 @@ void main(){
         const E = s.E, a = (s.b[5] || 0) * Math.PI / 2, dx = Math.round(Math.sin(a) * 1e9) / 1e9, dz = Math.round(Math.cos(a) * 1e9) / 1e9;
         const ax = x - E.cx, az = z - E.cz, along = ax * dx + az * dz, across = ax * dz - az * dx;
         if (Math.abs(along) > E.sz / 2 || Math.abs(across) > E.sx / 2 + 0.2) continue;
-        let u = Math.max(0, Math.min(1, along / E.sz + 0.5)); if (s.t === 'stairs') u = Math.min(1, Math.ceil(u * 4 - 1e-6) / 4);
+        let u = Math.max(0, Math.min(1, along / E.sz + 0.5)); if (s.t === 'stairs' || s.stairs) u = Math.min(1, Math.ceil(u * 4 - 1e-6) / 4);
         const h = s.y + u * E.sy;
         if (py <= h + 0.05 && py >= h - 0.7 && (best == null || h > best)) best = h;
       }
@@ -2311,6 +2378,7 @@ void main(){
       if (t === 'boost' && fromTop) P.boost = 1.2;
       if (t === 'check') { const k = s.b.slice(0, 3).join(','); if (!P.passed.has(k)) { P.passed.add(k); } const c = [s.E.cx, s.y + s.E.ey, s.E.cz]; if (P.check.join() !== c.join()) { P.check = c; flash('Checkpoint! 🚩'); Sound.play('bell'); fxb.fire(c[0], c[1] + 0.5, c[2], '#2fbf71', 22, 4, 0.22, 7); } }
       if (t === 'vanish' && s.timer <= 0) s.timer = 0.8;
+      if (fromTop && s.fallT === 0) { s.fallT = 0.6; Sound.play('pop'); }
       if (t === 'goal' && !P.won) tryFinish();
     }
     function tryFinish() {
@@ -2388,6 +2456,18 @@ void main(){
         if (s.timer > 0) { s.timer -= dt; const f = 0.85 + 0.15 * Math.max(0, s.timer / 0.8); s.me.scale.set(B[0] * f, B[1] * f, B[2] * f); if (s.timer <= 0) { s.on = false; s.me.visible = false; s.timer = -3; } }
         else if (!s.on) { s.timer += dt; if (s.timer >= 0) { s.on = true; s.me.visible = true; s.me.scale.set(B[0], B[1], B[2]); s.timer = 0; } }
       }
+      // Surface: falls a moment after you stand on it, then comes back
+      for (const s of fallers) {
+        if (s.fallT > 0) { s.fallT -= dt; s.me.position.x = s.home.x + Math.sin(t * 70) * 0.05; if (s.fallT <= 0) { s.on = false; s.fallV = 0; s.fallT = -3; s.me.position.x = s.home.x; } }
+        else if (s.fallT < 0) { s.fallV += 22 * dt; s.me.position.y -= s.fallV * dt; s.fallT += dt; if (s.me.position.y < s.home.y - 25) s.me.visible = false; if (s.fallT >= 0) { s.fallT = 0; s.on = true; s.me.visible = !(s.b[8] && s.b[8].hide); s.me.position.copy(s.home); fxb.fire(s.home.x, s.home.y, s.home.z, '#ffffff', 10, 2, 0.18, 2); } }
+      }
+      // Blinks: shows for N seconds, then is gone for N seconds (flickers just before it goes)
+      for (const s of blinkers) {
+        const N = s.b[8].bl, ph = (t % (N * 2)), on = ph < N, warn = on && ph > N - 0.5 && Math.floor(t * 12) % 2 === 0;
+        if (s.on !== on && !(s.fallT < 0)) { s.on = on; if (!on && P.ground === s) P.ground = null; }
+        s.me.visible = on && !warn && !(s.b[8].hide) && !(s.fallT < 0 && s.me.position.y < s.home.y - 25);
+      }
+      for (const a of anims) a.up(t);
       if (!P.won && !P.over) {
         // input relative to the camera
         let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
@@ -2396,13 +2476,14 @@ void main(){
         const sy = Math.sin(yaw), cy = Math.cos(yaw);
         const wx = ix * cy + iz * sy, wz = -ix * sy + iz * cy;
         P.swim = waters.some(v => P.x > v.x0 && P.x < v.x1 && P.z > v.z0 && P.z < v.z1 && P.y + 0.6 > v.y0 && P.y < v.y1);
-        const ice = P.ground && P.ground.t === 'ice', acc = ice ? 4 : P.ground ? 40 : 12;
-        const spd = SPD * (P.boost > 0 ? 1.9 : 1) * (P.swim ? 0.6 : 1);
+        const gpr = (P.ground && P.ground.b && P.ground.b[8]) || {}, sticky = gpr.sf === 'sticky';
+        const ice = P.ground && (P.ground.t === 'ice' || gpr.sf === 'ice'), acc = ice ? 4 : P.ground ? 40 : 12;
+        const spd = SPD * (P.boost > 0 ? 1.9 : 1) * (P.swim ? 0.6 : 1) * (sticky ? 0.45 : 1);
         if (P.drv) { driveInput(dt, ix, iz); jumpQ = false; atkQ = false; }
         else {
         if (P.hurt <= 0.45) { P.vx += (wx * spd - P.vx) * Math.min(1, acc * dt / spd * 2.5); P.vz += (wz * spd - P.vz) * Math.min(1, acc * dt / spd * 2.5); }
         if (lock) P.face = yaw + Math.PI; else if (il > 0.1) P.face = Math.atan2(wx, wz);
-        if (jumpQ && (P.ground || P.swim)) { P.vy = P.swim ? 6 : JMP; P.ground = null; }
+        if (jumpQ && (P.ground || P.swim)) { P.vy = P.swim ? 6 : sticky ? JMP * 0.65 : JMP; P.ground = null; }
         jumpQ = false;
         if (atkQ) attack(); atkQ = false;
         }
@@ -2410,6 +2491,8 @@ void main(){
         // ride moving things
         if (P.ground && P.ground.dr && Math.abs(P.ground.dr) < 1) { const G = P.ground, dx = P.x - G.rcx, dz = P.z - G.rcz, c = Math.cos(G.dr), sn = Math.sin(G.dr); P.x = G.rcx + dx * c + dz * sn; P.z = G.rcz - dx * sn + dz * c; P.face += G.dr; }
         if (P.ground && P.ground.dx) P.x += P.ground.dx; if (P.ground && P.ground.dz) P.z += P.ground.dz; if (P.ground && P.ground.dy) P.y += P.ground.dy;
+        // conveyor: carries you the way it faces
+        if (gpr.sf === 'conv' && P.ground && P.ground.on !== false) { const a = (P.ground.b[5] || 0) * Math.PI / 2, v = (gpr.cs || 4) * 0.9 * dt; P.x += Math.sin(a) * v; P.z += Math.cos(a) * v; }
         // move one axis at a time and stop at things
         const list = near(P.x - 2, P.y - 2, P.z - 2, P.x + 2, P.y + 3, P.z + 2), px0 = P.x, pz0 = P.z, py0 = P.y, onT = P.ground && (P.ground.t === 'terrain' || P.ground.terr);
         P.x += P.vx * dt; for (const b of list) if (P.vx && !b.o && side(b, P.x, P.y, P.z) && !stepUp(b, list)) { P.x = P.vx > 0 ? b.x0 - HW - 1e-4 : b.x1 + HW + 1e-4; P.vx = 0; touch(b.s, false); }
@@ -2542,6 +2625,7 @@ void main(){
       stop() { alive = false; Sound.stopMusic(); cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('mousemove', mm); document.removeEventListener('pointerlockchange', plc); if (document.pointerLockElement === cv) document.exitPointerLock(); if (bloom) bloom.dispose(); ren.dispose(); host.replaceChildren(); host.classList.remove('zp-host'); },
       drive: () => ({ near: !!drvNear.a, on: !!P.drv, spd: +(P.drvSpd || 0).toFixed(2), face: +P.face.toFixed(3) }),
       glow: () => !!(bloom && Q === 'high'),
+      extras: () => { let lights = 0, labels = 0, fx = 0; scene.traverse(o => { if (o.isPointLight) lights++; if (o.userData && o.userData.label) labels++; }); for (const o of scene.children) if (o.userData.block && o.userData.fxs) fx++; return { lights, labels, fx, anims: anims.length, fall: fallers.map(s => ({ on: s.on, t: +s.fallT.toFixed(2), y: +s.me.position.y.toFixed(2) })), blink: blinkers.map(s => s.on), kit: scene.children.filter(o => o.userData.block && o.userData.block[3] === 'kit').length }; },
       state: () => ({ paused, x: P.x, y: P.y, z: P.z, coins: P.coins, won: P.won, over: P.over, score: P.score, lives: P.lives, open: [...chOn], ground: !!P.ground, hp: P.hp, kos: P.kos, wave: W8.n, swim: P.swim }),
       lock: on => { if (on !== undefined) setLock(on); return { lock, sens, face: P.face, yaw }; },
       chars: () => chars.map(c => ({ t: c.t, on: c.on, x: +c.x.toFixed(2), z: +c.z.toFixed(2), hp: c.hp })),
@@ -2557,5 +2641,5 @@ void main(){
       warp: (x, y, z) => { P.x = x; P.y = y; P.z = z; P.vx = P.vy = P.vz = 0; },
     };
   }
-  window.ZanyPlay = { TN, TNS, THMAX, TMATS, TMAT_NAMES, terrainData, packTerrain, terrainAt, terrainMesh, terrainWater, BEHAVIORS, BH_MAX, CH_NAMES, CH_COLORS, cleanBh, bhDefault, canBh, bhFor, canMoveBh, canDrive, SOUNDS, MUSIC, Sound, SKY, SKY_NAMES, FOGS, FOG_NAMES, WEATHER, PATTERNS, QKEY, quality, tick, weather, emitter, ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
+  window.ZanyPlay = { KIT_N, XFX, XAN, XSF, XBL, canSurf, canXtra, lightBudget, TN, TNS, THMAX, TMATS, TMAT_NAMES, terrainData, packTerrain, terrainAt, terrainMesh, terrainWater, BEHAVIORS, BH_MAX, CH_NAMES, CH_COLORS, cleanBh, bhDefault, canBh, bhFor, canMoveBh, canDrive, SOUNDS, MUSIC, Sound, SKY, SKY_NAMES, FOGS, FOG_NAMES, WEATHER, PATTERNS, QKEY, quality, tick, weather, emitter, ext, MAXS, canTilt, cleanTurn, cleanTilt, GROUPS, canHide, canPass, cleanProps, GAME_TYPES, WEAPONS, WSHAPES, FWEAPONS, KNOBS, COMBAT, cleanGame, useGame, weaponModel, charModel, sayText, TYPES, COLORS, SKIES, MAX, clean, makeBlock, lights, start };
 })();

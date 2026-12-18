@@ -365,7 +365,7 @@ const APPV = ((document.currentScript && document.currentScript.src.match(/v=(\d
 const loadJs = src => new Promise((ok, no) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const t = document.createElement('script'); t.src = src + '?v=' + APPV; t.dataset.src = src; t.onload = ok; t.onerror = no; document.head.append(t); });
 async function openStudio() {
   show('studio', 'studio'); document.title = 'Zany Studio — Zanycade';
-  try { await Promise.all(['studio-play', 'studio-gen', 'echo', 'studio-code'].map(f => loadJs(ROOT + 'preview/' + f + '.js'))); await loadJs(ROOT + 'preview/elix/elix.js'); await loadJs(ROOT + 'preview/studio.js'); } // ELIX (the Studio AI) sits in front of echo.js
+  try { await Promise.all(['studio-play', 'blockkit', 'studio-gen', 'echo', 'studio-code'].map(f => loadJs(ROOT + 'preview/' + f + '.js'))); await loadJs(ROOT + 'preview/elix/elix.js'); await loadJs(ROOT + 'preview/studio.js'); } // ELIX (the Studio AI) sits in front of echo.js
   catch { toast('Couldn’t open the Studio. Check your internet and try again.'); return; }
   try {
     await window.ZanyStudio.show({ h, toast, ask, askText, ACC, root: ROOT, signedIn, handOff: studioHandOff, sandboxShim: SANDBOX_SHIM });

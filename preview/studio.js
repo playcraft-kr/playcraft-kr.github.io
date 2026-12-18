@@ -7,7 +7,7 @@ window.ZanyStudio = (function () {
   let TRD = null, trMesh = null, pickPlane = null, brushing = null;
   let THREE, ren, scene, cam, raf = 0, ghost, ghostM = null, ghostKey = '', ground, grid, gscene, gizmo, gz, selBox, preview = null, pick = null;
   let meshes = new Map(), cache = {}, gcache = {}, geo = {}, thumbs = new Map(), dragType = null, sel = null, multi = new Set(), clip = null, boxSel = null, clickShift = false;
-  let st = { tool: 'build', gizmo: 'move', type: 'block', color: 3, rot: 0, size: [1, 1, 1], cat: 'all', q: '', grid: true }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
+  let st = { tool: 'build', gizmo: 'move', type: 'block', kid: 0, color: 3, rot: 0, size: [1, 1, 1], cat: 'all', q: '', grid: true }, world = null, worlds = [], undo = [], redo = [], view = { yaw: 0.8, pitch: 0.75, dist: 22, tx: 0, ty: 0, tz: 0 };
   let player = null, ctx = null, dirty = false, net = null, lastDesc = '', roll = 0;
   const key = (x, y, z) => x + ',' + y + ',' + z;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -429,7 +429,7 @@ window.ZanyStudio = (function () {
     cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('wheel', e => { e.preventDefault(); view.dist = Math.max(4, Math.min(120, view.dist * (1 + Math.max(-0.5, Math.min(0.5, e.deltaY * 0.001))))); }, { passive: false });
     // drag a thing from the library onto the world
-    cv.addEventListener('dragover', e => { if (!dragType) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const k = st.type; st.type = dragType; showGhost(pick(e), 'build'); st.type = k; });
+    cv.addEventListener('dragover', e => { if (!dragType) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const k = st.type, kd = st.kid, sz = st.size; if (dragType.startsWith('kit:')) { st.type = 'kit'; st.kid = +dragType.slice(4); st.size = window.ZanyKit.def(st.kid).slice(); } else st.type = dragType; showGhost(pick(e), 'build'); st.type = k; st.kid = kd; st.size = sz; });
     cv.addEventListener('drop', e => { if (!dragType) return; e.preventDefault(); const t = dragType; dragType = null; choose(t); act(pick(e), false, 'build'); });
     addEventListener('keydown', onKey);
   }
@@ -506,11 +506,11 @@ window.ZanyStudio = (function () {
     const T0 = badgeTex[k], sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T0.t, depthTest: false, transparent: true })), E = P().ext(b);
     sp.scale.set(0.8 * T0.n / E.sx, 0.8 / E.sy, 1); sp.position.y = 0.5 + 0.6 / E.sy; sp.renderOrder = 8; sp.raycast = () => {}; sp.userData.badge = true; me.add(sp);
   }
-  function addMesh(b) { const me = P().makeBlock(THREE, b, cache, geo, true); badge(b, me); if (b[8] && b[8].eh) me.visible = false; scene.add(me); meshes.set(key(b[0], b[1], b[2]), me); }
+  function addMesh(b) { if (b[8] && Number.isInteger(b[8].lt)) { let n = 0; for (const m of meshes.values()) if (m.userData.light) n++; P().lightBudget(8 - n); } const me = P().makeBlock(THREE, b, cache, geo, true); badge(b, me); if (b[8] && b[8].eh) me.visible = false; scene.add(me); meshes.set(key(b[0], b[1], b[2]), me); }
   function delMesh(x, y, z) { const k = key(x, y, z), me = meshes.get(k); if (me) { scene.remove(me); meshes.delete(k); } }
   // the see-through copy of what you are about to place
   function ghostModel(b) {
-    const k = [b[3], b[4], b[5], b[7]].join('|');
+    const k = [b[3], b[4], b[5], b[7], b[8] && b[8].kid].join('|');
     if (k !== ghostKey) {
       if (ghostM) scene.remove(ghostM);
       ghostM = P().makeBlock(THREE, b, gcache, geo, b[3] === 'spawn');
@@ -525,7 +525,7 @@ window.ZanyStudio = (function () {
     if (!p || tool === 'select') { ghost.visible = false; return; }
     const build = tool === 'build', c = build ? p.place : p.on;
     if (!c) { ghost.visible = false; return; }
-    const b = build ? [c[0], c[1], c[2], st.type, st.color, st.rot, null, st.size.some(n => n > 1) ? st.size : null] : c, E = P().ext(b);
+    const b = build ? [c[0], c[1], c[2], st.type, st.color, st.rot, null, st.size.some(n => n > 1) ? st.size : null, st.type === 'kit' ? { kid: st.kid || 0 } : null] : c, E = P().ext(b);
     ghost.visible = true; ghost.position.set(E.cx, b[1] + E.ey / 2, E.cz); ghost.rotation.y = (b[5] || 0) * Math.PI / 2; ghost.scale.set(E.sx, E.sy, E.sz);
     ghost.material.opacity = build ? 0.12 : 0.35;
     ghost.material.color.set(tool === 'erase' ? '#ff4d4d' : tool === 'paint' ? P().COLORS[st.color] : '#ffffff');
@@ -829,7 +829,7 @@ window.ZanyStudio = (function () {
     const btn = (label, fn, title, id) => h('button', { class: 'st-tb', type: 'button', title: title || '', onclick: fn, ...(id ? { id } : {}) }, label);
     const rows = [
       h('div', { class: 'st-ihead' }, h('span', { class: 'st-ico', text: '🧩' }), h('div', {}, h('b', { text: `${n} things selected` }), h('small', { text: 'Shift-click to add or remove. Drag the arrows to move them all.' }))),
-      sec('Color', swatches(null, i => editMany(nb => { nb[4] = i; }, 'Painted'), 'st-mcol')),
+      sec('Color', swatches(null, i => editMany(nb => { nb[4] = i; if (nb[3] === 'kit') { while (nb.length < 8) nb.push(null); nb[8] = { ...(nb[8] || {}), cu: true }; } }, 'Painted'), 'st-mcol')),
       groupBhSec(bl, sec),
       sec('Material', h('div', { class: 'st-seg', id: 'st-mmat' }, ...MATS.map(([k, nm]) => h('button', { type: 'button', onclick: () => setPrMany('mat', k || undefined, 'Material:') }, nm)))),
       sec('Line up', h('div', { class: 'st-seg', id: 'st-align' }, btn('⇥ Same X', () => lineUp(0, 'Lined up'), 'Same left-right spot as the first one'), btn('⤓ Same Z', () => lineUp(2, 'Lined up'), 'Same front-back spot as the first one'), btn('⬍ Same height', () => lineUp(1, 'Lined up'), 'Same height as the first one')),
@@ -964,14 +964,14 @@ window.ZanyStudio = (function () {
       let b;
       change(() => {
         if (st.type === 'spawn') { const i = world.blocks.findIndex(o => o[3] === 'spawn'); if (i >= 0) { const o = world.blocks[i]; world.blocks.splice(i, 1); delMesh(o[0], o[1], o[2]); } }
-        b = P().clean({ blocks: [[x, y, z, st.type, st.color, st.rot, st.type === 'bot' ? botSay : null, st.size]] }).blocks[0]; world.blocks.push(b); addMesh(b);
+        b = P().clean({ blocks: [[x, y, z, st.type, st.color, st.rot, st.type === 'bot' ? botSay : null, st.size, st.type === 'kit' ? { kid: st.kid || 0 } : null]] }).blocks[0]; world.blocks.push(b); addMesh(b);
       });
-      log(`Placed ${T()[b[3]].name} (${x}, ${y}, ${z})`);
+      log(`Placed ${nameOf(b)} (${x}, ${y}, ${z})`);
     } else if (p.on) {
       if (isLocked(p.on)) { ctx.toast('That is locked 🔒. Unlock it in Properties first.'); return; }
       const [x, y, z] = p.on, i = find(x, y, z); if (i < 0) return;
       if (tool === 'erase') { const name = T()[world.blocks[i][3]].name; change(() => { world.blocks.splice(i, 1); delMesh(x, y, z); }); if (sel === key(x, y, z)) sel = null; log(`Erased ${name} (${x}, ${y}, ${z})`); refreshSel(); insp(); }
-      else if (tool === 'paint') { if (world.blocks[i][4] === st.color) return; const nb = world.blocks[i].slice(); nb[4] = st.color; replaceAt(key(x, y, z), nb, 'Painted'); }
+      else if (tool === 'paint') { const o = world.blocks[i], kit = o[3] === 'kit'; if (o[4] === st.color && (!kit || (o[8] && o[8].cu))) return; const nb = o.slice(); nb[4] = st.color; if (kit) { while (nb.length < 8) nb.push(null); nb[8] = { ...(o[8] || {}), cu: true }; } replaceAt(key(x, y, z), nb, 'Painted'); }
     }
   }
   function dupSel() {
@@ -1048,6 +1048,7 @@ window.ZanyStudio = (function () {
   function setTool(k) { st.tool = k; if (ghost) ghost.visible = false; if (ghostM) ghostM.visible = false; refreshSel(); tools(); insp(); }
   function setGizmo(k) { st.gizmo = k; if (st.tool !== 'select') st.tool = 'select'; refreshSel(); tools(); }
   function choose(k) {
+    if (typeof k === 'string' && k.startsWith('kit:')) return chooseKit(+k.slice(4));
     pushRecent(k);
     const TT = T()[k], was = T()[st.type];
     st.type = k; st.tool = 'build'; st.color = defColor(k);
@@ -1069,22 +1070,131 @@ window.ZanyStudio = (function () {
   // ---- asset library: categories, search, thumbnails, click or drag to place ----
   let libSig = '';
   function lib() {
-    const TT = T(), q = st.q.trim().toLowerCase();
+    const TT = T(), q = st.q.trim().toLowerCase(), box = $('#st-types');
     drawRecent();
-    $('#st-cats').replaceChildren(...[['all', 'All'], ...P().GROUPS].map(([g, gn]) => h('button', { class: 'st-cat', type: 'button', 'aria-pressed': String(st.cat === g), onclick: () => { st.cat = g; lib(); } }, gn)));
+    $('#st-cats').replaceChildren(...[['all', 'All'], ['kit', '🧩 30,000 Blocks'], ...P().GROUPS].map(([g, gn]) => h('button', { class: 'st-cat' + (g === 'kit' ? ' st-catkit' : ''), type: 'button', 'aria-pressed': String(st.cat === g), 'data-cat': g, onclick: () => { st.cat = g; lib(); } }, gn)));
+    if (st.cat === 'kit') { libSig = ''; kitView(box); return; }
+    if (box.dataset.kit) { delete box.dataset.kit; box.classList.remove('st-kitmode'); box.onscroll = null; libSig = ''; }
     const ko = q && window.ZanyEcho && window.ZanyEcho.koTypes ? window.ZanyEcho.koTypes(q, TT) : [];
-    const keys = Object.keys(TT).filter(k => (st.cat === 'all' || q || (TT[k].group || 'blocks') === st.cat) && (!q || ko.includes(k) || (TT[k].name + ' ' + (TT[k].tags || '') + ' ' + k).toLowerCase().includes(q)));
-    const sig = keys.join() + '|' + thumbs.size;
-    if (sig === libSig) { for (const el of $('#st-types').querySelectorAll('.st-type')) el.setAttribute('aria-pressed', String(el.dataset.t === st.type && st.tool === 'build')); return; }
+    const keys = Object.keys(TT).filter(k => !TT[k].hide && (st.cat === 'all' || q || (TT[k].group || 'blocks') === st.cat) && (!q || ko.includes(k) || (TT[k].name + ' ' + (TT[k].tags || '') + ' ' + k).toLowerCase().includes(q)));
+    const kn = q && ZK() ? ZK().find(q).ids.length : 0;
+    const sig = keys.join() + '|' + thumbs.size + '|' + kn;
+    if (sig === libSig) { for (const el of box.querySelectorAll('.st-type')) el.setAttribute('aria-pressed', String(el.dataset.t === st.type && st.tool === 'build')); return; }
     libSig = sig;
-    $('#st-types').replaceChildren(...(keys.length ? keys.map(k => {
+    const more = kn ? [h('button', { class: 'st-kmore', type: 'button', id: 'st-kmore', onclick: () => { st.cat = 'kit'; KIT.show = 'all'; lib(); } }, `🧩 ${kn.toLocaleString('en-US')} Block Kit blocks match “${st.q.trim()}” →`)] : [];
+    box.replaceChildren(...(keys.length ? keys.map(k => {
       const src = thumbs.get(k), btn = h('button', { class: 'st-type', type: 'button', draggable: 'true', 'data-t': k, 'aria-pressed': String(st.type === k && st.tool === 'build'), title: TT[k].name + ' — click, then click the world (or drag it in)', onclick: () => choose(k) },
         src ? h('img', { src, alt: '', width: '64', height: '64' }) : h('span', { class: 'st-ico', 'aria-hidden': 'true', text: TT[k].icon }), h('small', { text: TT[k].name }));
       btn.addEventListener('dragstart', e => { dragType = k; e.dataTransfer.setData('text/plain', k); e.dataTransfer.effectAllowed = 'copy'; });
       btn.addEventListener('dragend', () => { dragType = null; if (ghostM) ghostM.visible = false; if (ghost) ghost.visible = false; });
       return btn;
-    }) : [h('p', { class: 'st-empty', text: 'Nothing found. Try another word.' })]));
+    }) : more.length ? [] : [h('p', { class: 'st-empty', text: 'Nothing found. Try another word.' })]), ...more);
   }
+  // ---- Block Kit: 30,000 blocks (blockkit.js) to filter, sort and favorite; the grid only makes the cells you can see ----
+  const KF = 'zany.kit.fav', KR = 'zany.kit.recent', KU = 'zany.kit.uses';
+  const kload = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch { return d; } };
+  const ZK = () => window.ZanyKit;
+  const KIT = { fam: '', m: -1, p: -1, v: -1, sort: 'pop', show: 'all', list: null, sig: '',
+    fav: new Set((Array.isArray(kload(KF, [])) ? kload(KF, []) : []).filter(Number.isInteger)), rec: (Array.isArray(kload(KR, [])) ? kload(KR, []) : []).filter(Number.isInteger), uses: (o => o && typeof o === 'object' && !Array.isArray(o) ? o : {})(kload(KU, {})) };
+  const kitName = (id, ko) => ZK() ? ZK().name(id || 0, ko) : 'Block Kit';
+  const nameOf = b => !b ? '' : b[3] === 'kit' ? kitName(b[8] && b[8].kid) : (T()[b[3]] || {}).name || b[3];
+  function kitSave() { try { localStorage.setItem(KF, JSON.stringify([...KIT.fav].slice(-500))); localStorage.setItem(KR, JSON.stringify(KIT.rec.slice(0, 40))); localStorage.setItem(KU, JSON.stringify(KIT.uses)); } catch {} }
+  function chooseKit(id) {
+    const K = ZK(); if (!K || !K.ok(id)) return;
+    KIT.rec = [id, ...KIT.rec.filter(x => x !== id)].slice(0, 40); KIT.uses[id] = Math.min(99, (KIT.uses[id] || 0) + 1);
+    const ks = Object.keys(KIT.uses); if (ks.length > 300) ks.sort((a, b) => KIT.uses[a] - KIT.uses[b]).slice(0, ks.length - 300).forEach(k => delete KIT.uses[k]);
+    kitSave(); pushRecent('kit:' + id);
+    st.type = 'kit'; st.kid = id; st.tool = 'build'; st.color = 3; st.size = K.def(id).slice();
+    ghostKey = ''; refreshSel(); tools(); insp();
+  }
+  function toggleFav(id) { if (KIT.fav.has(id)) KIT.fav.delete(id); else KIT.fav.add(id); kitSave(); for (const el of document.querySelectorAll(`.st-kfav[data-k="${id}"]`)) { el.textContent = KIT.fav.has(id) ? '★' : '☆'; el.setAttribute('aria-pressed', String(KIT.fav.has(id))); } const f = $('#st-kshow-fav'); if (f) f.textContent = `★ Favorites (${KIT.fav.size})`; if (KIT.show === 'fav') { KIT.sig = ''; lib(); } }
+  function kitList() {
+    const K = ZK(); if (!K) return [];
+    const sig = [st.q, KIT.fam, KIT.m, KIT.p, KIT.v, KIT.sort, KIT.show, KIT.show === 'fav' ? [...KIT.fav].join() : KIT.show === 'rec' ? KIT.rec.join() : ''].join('|');
+    if (sig === KIT.sig && KIT.list) return KIT.list;
+    const r = K.find(st.q, { fam: KIT.fam, m: KIT.m, p: KIT.p, v: KIT.v });
+    let ids;
+    if (KIT.show === 'rec') { const ok = new Set(r.ids); ids = KIT.rec.filter(i => ok.has(i)); }
+    else ids = K.sort(KIT.show === 'fav' ? Array.from(r.ids).filter(i => KIT.fav.has(i)) : r.ids, KIT.sort, KIT.uses);
+    KIT.sig = sig; KIT.list = ids; return ids;
+  }
+  function kitHead() {
+    const K = ZK(), n = KIT.list ? KIT.list.length : 0, again = () => { KIT.sig = ''; lib(); };
+    const sel = (id, label, opts, cur, set) => { const s = h('select', { id, class: 'st-ksel', 'aria-label': label, title: label }, ...opts.map(([v, t]) => { const o = h('option', { value: String(v), text: t }); if (String(v) === String(cur)) o.selected = true; return o; })); s.addEventListener('change', () => { set(s.value); again(); }); return s; };
+    return h('div', { class: 'st-khead' },
+      h('div', { class: 'st-kfams', role: 'group', 'aria-label': 'Shape groups' }, ...[['', 'All shapes'], ...K.FAMS.map(f => [f[0], f[1]])].map(([k, t]) => h('button', { type: 'button', class: 'st-cat', 'data-fam': k, 'aria-pressed': String(KIT.fam === k), onclick: () => { KIT.fam = k; again(); } }, t))),
+      h('div', { class: 'st-kpals', role: 'group', 'aria-label': 'Color themes' }, h('button', { type: 'button', class: 'st-kpal st-kany', title: 'Any colors', 'aria-label': 'Any colors', 'aria-pressed': String(KIT.p < 0), onclick: () => { KIT.p = -1; again(); } }, '✱'),
+        ...K.PALS.map((p, i) => h('button', { type: 'button', class: 'st-kpal', 'data-pal': p[0], title: `${p[1]} · ${p[2]}`, 'aria-label': p[1] + ' colors', 'aria-pressed': String(KIT.p === i), style: `background:linear-gradient(135deg,${p[4]} 55%,${p[5]} 55%)`, onclick: () => { KIT.p = KIT.p === i ? -1 : i; again(); } }))),
+      h('div', { class: 'st-ksels' },
+        sel('st-kmat', 'Material', [[-1, '🧱 Any material'], ...K.MATS.map((m, i) => [i, m[1]])], KIT.m, v => { KIT.m = +v; }),
+        sel('st-kvar', 'Style', [[-1, '✨ Any style'], ...K.VARS.map((v, i) => [i, v[1] || 'Plain'])], KIT.v, v => { KIT.v = +v; }),
+        sel('st-ksort', 'Sort by', [['pop', '⭐ Popular'], ['new', '🆕 Newest'], ['az', '🔤 A to Z'], ['size', '📏 Size'], ['color', '🌈 Color']], KIT.sort, v => { KIT.sort = v; })),
+      h('div', { class: 'st-kshow' }, ...[['all', '🧩 All'], ['fav', `★ Favorites (${KIT.fav.size})`], ['rec', '🕘 Recent']].map(([k, t]) => h('button', { type: 'button', class: 'st-cat', id: 'st-kshow-' + k, 'aria-pressed': String(KIT.show === k), onclick: () => { KIT.show = k; again(); } }, t)),
+        h('small', { class: 'st-kcount', id: 'st-kcount', text: `${n.toLocaleString('en-US')} of ${K.N.toLocaleString('en-US')}` })));
+  }
+  function kitView(box) {
+    const K = ZK();
+    if (!K) { box.replaceChildren(h('p', { class: 'st-empty', text: 'The Block Kit is still loading…' })); return; }
+    const sig0 = KIT.sig, ids = kitList(), fresh = box.dataset.kit !== '1';
+    box.classList.add('st-kitmode'); box.dataset.kit = '1';
+    let grid = $('#st-kgrid');
+    if (fresh || !grid) { grid = h('div', { class: 'st-kgrid', id: 'st-kgrid', role: 'list' }); box.replaceChildren(kitHead(), grid); box.onscroll = () => kitDraw(); box.scrollTop = 0; if (!box._ro && window.ResizeObserver) { box._ro = new ResizeObserver(() => kitDraw()); box._ro.observe(box); } }
+    else { box.querySelector('.st-khead').replaceWith(kitHead()); if (sig0 !== KIT.sig) { grid.replaceChildren(); box.scrollTop = 0; } }
+    grid.querySelector('.st-empty') && grid.replaceChildren();
+    if (!ids.length) grid.append(h('p', { class: 'st-empty', text: KIT.show === 'fav' ? 'No favorites yet. Tap ☆ on a block to keep it here.' : KIT.show === 'rec' ? 'Blocks you use show up here.' : 'No blocks match. Try another word or filter.' }));
+    kitDraw();
+  }
+  const KH = 98, KW = 76, KG = 6;
+  function kitDraw() {
+    const box = $('#st-types'), grid = $('#st-kgrid'); if (!grid || !KIT.list || box.dataset.kit !== '1') return;
+    const list = KIT.list, W = grid.clientWidth || Math.max(150, box.clientWidth - 16), cols = Math.max(2, Math.floor((W + KG) / (KW + KG))), cw = (W - (cols - 1) * KG) / cols, n = list.length, rows = Math.ceil(n / cols);
+    grid.style.height = Math.max(rows * KH, n ? 0 : 60) + 'px';
+    const top = box.scrollTop - grid.offsetTop, r0 = Math.max(0, Math.floor(top / KH) - 1), r1 = Math.min(rows, Math.ceil((top + (box.clientHeight || 500)) / KH) + 1), want = new Map();
+    for (let r = r0; r < r1; r++) for (let c = 0; c < cols; c++) { const i = r * cols + c; if (i >= n) break; want.set(list[i], [c * (cw + KG), r * KH]); }
+    const have = new Map();
+    for (const el of [...grid.querySelectorAll('.st-kcell')]) { const id = +el.dataset.k; if (want.has(id) && !have.has(id)) have.set(id, el); else el.remove(); }
+    for (const [id, [x, y]] of want) {
+      let el = have.get(id); if (!el) { el = kitCell(id); grid.append(el); }
+      el.style.transform = `translate(${x}px,${y}px)`; el.style.width = cw + 'px';
+      el.setAttribute('aria-pressed', String(st.tool === 'build' && st.type === 'kit' && st.kid === id));
+    }
+    kitThumbsFor([...want.keys()]);
+  }
+  function kitCell(id) {
+    const I = ZK().info(id), src = kthumbs.get(id);
+    const el = h('button', { class: 'st-type st-kcell', type: 'button', draggable: 'true', role: 'listitem', 'data-k': String(id), title: `${I.name} · ${I.ko} (#${id}) — click, then click the world`, onclick: () => chooseKit(id) },
+      src ? h('img', { src, alt: '', width: '56', height: '56' }) : h('span', { class: 'st-kph', 'aria-hidden': 'true', style: `background:linear-gradient(135deg,${I.c1} 55%,${I.c2} 55%)` }),
+      h('small', { text: I.name }),
+      h('span', { class: 'st-kfav', role: 'button', tabindex: '-1', 'data-k': String(id), 'aria-label': 'Favorite', 'aria-pressed': String(KIT.fav.has(id)), onclick: e => { e.stopPropagation(); toggleFav(id); } }, KIT.fav.has(id) ? '★' : '☆'));
+    el.addEventListener('dragstart', e => { dragType = 'kit:' + id; e.dataTransfer.setData('text/plain', dragType); e.dataTransfer.effectAllowed = 'copy'; });
+    el.addEventListener('dragend', () => { dragType = null; if (ghostM) ghostM.visible = false; if (ghost) ghost.visible = false; });
+    return el;
+  }
+  // kit pictures: drawn when a cell comes into view (a few per frame), kept for the last 900 blocks
+  const kthumbs = new Map(); let kq = [], kBusy = false, kRen = null, kScene = null, kCam = null; const kc = {}, kg = {};
+  function kitThumbsFor(ids, extra) { if (!THREE) return; const need = ids.filter(id => !kthumbs.has(id)); kq = extra ? kq.concat(need.filter(i => !kq.includes(i))) : need.concat(kq.filter(i => !need.includes(i)).slice(0, 12)); if (kq.length && !kBusy) { kBusy = true; requestAnimationFrame(kitPump); } }
+  function kitPump() {
+    try {
+      if (!kRen) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 112;
+        kRen = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); kRen.setPixelRatio(1); kRen.setSize(112, 112, false);
+        kScene = new THREE.Scene(); P().lights(THREE, kScene, 'day', { dome: false }); kScene.background = null; kScene.fog = null; kCam = new THREE.PerspectiveCamera(30, 1, 0.05, 500);
+      }
+      const t0 = performance.now(), dir = new THREE.Vector3(1, 0.8, 1.35).normalize();
+      while (kq.length && performance.now() - t0 < 14) {
+        const id = kq.shift(); if (kthumbs.has(id)) continue;
+        const D = ZK().def(id), me = P().makeBlock(THREE, [0, 0, 0, 'kit', 3, 0, null, D.some(v => v > 1) ? D.slice() : null, { kid: id }], kc, kg, false); kScene.add(me);
+        const bb = new THREE.Box3().setFromObject(me), ctr = bb.getCenter(new THREE.Vector3()), rad = Math.max(0.3, bb.getSize(new THREE.Vector3()).length() / 2);
+        kCam.position.copy(ctr).addScaledVector(dir, rad / Math.sin(15 * Math.PI / 180) * 0.92); kCam.lookAt(ctr);
+        kRen.render(kScene, kCam); kScene.remove(me);
+        const url = kRen.domElement.toDataURL('image/png'); kthumbs.set(id, url); if (kthumbs.size > 900) kthumbs.delete(kthumbs.keys().next().value);
+        for (const ph of document.querySelectorAll(`.st-kcell[data-k="${id}"] .st-kph, [data-kthumb="${id}"]`)) ph.replaceWith(h('img', { src: url, alt: '', width: ph.dataset.kthumb ? ph.getAttribute('width') || '40' : '56', height: ph.dataset.kthumb ? ph.getAttribute('height') || '40' : '56' }));
+      }
+    } catch (e) { kq = []; log('Couldn’t draw Block Kit pictures: ' + (e && e.message || e), 'warn'); }
+    if (kq.length) requestAnimationFrame(kitPump); else kBusy = false;
+  }
+  // a kit picture (or a placeholder that turns into one when it's drawn)
+  function kitImg(id, size) { const src = kthumbs.get(id); if (src) return h('img', { src, alt: '', width: String(size), height: String(size) }); const I = ZK() ? ZK().info(id) : null; kitThumbsFor([id], true); return h('span', { class: 'st-kph st-kph-s', 'data-kthumb': String(id), width: String(size), height: String(size), style: `width:${size}px;height:${size}px;` + (I ? `background:linear-gradient(135deg,${I.c1} 55%,${I.c2} 55%)` : '') }); }
   // one small picture per thing, drawn once in the background
   let thumbsBusy = false;
   async function makeThumbs() {
@@ -1093,7 +1203,7 @@ window.ZanyStudio = (function () {
       const cv = document.createElement('canvas'); cv.width = cv.height = 128;
       const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(128, 128, false);
       const camT = new THREE.PerspectiveCamera(30, 1, 0.05, 500), tc = {}, tg = {}, dir = new THREE.Vector3(1, 0.8, 1.35).normalize();
-      const keys = Object.keys(T());
+      const keys = Object.keys(T()).filter(k => !T()[k].hide);
       for (let n = 0; n < keys.length; n++) {
         const k = keys[n]; if (thumbs.has(k)) continue;
         const sc = new THREE.Scene(); P().lights(THREE, sc, 'day', { dome: false }); sc.background = null; sc.fog = null;
@@ -1154,9 +1264,23 @@ window.ZanyStudio = (function () {
     if (Z.canDrive(b[3]) && !list.length) grp.push(h('button', { class: 'btn ghost small', type: 'button', id: 'st-mkdrive', onclick: () => setBh([Z.bhDefault('drive')], 'Made drivable:') }, '🚗 Make it drivable'));
     if (b[3] === 'ball' && !list.length) grp.push(h('p', { class: 'st-tip', text: '⚽ Players kick this ball when they run into it. Put a 🥅 Soccer goal (or a 🏀 hoop) in your world and goals give points.' }));
     // nothing yet: a few one-tap favorites (a talking bot gets its talking ones)
-    const qk = (b[3] === 'bot' ? ['ask', 'quest', 'say'] : ['spin', 'float', 'collect', 'say']).filter(k => avail.includes(k));
+    const qk = (b[3] === 'bot' ? ['ask', 'quest', 'say'] : ['spin', 'float', 'collect', 'say', 'slide', 'bounce', 'hurt', 'heal', 'speed', 'checkpoint', 'win', 'lose', 'sound']).filter(k => avail.includes(k));
     const quick = !list.length && qk.length ? [h('div', { class: 'st-bhquick' }, ...qk.map(k => h('button', { type: 'button', class: 'chip', id: 'st-q-' + k, onclick: () => setBh([Z.bhDefault(k)], `Added “${BH[k].name}” to`) }, `${BH[k].icon} ${BH[k].name}`)))] : [];
     return sec('Behaviors', ...grp, ...(list.length ? [] : [h('p', { class: 'st-tip', text: b[3] === 'bot' ? 'Make your bot talk when players walk up: ask a question with two answers, give a quest, or say something.' : 'Make it do something when you play: spin, float, chase, give points, open doors, talk…' })]), ...quick, ...cards, list.length < Z.BH_MAX ? add : h('small', { class: 'st-tip', text: 'Up to 4 behaviors on one thing.' }));
+  }
+  // ---- Block Kit section: change the shape, material, colors or style of a placed kit block ----
+  function kitSec(b, id, setPr, sec) {
+    const K = ZK(), I = K.info(id), go = (s2, m, p2, v) => setPr('kid', K.idOf(s2, m, p2, v), 'Block Kit:');
+    const sel = (label, list, cur, f, sid) => { const s2 = h('select', { class: 'st-ksel', id: sid, 'aria-label': label }, ...list.map((r, i) => { const o = h('option', { value: String(i), text: r[1] || 'Plain' }); if (i === cur) o.selected = true; return o; })); s2.addEventListener('change', () => f(+s2.value)); return h('label', { class: 'st-bhp' }, h('span', { text: label }), s2); };
+    return sec('🧩 Block Kit',
+      sel('Shape', K.SHAPES, I.s, x => go(x, I.m, I.p, I.v), 'st-kishape'),
+      sel('Material', K.MATS, I.m, x => go(I.s, x, I.p, I.v), 'st-kimat'),
+      h('label', { class: 'st-bhp' }, h('span', { text: 'Color theme' }), h('div', { class: 'st-kpals', id: 'st-kipal' }, ...K.PALS.map((p2, i) => h('button', { type: 'button', class: 'st-kpal', title: `${p2[1]} · ${p2[2]}`, 'aria-label': p2[1] + ' colors', 'aria-pressed': String(I.p === i), style: `background:linear-gradient(135deg,${p2[4]} 55%,${p2[5]} 55%)`, onclick: () => go(I.s, I.m, i, I.v) })))),
+      sel('Style', K.VARS, I.v, x => go(I.s, I.m, I.p, x), 'st-kivar'),
+      h('div', { class: 'st-iacts' },
+        h('button', { class: 'st-tb', type: 'button', id: 'st-kifav', onclick: () => { toggleFav(id); insp(); } }, KIT.fav.has(id) ? '★ Favorite' : '☆ Favorite'),
+        h('button', { class: 'st-tb', type: 'button', id: 'st-kirand', title: 'Same shape, new look', onclick: () => go(I.s, Math.floor(Math.random() * K.MATS.length), Math.floor(Math.random() * K.PALS.length), Math.floor(Math.random() * K.VARS.length)) }, '🎲 Surprise me'),
+        h('button', { class: 'st-tb', type: 'button', onclick: () => chooseKit(id) }, '🧱 Build more')));
   }
   // ---- properties (inspector) ----
   const MATS = [['', 'Normal'], ['shiny', 'Shiny'], ['metal', 'Metal'], ['matte', 'Matte'], ['glass', 'Glass'], ['glow', 'Glow'], ['neon', 'Neon']];
@@ -1180,19 +1304,44 @@ window.ZanyStudio = (function () {
       const k0 = key(b[0], b[1], b[2]), t = TT[b[3]], pr = { ...(b[8] || {}) }, sz = Array.isArray(b[7]) ? b[7] : [1, 1, 1];
       const edit = (fn, what) => { const nb = b.slice(); while (nb.length < 9) nb.push(null); fn(nb); replaceAt(k0, nb, what); };
       const setPr = (k, v, what) => edit(nb => { const p = { ...(nb[8] || {}) }; if (v === undefined) delete p[k]; else p[k] = v; nb[8] = p; }, what);
+      const isKit = b[3] === 'kit' && ZK(), kid0 = isKit ? (ZK().ok(pr.kid) ? pr.kid : 0) : 0;
+      const colorSec = isKit ? sec('Color', h('div', { class: 'st-seg', id: 'st-ktheme' }, h('button', { type: 'button', 'aria-pressed': String(!pr.cu), onclick: () => setPr('cu', undefined, 'Theme colors:') }, '🎨 Theme colors'), h('button', { type: 'button', 'aria-pressed': String(!!pr.cu), onclick: () => edit(nb => { nb[8] = { ...(nb[8] || {}), cu: true }; }, 'Own color:') }, '🖌️ My color')),
+          swatches(pr.cu ? b[4] : -1, i => edit(nb => { nb[4] = i; nb[8] = { ...(nb[8] || {}), cu: true }; }, 'Painted'), 'st-icol'),
+          h('small', { class: 'st-tip', text: 'Second color (trims, studs, stripes, lights)' }),
+          h('div', { class: 'st-seg' }, h('button', { type: 'button', id: 'st-ic2-theme', 'aria-pressed': String(!Number.isInteger(pr.c2)), onclick: () => setPr('c2', undefined, 'Second color:') }, 'Theme')), swatches(Number.isInteger(pr.c2) ? pr.c2 : -1, i => setPr('c2', i, 'Second color:'), 'st-ic2'))
+        : sec('Color', swatches(b[4], i => edit(nb => { nb[4] = i; }, 'Painted'), 'st-icol'));
       const rows = [
-        h('div', { class: 'st-ihead' }, thumbs.get(b[3]) ? h('img', { src: thumbs.get(b[3]), alt: '', width: '40', height: '40' }) : h('span', { class: 'st-ico', text: t.icon }), h('div', {}, h('b', { text: t.name }), h('small', { text: `at ${b[0]}, ${b[1]}, ${b[2]}` }))),
+        h('div', { class: 'st-ihead' }, isKit ? kitImg(kid0, 40) : thumbs.get(b[3]) ? h('img', { src: thumbs.get(b[3]), alt: '', width: '40', height: '40' }) : h('span', { class: 'st-ico', text: t.icon }), h('div', {}, h('b', { text: nameOf(b) }), h('small', { text: isKit ? `${kitName(kid0, true)} · #${kid0}` : `at ${b[0]}, ${b[1]}, ${b[2]}` }))),
         sec('Position', h('div', { class: 'st-xyz' }, num('X', b[0], -200, 200, n => edit(nb => { nb[0] = n; }, 'Moved'), 'st-px'), num('Y', b[1], 0, 200, n => edit(nb => { nb[1] = n; }, 'Moved'), 'st-py'), num('Z', b[2], -200, 200, n => edit(nb => { nb[2] = n; }, 'Moved'), 'st-pz'))),
         sec('Turn', turns(b[5] || 0, r => edit(nb => { nb[5] = r; }, 'Turned'), 'st-irot', 'st-irotn'),
           ...(P().canTilt(b[3]) ? [h('div', { class: 'st-xyz st-tilt', style: 'grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px' }, num('Tilt X', pr.tx || 0, -180, 180, n => setPr('tx', P().cleanTilt(n) || undefined, 'Tilted:'), 'st-itx'), num('Tilt Z', pr.tz || 0, -180, 180, n => setPr('tz', P().cleanTilt(n) || undefined, 'Tilted:'), 'st-itz'))] : [])),
         sec(t.char ? 'Size' : 'Size (blocks)', h('div', { class: 'st-xyz' }, ...(t.char ? [num('Size', sz[1], 1, P().MAXS, n => edit(nb => { nb[7] = [n, n, n]; }, 'Resized'), 'st-sh')] : [num('W', sz[0], 1, P().MAXS, n => edit(nb => { nb[7] = [n, sz[1], sz[2]]; }, 'Resized'), 'st-sw-w'), num('H', sz[1], 1, P().MAXS, n => edit(nb => { nb[7] = [sz[0], n, sz[2]]; }, 'Resized'), 'st-sh'), num('D', sz[2], 1, P().MAXS, n => edit(nb => { nb[7] = [sz[0], sz[1], n]; }, 'Resized'), 'st-sd')]))),
-        sec('Color', swatches(b[4], i => edit(nb => { nb[4] = i; }, 'Painted'), 'st-icol')),
+        colorSec,
         sec('Material', h('div', { class: 'st-seg', id: 'st-imat' }, ...MATS.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((pr.mat || '') === k), onclick: () => setPr('mat', k || undefined, 'Material:') }, n)))),
         ...(t.fx ? [] : [sec('Pattern', h('div', { class: 'st-seg', id: 'st-itex' }, ...[['', 'None'], ...Object.entries(P().PATTERNS)].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String((pr.tex || '') === k), onclick: () => setPr('tex', k || undefined, 'Pattern:') }, n))))]),
       ];
       const op = h('input', { type: 'range', min: '10', max: '100', step: '5', id: 'st-iop', 'aria-label': 'How solid it looks' }); op.value = String(pr.op || 100);
       const opv = h('b', { text: (pr.op || 100) + '%' }); op.addEventListener('input', () => { opv.textContent = op.value + '%'; }); op.addEventListener('change', () => { const v = +op.value; setPr('op', v >= 100 ? undefined : v, 'See-through:'); });
       rows.push(sec('See-through', h('label', { class: 'st-range' }, op, opv)));
+      const Z = P(), seg2 = (id, list, cur, f) => h('div', { class: 'st-seg', id }, ...list.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(cur === k), onclick: () => f(k) }, n)));
+      const rng = (id, label, lo, hi, v, f, fmt) => { const r = h('input', { type: 'range', min: String(lo), max: String(hi), step: '1', id, 'aria-label': label }), o = h('b', { text: fmt(v) }); r.value = String(v); r.addEventListener('input', () => { o.textContent = fmt(+r.value); }); r.addEventListener('change', () => f(+r.value)); return h('label', { class: 'st-bhp' }, h('span', { text: label }), h('div', { class: 'st-range' }, r, o)); };
+      if (Z.canXtra && Z.canXtra(b[3])) {
+        const lit = Number.isInteger(pr.lt);
+        rows.push(sec('Light & effects',
+          rng('st-iglow', '✨ Glow', 0, 10, pr.gl || 0, v => setPr('gl', v || undefined, 'Glow:'), v => v ? v + '' : 'off'),
+          h('label', { class: 'st-bhp' }, h('span', { text: '💡 Shines light' }), h('div', {}, h('div', { class: 'st-seg' }, h('button', { type: 'button', id: 'st-ilt-off', 'aria-pressed': String(!lit), onclick: () => edit(nb => { const q = { ...(nb[8] || {}) }; delete q.lt; delete q.lr; nb[8] = q; }, 'Light off:') }, 'Off')), swatches(lit ? pr.lt : -1, i => setPr('lt', i, 'Light:'), 'st-ilt'))),
+          lit ? rng('st-ilr', '📏 Light reach', 2, 20, pr.lr || 8, v => setPr('lr', v, 'Light reach:'), v => v + ' blocks') : null,
+          h('label', { class: 'st-bhp' }, h('span', { text: '🎆 Effect' }), seg2('st-ipt', [['', 'None'], ...Object.entries(Z.XFX)], pr.pt || '', k => setPr('pt', k || undefined, 'Effect:'))),
+          h('label', { class: 'st-bhp' }, h('span', { text: '🎐 Motion (in the game)' }), seg2('st-ian', [['', 'None'], ...Object.entries(Z.XAN)], pr.an || '', k => setPr('an', k || undefined, 'Motion:'))),
+          (() => { const ti = h('input', { type: 'text', maxlength: '30', class: 'st-text', id: 'st-ilb', placeholder: 'A sign above it (optional)', 'aria-label': 'Label' }); ti.value = pr.lb || ''; ti.addEventListener('change', () => setPr('lb', Z.sayText(ti.value).slice(0, 30).trim() || undefined, 'Label:')); return h('label', { class: 'st-bhp' }, h('span', { text: '🏷️ Label' }), ti); })(),
+          lit ? h('small', { class: 'st-tip', text: 'Up to 8 things in a world shine light; more just glow.' }) : null));
+        const surf = Z.canSurf(b[3]);
+        rows.push(sec('Surface & timing',
+          surf ? h('label', { class: 'st-bhp' }, h('span', { text: '👟 When you stand on it' }), seg2('st-isf', Object.entries(Z.XSF).map(([k, n]) => [k === 'none' ? '' : k, n]), pr.sf || '', k => setPr('sf', k || undefined, 'Surface:'))) : null,
+          surf && pr.sf === 'conv' ? rng('st-ics', '➡️ Conveyor speed', 1, 10, pr.cs || 4, v => setPr('cs', v, 'Conveyor speed:'), v => v + '') : null,
+          surf && pr.sf === 'conv' ? h('small', { class: 'st-tip', text: 'It carries players the way it faces. Turn it to change the way.' }) : null,
+          h('label', { class: 'st-bhp' }, h('span', { text: '⏱️ Blinks on and off' }), seg2('st-ibl', [[0, 'Off'], ...Z.XBL.map(n => [n, `every ${n}s`])], pr.bl || 0, k => setPr('bl', k || undefined, 'Blinks:')))));
+      }
       const opts = [];
       if (P().canPass(b[3])) opts.push(tog('Players bump into it', !pr.nc, on => setPr('nc', on ? undefined : true, on ? 'Solid again:' : 'Walk-through:'), 'st-icol-on'));
       if (P().canHide(b[3])) opts.push(tog('Shows in the game', !pr.hide, on => setPr('hide', on ? undefined : true, on ? 'Visible:' : 'Hidden in game:'), 'st-ivis'));
@@ -1201,6 +1350,7 @@ window.ZanyStudio = (function () {
       rows.push(sec('While building', tog('🔒 Locked (clicks go through it)', !!pr.lk, on => setPr('lk', on || undefined, on ? 'Locked' : 'Unlocked'), 'st-ilock'), tog('🙈 Hidden while building', !!pr.eh, on => setPr('eh', on || undefined, on ? 'Hid while building' : 'Showing'), 'st-ieh')));
 
       if (P().canBh(b[3])) rows.splice(5, 0, behaviorsSec(b, pr, setPr, sec));
+      if (isKit) rows.splice(1, 0, kitSec(b, kid0, setPr, sec));
       if (b[3] === 'bot') { const ti = h('input', { type: 'text', maxlength: '80', class: 'st-text', 'aria-label': 'What the bot says' }); ti.value = b[6] || ''; ti.addEventListener('change', () => edit(nb => { nb[6] = P().sayText(ti.value) || 'Hi!'; }, 'Bot words:')); rows.push(sec('Bot says', ti)); }
       rows.push(h('div', { class: 'st-iacts' }, h('button', { class: 'st-tb', type: 'button', onclick: dupSel, title: 'Ctrl+D' }, '⧉ Duplicate'), h('button', { class: 'st-tb', type: 'button', onclick: focusSel, title: 'F' }, '◎ Focus'), h('button', { class: 'st-tb st-danger', type: 'button', onclick: delSel, title: 'Delete' }, '🗑 Delete')));
       box.replaceChildren(h('h3', { class: 'st-ph', text: 'Properties' }), ...rows);
@@ -1212,9 +1362,10 @@ window.ZanyStudio = (function () {
       h('button', { class: 'st-tb', type: 'button', 'aria-label': label + ' bigger', onclick: () => { st.size[i] = Math.min(P().MAXS, st.size[i] + 1); ghostKey = ''; insp(); } }, '+'));
     const rows = [h('h3', { class: 'st-ph', text: st.tool === 'build' ? 'Placing' : 'Nothing selected' })];
     if (st.tool === 'build' || st.tool === 'paint') {
-      if (st.tool === 'build') rows.push(h('div', { class: 'st-ihead' }, thumbs.get(st.type) ? h('img', { src: thumbs.get(st.type), alt: '', width: '40', height: '40' }) : h('span', { class: 'st-ico', text: t.icon }), h('div', {}, h('b', { text: t.name }), h('small', { text: 'Click the world to place it' }))),
+      const pk = st.type === 'kit' && ZK();
+      if (st.tool === 'build') rows.push(h('div', { class: 'st-ihead' }, pk ? kitImg(st.kid || 0, 40) : thumbs.get(st.type) ? h('img', { src: thumbs.get(st.type), alt: '', width: '40', height: '40' }) : h('span', { class: 'st-ico', text: t.icon }), h('div', {}, h('b', { text: pk ? kitName(st.kid) : t.name }), h('small', { text: pk ? `${kitName(st.kid, true)} · click the world to place it` : 'Click the world to place it' }))),
         sec('Turn', turns(st.rot, r => { st.rot = r; ghostKey = ''; insp(); }, 'st-rot', 'st-rotn')),
-        sec('Size', h('div', { class: 'st-size', id: 'st-size' }, stepper(0, '↔ Wide'), stepper(1, '↕ Tall'), stepper(2, '⤢ Deep'), h('button', { class: 'st-tb', type: 'button', onclick: () => { st.size = (t.def || [1, 1, 1]).slice(); ghostKey = ''; insp(); } }, '↺ Normal size'))));
+        sec('Size', h('div', { class: 'st-size', id: 'st-size' }, stepper(0, '↔ Wide'), stepper(1, '↕ Tall'), stepper(2, '⤢ Deep'), h('button', { class: 'st-tb', type: 'button', onclick: () => { st.size = (pk ? ZK().def(st.kid || 0) : t.def || [1, 1, 1]).slice(); ghostKey = ''; insp(); } }, '↺ Normal size'))));
       rows.push(sec(st.tool === 'paint' ? 'Paint color' : 'Color', swatches(st.color, i => { st.color = i; ghostKey = ''; insp(); }, 'st-colors')));
     } else if (st.tool === 'terrain') rows.push(...terrPanel(sec));
     else rows.push(h('p', { class: 'st-tip', text: st.tool === 'erase' ? 'Click things to erase them. Undo brings them back.' : 'Click a thing in the world or in the list below to change it. Pick something in the library to build.' }));
@@ -1244,9 +1395,9 @@ window.ZanyStudio = (function () {
   function hier() {
     const list = $('#st-hier-list'); if (!list || !world) return;
     const q = ($('#st-hsearch') && $('#st-hsearch').value || '').trim().toLowerCase(), TT = T();
-    const rows = world.blocks.filter(b => !q || (TT[b[3]].name + ' ' + b[3]).toLowerCase().includes(q));
+    const rows = world.blocks.filter(b => !q || (nameOf(b) + ' ' + b[3] + (b[3] === 'kit' ? ' ' + kitName(b[8] && b[8].kid, true) : '')).toLowerCase().includes(q));
     const MAXR = 300;
-    list.replaceChildren(...rows.slice(0, MAXR).map(b => { const k = key(b[0], b[1], b[2]); return h('button', { type: 'button', class: 'st-row', 'aria-pressed': String(sel === k || multi.has(k)), onclick: e => { if (st.tool !== 'select') setTool('select'); if (e.shiftKey) toggleSel(k); else { setSel(k); focusSel(); } } }, h('span', { 'aria-hidden': 'true', text: TT[b[3]].icon }), h('span', { text: TT[b[3]].name }), h('small', { text: `${b[0]}, ${b[1]}, ${b[2]}` }), b[8] && b[8].hide ? h('small', { class: 'st-flag', text: 'hidden' }) : '', b[8] && b[8].eh ? h('small', { class: 'st-flag', text: '🙈' }) : '', b[8] && b[8].lk ? h('small', { class: 'st-flag', text: '🔒' }) : '', b[8] && b[8].g ? h('small', { class: 'st-flag', text: '🔗' + b[8].g }) : ''); }));
+    list.replaceChildren(...rows.slice(0, MAXR).map(b => { const k = key(b[0], b[1], b[2]); return h('button', { type: 'button', class: 'st-row', 'aria-pressed': String(sel === k || multi.has(k)), onclick: e => { if (st.tool !== 'select') setTool('select'); if (e.shiftKey) toggleSel(k); else { setSel(k); focusSel(); } } }, h('span', { 'aria-hidden': 'true', text: TT[b[3]].icon }), h('span', { text: nameOf(b) }), h('small', { text: `${b[0]}, ${b[1]}, ${b[2]}` }), b[8] && b[8].hide ? h('small', { class: 'st-flag', text: 'hidden' }) : '', b[8] && b[8].eh ? h('small', { class: 'st-flag', text: '🙈' }) : '', b[8] && b[8].lk ? h('small', { class: 'st-flag', text: '🔒' }) : '', b[8] && b[8].g ? h('small', { class: 'st-flag', text: '🔗' + b[8].g }) : ''); }));
     $('#st-hier-more').textContent = rows.length > MAXR ? `Showing ${MAXR} of ${rows.length}. Search to find more.` : `${rows.length} of ${world.blocks.length} things`;
   }
   const logs = [];
@@ -1564,6 +1715,7 @@ window.ZanyStudio = (function () {
   }
   function echoDo(text) {
     const E = window.ZanyEcho; if (!E) return 'ELIX isn’t loaded. Refresh and try again.';
+    const kr = kitAsk(text); if (kr) return kr;
     const r = E.world(text, T()); if (!r) return '…';
     if (r.say) return r.say;
     const K = r.K, nm = T()[r.type] ? T()[r.type].name.toLowerCase() : '';
@@ -1580,9 +1732,24 @@ window.ZanyStudio = (function () {
     if (!n) return K ? '놓을 빈자리를 찾지 못했어요. 카메라를 빈 땅 쪽으로 옮기고 다시 말해 줘요.' : 'I couldn’t find empty space. Point the camera at open ground and ask again.';
     return K ? `${n}개 놓았어요! 화면 가운데 근처에 있어요. (Ctrl+Z로 되돌릴 수 있어요)` : `Added ${n}! They’re near the middle of your view. (Ctrl+Z undoes it)`;
   }
+  // "add 10 crystal lamps" / "수정 램프 10개 넣어줘": ELIX finds the Block Kit block whose words fit best
+  const KNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20, some: 5, few: 3, lots: 12, many: 12, 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
+  function kitAsk(text) {
+    const K = ZK(), t = String(text || ''); if (!K) return null;
+    if (!/\b(?:add|put|place|make|build|give|more)\b|넣어|놓아|추가|만들어|깔아|쌓아|세워/i.test(t)) return null;
+    let n = 1; const d = t.match(/\d+/); if (d) n = +d[0]; else for (const [w, v] of Object.entries(KNUM)) if (new RegExp('(?:^|\\s)' + w + '(?:\\s|개|$)', 'i').test(' ' + t + ' ')) { n = v; break; }
+    const qx = t.replace(/\d+/g, ' ').replace(/\b(?:add|put|place|make|build|give|more|me|please|some|a|an|the|of|lots|many|few|one|two|three|four|five|six|seven|eight|nine|ten|twenty|in|on|here|there|my|world|new|to|it)\b/gi, ' ')
+      .replace(/넣어\S*|놓아\S*|추가\S*|만들어\S*|깔아\S*|쌓아\S*|세워\S*|(?:^|\s)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)(?=\s|개)|개|줘|주세요|좀/g, ' ');
+    const r = K.find(qx); if (!r.ids.length || r.unknown.length || !r.dims) return null;
+    const plain = window.ZanyEcho && window.ZanyEcho.world ? window.ZanyEcho.world(text, T()) : null;
+    if (r.dims < 2 && plain && plain.op) return null; // "add 5 trees": a normal thing wins when only one word fits
+    const id = K.sort(r.ids, 'pop', KIT.uses)[0], ko = /[가-힣]/.test(t), placed = echoAdd('kit', Math.max(1, Math.min(30, n)), { kid: id });
+    if (!placed) return ko ? '놓을 빈자리를 찾지 못했어요. 카메라를 빈 땅 쪽으로 옮기고 다시 말해 줘요.' : 'I couldn’t find empty space. Point the camera at open ground and ask again.';
+    return ko ? `🧩 ${K.name(id, true)} ${placed}개 놓았어요! 화면 가운데 근처에 있어요. (Ctrl+Z로 되돌릴 수 있어요)` : `🧩 Added ${placed} × ${K.name(id)}! They’re near the middle of your view. (Ctrl+Z undoes it)`;
+  }
   // put n things on free ground (or on flat floor) around the middle of the view
-  function echoAdd(type, n) {
-    const TT = T()[type], sz = TT.def ? TT.def.slice() : [1, 1, 1], col = defColor(type), sp = Math.max(sz[0], sz[2]) + 1;
+  function echoAdd(type, n, pr) {
+    const TT = T()[type], sz = type === 'kit' && ZK() ? ZK().def((pr && pr.kid) || 0).slice() : TT.def ? TT.def.slice() : [1, 1, 1], col = defColor(type), sp = Math.max(sz[0], sz[2]) + 1;
     const FLOOR = new Set(['block', 'grass', 'dirt', 'sand', 'snow', 'stone', 'brick', 'planks', 'glass', 'ice']);
     const cx = Math.round(view.tx), cz = Math.round(view.tz), cand = [];
     for (let r = 1; r <= 14; r++) for (let i = -r; i <= r; i++) for (const [dx, dz] of [[i, -r], [i, r], [-r, i], [r, i]]) cand.push([cx + dx * sp + Math.round((Math.random() - 0.5) * (sp - 1)), cz + dz * sp + Math.round((Math.random() - 0.5) * (sp - 1)), Math.hypot(dx, dz) + Math.random() * 1.5]);
@@ -1599,13 +1766,13 @@ window.ZanyStudio = (function () {
         top = Math.max(top, b[1] + E.ey);
       }
       if (bad || top > 3) continue;
-      const nb = P().clean({ blocks: [[x, top, z, type, col, 0, type === 'bot' ? 'Hi!' : null, sz]] }).blocks[0];
+      const nb = P().clean({ blocks: [[x, top, z, type, col, 0, type === 'bot' ? 'Hi!' : null, sz, pr || null]] }).blocks[0];
       if (!nb || find(nb[0], nb[1], nb[2]) >= 0) continue;
       placed.push(nb);
     }
     if (!placed.length) return 0;
     change(() => { for (const b of placed) { world.blocks.push(b); addMesh(b); } });
-    log(`ELIX added ${placed.length} × ${TT.name}`); hierSoon();
+    log(`ELIX added ${placed.length} × ${nameOf(placed[0])}`); hierSoon();
     return placed.length;
   }
 
@@ -1679,7 +1846,8 @@ window.ZanyStudio = (function () {
   }
   async function gameHtml() {
     const get = async f => (await fetch(ctx.root + 'preview/' + f, { cache: 'no-cache' })).text();
-    const [a, p] = await Promise.all([get('avatar.js'), get('studio-play.js')]);
+    const usesKit = world.blocks.some(b => b[3] === 'kit');
+    const [a, p, kt] = await Promise.all([get('avatar.js'), get('studio-play.js'), usesKit ? get('blockkit.js') : Promise.resolve('')]);
     const W = P().clean(world), json = JSON.stringify(W).replace(/</g, '\\u003c');
     const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     return `<!DOCTYPE html>
@@ -1688,7 +1856,8 @@ window.ZanyStudio = (function () {
 <style>html,body{margin:0;height:100%;background:#8fd3ff;overflow:hidden}#game{position:fixed;inset:0}</style></head>
 <body><div id="game"></div>
 <script>${a.replace(/<\/script/gi, '<\\/script')}</script>
-<script>${p.replace(/<\/script/gi, '<\\/script')}</script>
+<script>${p.replace(/<\/script/gi, '<\\/script')}</script>${kt ? `
+<script>${kt.replace(/<\/script/gi, '<\\/script')}</script>` : ''}
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const WORLD = ${json};
@@ -1737,7 +1906,7 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   function hide() { flush(); stopTest(); if (C()) C().flush(); }
   // ---------- easier Studio (2026-12): big screen, Easy mode, ✏️ Draw ----------
   // Easy mode (new builders start in it): only the tools a kid needs; "🛠️ More tools" shows everything (remembered).
-  const ADV = new Set(['Position', 'Material', 'Pattern', 'See-through', 'In the game', 'While building', 'Sky', 'Fog', 'Weather']);
+  const ADV = new Set(['Light & effects', 'Surface & timing', 'Position', 'Material', 'Pattern', 'See-through', 'In the game', 'While building', 'Sky', 'Fog', 'Weather']);
   const EKEY = 'zany.st.easy';
   let easy = (() => { try { return localStorage.getItem(EKEY) !== '0'; } catch { return true; } })();
   const HINT_ALL = 'Click to place or select · Drag to turn the camera · Right-drag or Shift-drag to slide · Scroll to zoom · Shift-click picks many · Ctrl-drag box-selects · Del deletes · Ctrl+Z undo · ? all keys';
@@ -1845,10 +2014,12 @@ ZanyPlay.start(THREE, document.getElementById('game'), WORLD, { look: window.ZAN
   function drawRecent() {
     let box = $('#st-recent'); const TT = T(); if (!TT) return;
     if (!box) { box = h('div', { class: 'st-recent', id: 'st-recent', 'aria-label': 'Recently used' }); $('#st-types').before(box); }
-    const ks = recent.filter(k => TT[k]); box.hidden = !ks.length || !!st.q.trim();
-    const sig = ks.join() + '|' + st.type + '|' + st.tool + '|' + thumbs.size; if (box.dataset.sig === sig) return; box.dataset.sig = sig;
-    box.replaceChildren(h('small', { text: '🕘', title: 'Recently used' }), ...ks.map(k => h('button', { class: 'st-rc', type: 'button', 'data-t': k, title: TT[k].name, 'aria-label': TT[k].name, 'aria-pressed': String(st.type === k && st.tool === 'build'), onclick: () => choose(k) },
-      thumbs.get(k) ? h('img', { src: thumbs.get(k), alt: '', width: '30', height: '30' }) : h('span', { text: TT[k].icon }))));
+    const kid = k => /^kit:\d+$/.test(k) && ZK() && ZK().ok(+k.slice(4)) ? +k.slice(4) : null;
+    const ks = recent.filter(k => (TT[k] && !TT[k].hide) || kid(k) != null); box.hidden = !ks.length || !!st.q.trim();
+    const sig = ks.map(k => k + (kid(k) != null && kthumbs.has(kid(k)) ? '+' : '')).join() + '|' + st.type + '|' + st.kid + '|' + st.tool + '|' + thumbs.size; if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    box.replaceChildren(h('small', { text: '🕘', title: 'Recently used' }), ...ks.map(k => { const id = kid(k), nm = id != null ? kitName(id) : TT[k].name;
+      return h('button', { class: 'st-rc', type: 'button', 'data-t': k, title: nm, 'aria-label': nm, 'aria-pressed': String(st.tool === 'build' && (id != null ? st.type === 'kit' && st.kid === id : st.type === k)), onclick: () => choose(k) },
+        id != null ? kitImg(id, 30) : thumbs.get(k) ? h('img', { src: thumbs.get(k), alt: '', width: '30', height: '30' }) : h('span', { text: TT[k].icon })); }));
   }
   // after picking a ready-made game: the ▶ Play button glows until it is pressed
   function playNudge() { const b = $('#st-test'); if (!b) return; b.classList.add('st-nudge'); const off = () => b.classList.remove('st-nudge'); b.addEventListener('click', off, { once: true }); setTimeout(off, 15000); }
