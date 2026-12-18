@@ -1491,8 +1491,12 @@ $('#my-signin').addEventListener('click', e => { e.preventDefault(); openSignIn(
    Other games are unlocked with coins (the server sets every price from plays). Admin level 2 and up own every game.
    Guests play as before, and until 058 is run (coinState() is null) nothing is locked and no coins show. */
 const COIN = { on: false, coins: 0, owned: new Set(), all: false, prices: {}, bridge: new Set(), earn: null };
+// The coin system is switched off (request #238): every game is free for everyone, no coin pill, no earning, no gift,
+// and The Christmas 1 keeps its own coins again. The coin code stays so it can come back by setting this to false.
+const COINS_OFF = true;
 async function refreshCoins() {
   let s = null;
+  if (COINS_OFF) { COIN.on = false; COIN.owned = new Set(); coinUi(); return; }
   if (signedIn() && ACC.coinState) { try { s = await ACC.coinState(); } catch { s = null; } }
   if (!s) { COIN.on = false; COIN.owned = new Set(); coinUi(); return; }
   Object.assign(COIN, { on: true, coins: s.coins | 0, owned: new Set(s.owned || []), all: !!s.all, prices: s.prices || {}, bridge: new Set(s.bridge || []) });
