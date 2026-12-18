@@ -1,8 +1,8 @@
-// Echo: luke's own in-browser AI, brought into Zany Studio. It writes whole games as one HTML file from what a kid asks
+// ELIX: luke's own in-browser AI, brought into Zany Studio. It writes whole games as one HTML file from what a kid asks
 // ("make a space snake game", "우주 뱀 게임 만들어줘"), changes them ("faster", "make it red", "ocean theme", "call it …"),
 // and helps in the 3D builder ("add 5 trees"). Everything runs in this browser: no outside AI, nothing typed is sent anywhere.
-// Optional Smart Echo loads a small AI model onto this computer (WebGPU, ~1.2 GB, once) for ideas the templates can't do.
-// The game templates below (MK_*, mkGame, mkApp) are copied from the Echo artifact; keep them in step with it.
+// Optional Smart ELIX loads a small AI model onto this computer (WebGPU, ~1.2 GB, once) for ideas the templates can't do.
+// The game templates below (MK_*, mkGame, mkApp) are copied from the ELIX artifact; keep them in step with it.
 window.ZanyEcho = (function () {
 const HANGUL=/[가-힣ㄱ-ㆎ]/;
 const COLORS={red:'#E63946',blue:'#4361EE',green:'#3FA34D',yellow:'#FFD23F',pink:'#FF6FA5',purple:'#9B5DE5',orange:'#F77F00',black:'#3A3A3A',white:'#F8F9FA',brown:'#8B5A2B',gray:'#9AA0A6',grey:'#9AA0A6','빨간':'#E63946','빨강':'#E63946','파란':'#4361EE','파랑':'#4361EE','초록':'#3FA34D','노란':'#FFD23F','노랑':'#FFD23F','분홍':'#FF6FA5','보라':'#9B5DE5','주황':'#F77F00','검은':'#3A3A3A','검정':'#3A3A3A','하얀':'#F8F9FA','흰':'#F8F9FA','갈색':'#8B5A2B','회색':'#9AA0A6'};
@@ -52,8 +52,8 @@ function mkShell(title,col,bg,body,css,script){
 }
 const SFX_JS="var AC=null,MUTE=false;function sfx(t){if(MUTE)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var P={coin:[880,1500,.12,'square',.06],hit:[220,70,.16,'sawtooth',.1],jump:[320,700,.13,'square',.05],over:[440,70,.7,'triangle',.14],win:[523,1568,.45,'triangle',.12],click:[700,520,.05,'square',.04],shoot:[1100,500,.06,'square',.02],boom:[160,40,.32,'sawtooth',.12],block:[300,280,.08,'triangle',.08]}[t]||[440,440,.1,'sine',.05];var n=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=P[3];o.frequency.setValueAtTime(P[0],n);o.frequency.exponentialRampToValueAtTime(P[1],n+P[2]);g.gain.setValueAtTime(P[4],n);g.gain.exponentialRampToValueAtTime(.0001,n+P[2]);o.connect(g);g.connect(AC.destination);o.start(n);o.stop(n+P[2]+.03);if(navigator.vibrate&&matchMedia('(pointer:coarse)').matches){var V={hit:40,boom:80,over:[60,40,120],win:[30,30,30,30,80]}[t];if(V)navigator.vibrate(V)}}catch(e){}}\ndocument.addEventListener('contextmenu',function(e){if(e.target&&e.target.closest&&e.target.closest('button,canvas'))e.preventDefault()});\nfunction loadBest(k){try{return +localStorage.getItem('echo_best_'+k)||0}catch(e){return 0}}function saveBest(k,v){var o=loadBest(k);try{if(v>o)localStorage.setItem('echo_best_'+k,v)}catch(e){}return Math.max(o,v)}\n(function(){var b=document.createElement('button');b.textContent='🔊';b.title='Sound';b.style.cssText='position:fixed;right:10px;top:10px;width:36px;height:36px;padding:0;border-radius:50%;background:#fff2;color:#fff;font-size:16px;z-index:9';b.onclick=function(e){e.stopPropagation();MUTE=!MUTE;b.textContent=MUTE?'🔇':'🔊'};document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(b)});if(document.body)document.body.appendChild(b)})();\n(function(){var PA=false,pt=0,p0=0,on=performance.now.bind(performance),raf=window.requestAnimationFrame.bind(window),Q=[];\nperformance.now=function(){return (PA?p0:on())-pt};\nwindow.requestAnimationFrame=function(cb){if(PA){Q.push(cb);return 0}return raf(function(t){if(PA){Q.push(cb);return}cb(t-pt)})};\nvar si=window.setInterval;window.setInterval=function(f,d){var a=[].slice.call(arguments,2);return si(function(){if(!PA&&typeof f=='function')f.apply(this,a)},d)};\nvar ov,btn,KO=/[가-힣]/.test(document.title);\nfunction set(v){if(v==PA||!btn)return;if(v){PA=true;p0=on();ov.style.display='flex'}else{pt+=on()-p0;PA=false;ov.style.display='none';var q=Q;Q=[];q.forEach(function(cb){raf(function(t){cb(t-pt)})})}btn.textContent=PA?'▶':'⏸'}\nwindow.echoPause=set;\nfunction init(){if(btn||!document.body||!document.querySelector('canvas'))return;btn=document.createElement('button');btn.textContent='⏸';btn.title='Pause (P)';btn.style.cssText='position:fixed;right:54px;top:10px;width:36px;height:36px;padding:0;border-radius:50%;background:#fff2;color:#fff;font-size:15px;z-index:9';btn.onclick=function(e){e.stopPropagation();set(!PA)};\nov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:8;color:#fff;font:800 34px system-ui,sans-serif;cursor:pointer';\nvar a=document.createElement('div');a.textContent='⏸ '+(KO?'일시정지':'Paused');var s=document.createElement('div');s.textContent=KO?'누르거나 P 키로 계속':'Tap or press P to resume';s.style.cssText='font:500 15px system-ui,sans-serif;opacity:.8';ov.appendChild(a);ov.appendChild(s);\nov.onclick=function(e){e.stopPropagation();set(false)};document.body.appendChild(ov);document.body.appendChild(btn)}\ndocument.addEventListener('DOMContentLoaded',init);setTimeout(init,0);\ndocument.addEventListener('keydown',function(e){if(!btn)return;if(e.key=='p'||e.key=='P'||e.key=='Escape'){e.preventDefault();e.stopImmediatePropagation();set(!PA)}else if(PA)e.stopImmediatePropagation()},true);\ndocument.addEventListener('visibilitychange',function(){if(document.hidden)set(true)})})();\n";
 function mkGame(kind,th,col,title,K){
-  const L=K?{score:'점수',best:'최고',start:'탭하거나 스페이스를 눌러 시작!',over:'게임 오버! 다시 하려면 탭',win:'승리!',again:'다시 하기',moves:'횟수',you:'당신',cpu:'에코',draw:'무승부!',yourTurn:'당신 차례',youWin:'당신이 이겼어요! 🎉',cpuWin:'에코가 이겼어요!',lives:'목숨',level:'레벨',guess:'1부터 100 사이의 숫자를 맞혀 보세요',go:'확인',up:'더 커요 ⬆️',down:'더 작아요 ⬇️',right:'정답!',tries:'시도',perClick:'클릭당',perSec:'초당',buy:'구매',auto:'자동 도우미',power:'클릭 파워',time:'시간',keys:'방향키 / 스와이프 / 버튼'}
-    :{score:'Score',best:'Best',start:'Tap or press Space to start!',over:'Game over! Tap to retry',win:'You win!',again:'Play again',moves:'Moves',you:'You',cpu:'Echo',draw:"It's a draw!",yourTurn:'Your turn',youWin:'You win! 🎉',cpuWin:'Echo wins!',lives:'Lives',level:'Level',guess:'Guess a number from 1 to 100',go:'Guess',up:'Higher ⬆️',down:'Lower ⬇️',right:'Correct!',tries:'Tries',perClick:'per click',perSec:'per sec',buy:'Buy',auto:'Auto helper',power:'Click power',time:'Time',keys:'Arrow keys / swipe / buttons'};
+  const L=K?{score:'점수',best:'최고',start:'탭하거나 스페이스를 눌러 시작!',over:'게임 오버! 다시 하려면 탭',win:'승리!',again:'다시 하기',moves:'횟수',you:'당신',cpu:'엘릭스',draw:'무승부!',yourTurn:'당신 차례',youWin:'당신이 이겼어요! 🎉',cpuWin:'엘릭스가 이겼어요!',lives:'목숨',level:'레벨',guess:'1부터 100 사이의 숫자를 맞혀 보세요',go:'확인',up:'더 커요 ⬆️',down:'더 작아요 ⬇️',right:'정답!',tries:'시도',perClick:'클릭당',perSec:'초당',buy:'구매',auto:'자동 도우미',power:'클릭 파워',time:'시간',keys:'방향키 / 스와이프 / 버튼'}
+    :{score:'Score',best:'Best',start:'Tap or press Space to start!',over:'Game over! Tap to retry',win:'You win!',again:'Play again',moves:'Moves',you:'You',cpu:'ELIX',draw:"It's a draw!",yourTurn:'Your turn',youWin:'You win! 🎉',cpuWin:'ELIX wins!',lives:'Lives',level:'Level',guess:'Guess a number from 1 to 100',go:'Guess',up:'Higher ⬆️',down:'Lower ⬇️',right:'Correct!',tries:'Tries',perClick:'per click',perSec:'per sec',buy:'Buy',auto:'Auto helper',power:'Click power',time:'Time',keys:'Arrow keys / swipe / buttons'};
   const J=JSON.stringify,sh=(b,css,s)=>mkShell(title,col,th.bg,'<h1>'+mkEsc(title)+'</h1>'+b,css,'var L='+J(L)+',COL='+J(col)+',E='+J(th.e)+',FOOD='+J(th.food)+',SET='+J(th.set)+',GAME='+J(kind)+';\n'+SFX_JS+s);
   if(kind==='snake')return sh(`<div class="bar"><span>${L.score}: <b id="s">0</b></span><span>${L.best}: <b id="b">0</b></span></div><canvas id="c" width="400" height="400"></canvas><div class="pad"><button data-d="0,-1">▲</button><div><button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button></div></div><div class="hint">${L.keys}</div>`,
   '.pad{display:flex;flex-direction:column;align-items:center;gap:4px}.pad div{display:flex;gap:4px}.pad button{width:50px;height:36px;padding:0}canvas{width:min(330px,86vw);height:auto}',
@@ -93,8 +93,8 @@ function put(i,p){b[i]=p;cells[i].innerHTML=p=='X'?XS:OS}
 function line(a){var c=function(i){return [50+(i%3)*104-4,50+Math.floor(i/3)*104-4]},p1=c(a[0]),p2=c(a[2]);document.getElementById('ln').innerHTML='<line x1="'+p1[0]+'" y1="'+p1[1]+'" x2="'+p2[0]+'" y2="'+p2[1]+'"/>'}
 function check(){var a=win('X',b)||win('O',b);if(a){over=true;line(a);if(b[a[0]]=='X'){w++;st.textContent=L.youWin;sfx('win')}else{l++;st.textContent=L.cpuWin;sfx('over')}}else if(b.every(Boolean)){over=true;dr++;st.textContent=L.draw;sfx('hit')}
  document.getElementById('w').textContent=w;document.getElementById('l').textContent=l;document.getElementById('dr').textContent=dr;return over}
-function play(i){if(over||b[i]||st.className=='think')return;put(i,'X');sfx('click');if(!check()){st.className='think';st.textContent=${K?"'에코가 생각 중'":"'Echo is thinking'"};setTimeout(cpu,450+Math.random()*300)}}
-function reset(){b=Array(9).fill(null);over=false;cells.forEach(function(k){k.innerHTML=''});document.getElementById('ln').innerHTML='';st.className='';first=first=='X'?'O':'X';if(first=='O'){st.className='think';st.textContent=${K?"'에코가 먼저 둬요'":"'Echo goes first'"};setTimeout(cpu,500)}else st.textContent=L.yourTurn}
+function play(i){if(over||b[i]||st.className=='think')return;put(i,'X');sfx('click');if(!check()){st.className='think';st.textContent=${K?"'엘릭스가 생각 중'":"'ELIX is thinking'"};setTimeout(cpu,450+Math.random()*300)}}
+function reset(){b=Array(9).fill(null);over=false;cells.forEach(function(k){k.innerHTML=''});document.getElementById('ln').innerHTML='';st.className='';first=first=='X'?'O':'X';if(first=='O'){st.className='think';st.textContent=${K?"'엘릭스가 먼저 둬요'":"'ELIX goes first'"};setTimeout(cpu,500)}else st.textContent=L.yourTurn}
 document.querySelectorAll('[data-lv]').forEach(function(k){k.onclick=function(){lvl=+k.dataset.lv;document.querySelectorAll('[data-lv]').forEach(function(o){o.classList.toggle('on',o==k)});reset()}});
 document.getElementById('r').onclick=reset;first='O';reset();`);
   if(kind==='memory')return sh(`<div class="bar"><span>${L.level} <b id="st">1</b>/4</span><span>${L.moves}: <b id="m">0</b></span><span>⏱ <b id="tm">0</b>s</span><span>${L.best}: <b id="b">-</b></span></div><div id="g"></div><div id="st2" class="hint" style="font-size:17px;opacity:1;min-height:24px"></div><div style="display:flex;gap:8px"><button id="nx" hidden>${K?'다음 단계 ▶':'Next level ▶'}</button><button id="r">${L.again}</button></div>`,
@@ -576,7 +576,7 @@ var last=-1;(function tick(){var d=new Date();x.clearRect(0,0,280,280);var g=x.c
   return null;
 }
 
-// ===================== Zany Studio side of Echo =====================
+// ===================== Zany Studio side of ELIX =====================
 const GAL = [['🔫','총 게임 3D','Blaster 3D','3d gun'],['🧟','좀비 서바이벌 3D','Zombie survival 3D','3d zombie survival'],['🧗','장애물 점프 3D','Obby 3D','3d obby'],['🏎️','카트 레이싱 3D','Kart racing 3D','3d kart racing'],['🗝️','미로 탈출 3D','Maze escape 3D','3d maze escape game'],['⚽','축구 3D','Soccer 3D','3d soccer game'],['🏀','농구 3D','Basketball 3D','3d basketball game'],['⏱️','파쿠르 타임 어택 3D','Parkour time trial 3D','3d parkour time trial'],['💎','보석 대모험 3D','Platform adventure 3D','3d platform adventure'],['🧱','벽 쌓고 지키기 3D','Build & defend 3D','3d build walls and defend the crystal'],['🏰','타워 디펜스 3D','Tower defense 3D','3d tower defense'],['🚀','우주선 슈팅 3D','Space shooter 3D','3d space shooter'],['🐍','뱀 게임','Snake','snake'],['🧱','블록 쌓기','Block stack','block stacking'],['🏓','벽돌 깨기','Brick breaker','brick breaker'],['🐤','플래피','Flappy','flappy'],['☄️','피하기','Dodge','dodge'],['🥊','격투','Fighter','fighting'],['🏒','에어하키','Air hockey','air hockey'],['🃏','카드 짝 맞추기','Memory','memory'],['⭕','틱택토','Tic-tac-toe','tic tac toe'],['🍪','클리커','Clicker','clicker'],['🔢','숫자 맞추기','Number guess','number guessing']];
 const SAY = (K, ko, en) => K ? ko : en;
 const josa = w => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '을' : '를'; };
@@ -616,7 +616,7 @@ function tune(html, sp) {
   html = String(html).replace(TUNE_RE, '');
   sp = Math.round(Math.max(0.3, Math.min(3, sp)) * 100) / 100;
   if (sp === 1) return html;
-  const s = '<script data-echo-speed>/* Game speed from Echo: change the number at the very end (2 = twice as fast, 0.5 = half speed) */' +
+  const s = '<script data-echo-speed>/* Game speed from ELIX: change the number at the very end (2 = twice as fast, 0.5 = half speed) */' +
     '(function(SP){var R=window.requestAnimationFrame.bind(window),Q=[],on=false,acc=0,nid=0;' +
     'function kick(){if(!on&&Q.length){on=true;R(frame)}}' +
     'function frame(t){on=false;var q=Q;Q=[];acc+=SP;var n=Math.floor(acc);acc-=n;if(n<1){Q=q.concat(Q);kick();return}' +
@@ -629,7 +629,7 @@ function tune(html, sp) {
   return s + html;
 }
 
-// ---- small safety filter for anything Echo shows as words ----
+// ---- small safety filter for anything ELIX shows as words ----
 const BAD = /\b(?:fuck\w*|shit\w*|bitch\w*|asshole|dick|cunt|bastard|slut|whore|nigg\w*|fag\w*|retard\w*)\b|씨발|시발|ㅅㅂ|병신|ㅂㅅ|개새|좆|존나|지랄|미친놈|미친년/gi;
 function clean(s) { return String(s || '').replace(/https?:\/\/\S+/g, '(link removed)').replace(BAD, '***').slice(0, 1200); }
 
@@ -637,20 +637,20 @@ function chips(K) { return K ? ['밤의 도시 좀비 총 게임 만들어줘', 
 function editChips(K) { return K ? ['더 빠르게', '더 느리게', '빨간색으로 바꿔', '우주 테마로 바꿔'] : ['make it faster', 'make it slower', 'make it red', 'make it a space theme']; }
 // the first thing a kid sees: short, friendly, points at the cards
 function welcome(K) {
-  return SAY(K, '안녕, 나는 에코야! 아래에서 게임을 하나 고르거나, 만들고 싶은 게임을 말해 줘.\n예: "밤의 좀비 게임", "레벨 5개짜리 사탕 장애물 점프", "농구 게임"\n다 만들면 "보스 넣어줘", "더 어렵게"처럼 말로 바꿀 수 있어!',
-    'Hi, I\'m Echo! Tap a game below, or tell me what to make.\nLike: "a zombie game at night", "a candy obby with 5 levels", "basketball"\nThen just say what to change: "add a boss", "make it harder"!');
+  return SAY(K, '안녕, 나는 엘릭스야! 아래에서 게임을 하나 고르거나, 만들고 싶은 게임을 말해 줘.\n예: "밤의 좀비 게임", "레벨 5개짜리 사탕 장애물 점프", "농구 게임"\n다 만들면 "보스 넣어줘", "더 어렵게"처럼 말로 바꿀 수 있어!\n궁금한 것도 물어봐: "목성이 뭐야?", "12 곱하기 8"',
+    'Hi, I\'m ELIX! Tap a game below, or tell me what to make.\nLike: "a zombie game at night", "a candy obby with 5 levels", "basketball"\nThen just say what to change: "add a boss", "make it harder"!\nYou can ask me things too: "what is Jupiter?", "12 times 8"');
 }
 function helpText(K) {
   return SAY(K,
-    '저는 에코예요! 같이 게임을 만들어요. 🎮\n• 3D 게임: "밤의 도시 좀비 총 게임", "사탕 나라 장애물 점프", "카트 레이싱", "타워 디펜스", "우주선 슈팅"\n• 그다음 "보스 추가해", "더블 점프", "레벨 5개", "팀원 봇 3명", "네온 모습으로"처럼 말하면 바꿔요.\n• 2D 게임: "우주 뱀 게임 만들어줘"처럼 말해도 돼요.\n• 만든 뒤에는 "더 빠르게", "파란색으로", "바다 테마로", "60초 타이머", "30점이면 이기게", "눈 내리게", "네온 스타일로", "더 재밌게" 같은 말로 고칠 수 있어요.\n• "아이디어 줘"라고 하면 새 게임 아이디어를, "코드 설명해줘"라고 하면 코드가 어떻게 움직이는지 알려 줘요. 3D 게임에서는 "목숨 5개 코드 써줘"처럼 my-code.js에 넣을 코드도 써 줘요.\n• 코드는 가운데에서 직접 고쳐도 돼요. ▶ 실행을 누르면 바로 반영돼요.\n• 더 어려운 부탁은 "똑똑한 에코"를 켜면 할 수 있어요(이 컴퓨터에 한 번 내려받아요).',
-    'I\'m Echo! Let\'s make a game together. 🎮\n• 3D games: "a zombie gun game in a city at night", "a candy obby", "kart racing", "tower defense", "a space shooter"\n• Then say "add a boss", "double jump", "5 levels", "3 teammate bots" or "make it neon" to change it.\n• 2D games too: "make a space snake game".\n• Then change it with "faster", "make it blue", "ocean theme", "a 60 second timer", "win at 30 points", "make it snow", "make it neon" or "make it more fun".\n• Say "give me ideas" for new game ideas, or "explain the code" to see how it works. In 3D games I can write code for my-code.js too: "write code for 5 lives".\n• You can edit the code in the middle yourself. Press ▶ Run to see it.\n• For harder changes, turn on Smart Echo (it downloads once to this computer).');
+    '저는 엘릭스(ELIX)예요! 코드로만 만든 AI라서 이 브라우저 안에서만 생각해요. 같이 게임을 만들어요. 🎮\n• 3D 게임: "밤의 도시 좀비 총 게임", "사탕 나라 장애물 점프", "카트 레이싱", "타워 디펜스", "우주선 슈팅"\n• 그다음 "보스 추가해", "더블 점프", "레벨 5개", "팀원 봇 3명", "네온 모습으로"처럼 말하면 바꿔요.\n• 2D 게임: "우주 뱀 게임 만들어줘"처럼 말해도 돼요.\n• 만든 뒤에는 "더 빠르게", "파란색으로", "바다 테마로", "60초 타이머", "30점이면 이기게", "눈 내리게", "네온 스타일로", "더 재밌게" 같은 말로 고칠 수 있어요.\n• "아이디어 줘"라고 하면 새 게임 아이디어를, "코드 설명해줘"라고 하면 코드가 어떻게 움직이는지 알려 줘요. 3D 게임에서는 "목숨 5개 코드 써줘"처럼 my-code.js에 넣을 코드도 써 줘요.\n• 코드는 가운데에서 직접 고쳐도 돼요. ▶ 실행을 누르면 바로 반영돼요.\n• 더 어려운 부탁은 "똑똑한 엘릭스"를 켜면 할 수 있어요(이 컴퓨터에 한 번 내려받아요).',
+    'I\'m ELIX, an AI made only from code: I think right here in your browser. Let\'s make a game together. 🎮\n• 3D games: "a zombie gun game in a city at night", "a candy obby", "kart racing", "tower defense", "a space shooter"\n• Then say "add a boss", "double jump", "5 levels", "3 teammate bots" or "make it neon" to change it.\n• 2D games too: "make a space snake game".\n• Then change it with "faster", "make it blue", "ocean theme", "a 60 second timer", "win at 30 points", "make it snow", "make it neon" or "make it more fun".\n• Say "give me ideas" for new game ideas, or "explain the code" to see how it works. In 3D games I can write code for my-code.js too: "write code for 5 lives".\n• You can edit the code in the middle yourself. Press ▶ Run to see it.\n• For harder changes, turn on Smart ELIX (it downloads once to this computer).');
 }
 
-// ===================== more Echo powers (request #235) =====================
-// 2D games get two small scripts Echo can add, change or take out without touching the game's own code:
+// ===================== more ELIX powers (request #235) =====================
+// 2D games get two small scripts ELIX can add, change or take out without touching the game's own code:
 //   <script data-echo-rules>  game rules: a countdown timer, a score that wins, a bigger or smaller screen
 //   <script data-echo-look>   the look: falling snow, stars, bubbles, confetti, hearts, leaves, fireflies; neon, retro or pastel style
-// Echo can also explain a game's code, write code for my-code.js (3D games), and think up new game ideas.
+// ELIX can also explain a game's code, write code for my-code.js (3D games), and think up new game ideas.
 const RULES_RE = /<script data-echo-rules>[\s\S]*?<\/script>\n?/, LOOK_RE = /<script data-echo-look>[\s\S]*?<\/script>\n?/;
 function readJ(html, re) { const m = String(html).match(re); if (!m) return {}; const j = m[0].match(/\/\*cfg\*\/(\{[^}]*\})/); try { return j ? JSON.parse(j[1]) : {}; } catch { return {}; } }
 const rulesOf = html => readJ(html, RULES_RE), lookOf = html => readJ(html, LOOK_RE);
@@ -659,7 +659,7 @@ function setRules(html, cfg) {
   html = String(html).replace(RULES_RE, ''); const c = {}; for (const k of ['timer', 'goal', 'zoom']) if (cfg[k]) c[k] = cfg[k];
   if (!Object.keys(c).length) return html;
   const K = cfg.ko ? 1 : 0; c.ko = K;
-  return putBody(html, '<script data-echo-rules>/* Game rules from Echo: change the numbers (timer = seconds, goal = points to win, zoom = screen size) */var ECHO_RULES=/*cfg*/' + JSON.stringify(c) + ';' +
+  return putBody(html, '<script data-echo-rules>/* Game rules from ELIX: change the numbers (timer = seconds, goal = points to win, zoom = screen size) */var ECHO_RULES=/*cfg*/' + JSON.stringify(c) + ';' +
     '(function(R){var T=R.ko?{up:"⏰ 시간 끝!",win:"🏆 이겼어요!",sc:"점수",again:"다시 하기",keep:"계속 하기",left:"남은 시간"}:{up:"⏰ Time\'s up!",win:"🏆 You win!",sc:"Score",again:"Play again",keep:"Keep playing",left:"Time left"};' +
     'if(R.zoom)document.body.style.zoom=R.zoom;' +
     'function sc(){var e=document.getElementById("s")||document.getElementById("ps")||document.getElementById("sc");return e?parseFloat(String(e.textContent).replace(/[^0-9.\\-]/g,""))||0:0}' +
@@ -677,7 +677,7 @@ const STYLES = { neon: ['💡', '네온', 'neon'], retro: ['👾', '레트로 �
 function setLook(html, cfg) {
   html = String(html).replace(LOOK_RE, ''); const c = {}; if (FX[cfg.fx]) c.fx = cfg.fx; if (STYLES[cfg.style]) c.style = cfg.style;
   if (!Object.keys(c).length) return html;
-  return putBody(html, '<script data-echo-look>/* The look from Echo: fx = snow, stars, bubbles, confetti, hearts, leaves or fireflies; style = neon, retro or pastel */var ECHO_LOOK=/*cfg*/' + JSON.stringify(c) + ';' +
+  return putBody(html, '<script data-echo-look>/* The look from ELIX: fx = snow, stars, bubbles, confetti, hearts, leaves or fireflies; style = neon, retro or pastel */var ECHO_LOOK=/*cfg*/' + JSON.stringify(c) + ';' +
     '(function(L){var st=document.createElement("style");st.textContent={neon:"canvas,h1,.bar,button{filter:drop-shadow(0 0 6px currentColor) saturate(1.5) brightness(1.1)}h1{text-shadow:0 0 12px currentColor,0 0 24px currentColor}",' +
     'retro:"canvas{image-rendering:pixelated}body{font-family:\\"Courier New\\",monospace!important;letter-spacing:1px}body::after{content:\\"\\";position:fixed;inset:0;pointer-events:none;z-index:97;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px)}",' +
     'pastel:"canvas,h1,.bar,button,.board,.grid{filter:saturate(.6) brightness(1.15) hue-rotate(-10deg)}"}[L.style]||"";document.head.appendChild(st);' +
@@ -758,7 +758,7 @@ function explainCode(code, K) {
   return (K ? `🧑‍💻 이 게임 코드는 ${lines}줄이에요. HTML이 화면 틀을 만들고, <style>이 꾸미고, <script>가 게임을 움직여요.\n` : `🧑‍💻 This game's code is ${lines} lines. HTML builds the page, <style> decorates it, and <script> makes the game move.\n`) +
     (parts.length ? (K ? '중요한 함수:\n' : 'The important functions:\n') + parts.join('\n') + '\n' : '') + (extras.length ? extras.join('\n') + '\n' : '') + tip;
 }
-// 3D games: Echo writes lines for my-code.js (Echo never changes that file itself; the kid pastes them)
+// 3D games: ELIX writes lines for my-code.js (ELIX never changes that file itself; the kid pastes them)
 function codeFor3(t, K) {
   const out = [], X = (line, ko, en) => out.push(line + '   // ' + (K ? ko : en)); let m;
   if ((m = t.match(/(\d{1,3})\s*(?:lives|hearts|목숨|하트|생명)|(?:lives|목숨|생명)\s*(\d{1,3})/i))) X(`game.R.lives = ${+(m[1] || m[2])};`, `목숨 ${+(m[1] || m[2])}개`, `${+(m[1] || m[2])} lives`);
@@ -768,7 +768,7 @@ function codeFor3(t, K) {
   if (/\bbox(?:es)?\b|block|상자|블록/i.test(t)) X(`game.on('start', () => game.box(0, 1, -8, 2, 2, 2, '#ff66cc'));`, '분홍 상자 하나', 'a pink box');
   if (/emoji|이모지|sticker|그림/i.test(t)) X(`game.on('start', () => game.sprite('🌟', 4, 3, -6, 2));`, '떠 있는 이모지', 'a floating emoji');
   if (!out.length) { X(`game.on('start', () => game.say(${JSON.stringify(K ? '내가 만든 게임!' : 'My own game!')}));`, '시작할 때 말풍선', 'a message at the start'); X(`game.on('kill', () => { game.score += 5; });`, '적을 터뜨리면 5점 더', '5 bonus points per pop'); }
-  return (K ? '🧑‍💻 my-code.js 안 function myCode(game) { … } 사이에 이 줄을 붙여 넣고 ▶ 실행을 눌러요:\n' : '🧑‍💻 Paste these lines inside function myCode(game) { … } in my-code.js, then press ▶ Run:\n') + out.join('\n') + (K ? '\n(에코는 my-code.js를 직접 바꾸지 않아요. 내 코드는 내가 지켜요!)' : '\n(Echo never changes my-code.js itself, so your code stays yours!)');
+  return (K ? '🧑‍💻 my-code.js 안 function myCode(game) { … } 사이에 이 줄을 붙여 넣고 ▶ 실행을 눌러요:\n' : '🧑‍💻 Paste these lines inside function myCode(game) { … } in my-code.js, then press ▶ Run:\n') + out.join('\n') + (K ? '\n(엘릭스는 my-code.js를 직접 바꾸지 않아요. 내 코드는 내가 지켜요!)' : '\n(ELIX never changes my-code.js itself, so your code stays yours!)');
 }
 // ---- creativity: fresh game ideas that mix a kind, a place, enemies and a twist ----
 function ideas(K, n) {
@@ -788,7 +788,7 @@ function ideas(K, n) {
   return [...out];
 }
 
-// ===================== Echo makes any game: sports, honest look-alikes, "not X", questions first, and every game different =====================
+// ===================== ELIX makes any game: sports, honest look-alikes, "not X", questions first, and every game different =====================
 // sports with their own engine mode (genre 'sport'): the word, the sport, a skin, names
 const SPORT3 = [
   ['softball', 'baseball', 'softball', /soft\s*ball|소프트\s*볼/i, '소프트볼', 'Softball', '🥎'],
@@ -805,14 +805,14 @@ const SPORT3 = [
 function sport3(t) { for (const s of SPORT3) if (s[3].test(t)) return { key: s[0], sport: s[1], skin: s[2], ko: s[4], en: s[5], e: s[6] }; return null; }
 const sportName = (r, K) => { const s = SPORT3.find(x => x[1] === r.sport && x[2] === (r.skin || '')) || SPORT3.find(x => x[1] === r.sport); return s ? (K ? s[4] : s[5]) : (K ? '스포츠' : 'Sports'); };
 const SPORT_HOW = { baseball: [' 투수가 던진 공이 오면 클릭이나 스페이스로 쳐요. 일찍 치면 왼쪽, 늦게 치면 오른쪽! 담장을 넘기면 홈런, 아웃 3개면 이닝 끝.', ' When the pitch comes, swing with click or Space. Early goes left, late goes right! Over the fence is a home run; 3 outs ends the inning.'],
-  bowling: [' 자리 잡고 클릭, 방향에 클릭, 힘에 클릭! 굴러갈 때 ← → 로 휘게 해요. 에코 봇 점수를 넘겨요.', ' Click for your spot, the aim, then the power! While it rolls, ← → curves it. Beat the Echo bot\'s score.'],
+  bowling: [' 자리 잡고 클릭, 방향에 클릭, 힘에 클릭! 굴러갈 때 ← → 로 휘게 해요. 엘릭스 봇 점수를 넘겨요.', ' Click for your spot, the aim, then the power! While it rolls, ← → curves it. Beat the ELIX bot\'s score.'],
   golf: [' 마우스를 누르고 아래로 당겼다 놓으면 쳐요. 적은 타수로 홀에 넣어요!', ' Press, pull the mouse down and let go to putt. Sink every hole in as few strokes as you can!'],
   tennis: [' WASD로 움직이고, 공이 가까이 오면 클릭이나 스페이스로 쳐요. 노란 동그라미가 공이 떨어질 곳이에요.', ' Move with WASD and hit with click or Space when the ball comes close. The yellow ring shows where it lands.'],
   archery: [' 마우스로 조준하고 클릭! 바람을 보고 반대쪽을 조금 겨눠요. 라운드마다 목표 점수를 넘겨요.', ' Aim with the mouse and click! Watch the wind and aim a little the other way. Beat the target score each round.'] };
 const SPORT_LVW = { baseball: ['이닝', 'innings'], bowling: ['프레임', 'frames'], golf: ['홀', 'holes'], tennis: ['세트', 'sets'], archery: ['라운드', 'rounds'] };
 const sportLv = (r, K) => { const w = SPORT_LVW[r.sport] || ['판', 'rounds'], n = r.levels || 3; return K ? `${w[0]} ${n}개` : `${n} ${w[1]}`; };
 const sportEmoji = r => { const s = SPORT3.find(x => x[1] === r.sport && x[2] === (r.skin || '')); return s ? s[6] : '🏅'; };
-// things Echo has no real block for yet: it builds the closest game and says so (never a quiet swap)
+// things ELIX has no real block for yet: it builds the closest game and says so (never a quiet swap)
 const ALIKE = [
   [/ice\s*hockey|field\s*hockey|\bhockey\b(?!\s*table)|아이스\s*하키|필드\s*하키|하키/i, '3d soccer game on snow', '하키 스틱은 아직 없어서, 얼음 위 축구로 만들었어요: 공을 몰아서 빨간 골대에 넣어요. ⛸️', 'I don\'t have hockey sticks yet, so I made soccer on ice: dribble the ball into the red goal. ⛸️'],
   [/american\s*football|\brugby\b|미식\s*축구|럭비/i, '3d soccer game', '미식축구 공은 아직 없어서, 같은 팀 경기인 축구로 만들었어요.', 'I don\'t have an American football yet, so I made the closest team game: soccer.'],
@@ -836,7 +836,7 @@ const ALIKE = [
   [/fishing|\bfish(?:es)?\s*game|낚시/i, 'ocean clicker game', '낚시 클리커로 만들었어요: 눌러서 물고기를 잡고, 도우미를 사요. 🎣', 'I made a fishing clicker: tap to catch fish and buy helpers. 🎣'],
   [/cooking|\bchef\b|bakery|restaurant|요리|셰프|빵집|식당/i, 'food clicker game', '요리 클리커로 만들었어요: 눌러서 음식을 만들고, 도우미를 사요. 🍳', 'I made a cooking clicker: tap to cook and buy kitchen helpers. 🍳'],
   [/\bpets?\b|puppy|강아지|애완/i, 'cat memory game', '귀여운 동물 짝 맞추기 게임으로 만들었어요. 🐾', 'I made a cute animal matching game. 🐾'],
-  [/chess|checkers|체스|장기|바둑|오목/i, 'tic tac toe game', '체스는 아직 없어서, 에코랑 두는 틱택토로 만들었어요.', 'Chess isn\'t in yet, so it\'s tic-tac-toe against Echo.'],
+  [/chess|checkers|체스|장기|바둑|오목/i, 'tic tac toe game', '체스는 아직 없어서, 엘릭스랑 두는 틱택토로 만들었어요.', 'Chess isn\'t in yet, so it\'s tic-tac-toe against ELIX.'],
   [/\bquiz\b|math\s*game|퀴즈|수학\s*게임/i, 'number guessing game', '숫자 맞추기 게임으로 만들었어요. 🔢', 'I made a number guessing game. 🔢']];
 // game kinds a kid might say "not …" about
 const KINDS = SPORT3.map(s => [s[0], s[3]]).concat([['soccer', /soccer|football|축구/i], ['basketball', /basket\s*ball|\bhoops?\b|농구/i], ['racing', /kart|racing|\brace\b|레이싱|카트|경주/i],
@@ -855,7 +855,7 @@ const KIND_NAME = { en: { soccer: 'soccer', basketball: 'basketball', racing: 'r
   ko: { soccer: '축구', basketball: '농구', racing: '레이싱', obby: '장애물 점프', maze: '미로', defense: '타워 디펜스', space: '우주선 게임', shooter: '슈팅 게임', platformer: '모험 게임', snake: '뱀 게임', tetris: '블록 쌓기', flappy: '플래피', fighting: '격투 게임' } };
 const kindName = (k, K) => { const s = SPORT3.find(x => x[0] === k); return s ? (K ? s[4] : s[5].toLowerCase()) : KIND_NAME[K ? 'ko' : 'en'][k] || k; };
 
-// every new game is a little different: a fresh map seed, and Echo picks what the kid did not say
+// every new game is a little different: a fresh map seed, and ELIX picks what the kid did not say
 const RND = a => a[Math.floor(Math.random() * a.length)];
 const VARY_MAPS = { blaster: ['city', 'forest', 'desert', 'snow', 'moon', 'castle', 'beach', 'lava', 'candy'], obby: ['candy', 'lava', 'snow', 'moon', 'castle', 'city', 'desert', 'forest', 'beach'], racer: ['forest', 'snow', 'desert', 'beach', 'candy', 'lava', 'moon', 'city'],
   defense: ['forest', 'desert', 'snow', 'castle', 'beach', 'lava', 'candy'], space: ['moon', 'lava', 'candy', 'snow'], soccer: ['forest', 'city', 'beach', 'snow', 'moon', 'candy', 'desert'], basketball: ['city', 'beach', 'snow', 'moon', 'candy', 'forest'],
@@ -887,7 +887,7 @@ function vary3(r, rd, t, vague) {
   return picked;
 }
 
-// questions first: on a short "make a 3d shooting game" Echo asks a few quick things, like a designer would
+// questions first: on a short "make a 3d shooting game" ELIX asks a few quick things, like a designer would
 let ASK = null;
 const ASKQ = {
   blaster: [['🗺️', '어디에서 싸울까요?', 'Where does it happen?', ['🏙️ 도시', '🌲 정글', '❄️ 눈나라', '🌙 달나라', '🏰 성', '🌋 용암', '🍭 사탕 나라', '🏖️ 해변'], ['🏙️ City', '🌲 Jungle', '❄️ Snow', '🌙 Moon', '🏰 Castle', '🌋 Lava', '🍭 Candy', '🏖️ Beach']],
@@ -937,8 +937,8 @@ function askStep(t, st) {
 }
 
 // The reply to one message. st = { code, params } of the project now.
-// Returns { say, code?, params?, chips?, gallery?, smart? } — smart: true means "only Smart Echo can do this".
-// kids type fast: fix small spelling slips in English words Echo knows ("zombi", "socer", "obbie", "laval")
+// Returns { say, code?, params?, chips?, gallery?, smart? } — smart: true means "only Smart ELIX can do this".
+// kids type fast: fix small spelling slips in English words ELIX knows ("zombi", "socer", "obbie", "laval")
 const VOCAB = ('zombie zombies robot robots alien aliens slime slimes ghost ghosts skeleton skeletons dinosaur spider spiders pumpkin pumpkins ninja ninjas yeti yetis ' +
   'soccer football escape maze haunted blaster shooter shooting racing racer kart karts defense defence tower towers obby obstacle parkour space spaceship ' +
   'forest desert snow castle beach lava candy city moon night sunset daytime neon cartoon boss bigger smaller harder easier faster slower ' +
@@ -1006,7 +1006,7 @@ function reply(text, st) {
   if (st.recipe && /^(?:what(?:'s| is) in (?:my|the|this) game|what did (?:we|you|i) (?:make|change|add)|describe (?:my|the|this) game|show (?:me )?(?:my|the) (?:game|recipe))|지금\s*게임|뭐\s*(?:넣었|바꿨|만들었)|게임\s*설명|어떤\s*게임이야/i.test(t)) {
     const n = (st.history || []).length; return { say: (K ? '지금 게임: ' : 'Your game now: ') + describe3(st.recipe, K) + (n ? (K ? ` (지금까지 ${n}번 바꿨어요.)` : ` (You've changed it ${n} times.)`) : ''), chips: next3(st.recipe, K) }; }
   if (/^(?:undo|undo (?:it|that)|go back|take (?:it|that) back|put it back|never ?mind|되돌려(?:\s*줘)?|다시\s*되돌려|취소(?:해\s*줘|해)?|아까(?:로|처럼)\s*(?:돌려|해)?(?:\s*줘)?|전으로\s*(?:돌려|가)(?:\s*줘)?)[\s!.~?]*$/i.test(t)) return { undo: true, say: '', chips: st.recipe ? next3(st.recipe, K) : undefined };
-  if (/^(?:hi|hey|hello|yo|sup|안녕|하이|ㅎㅇ|헬로|에코야?)[\s!.~?]*$/i.test(t)) return { say: SAY(K, '안녕하세요! 오늘은 어떤 게임을 만들어 볼까요? 😄', 'Hi! What game should we make today? 😄'), chips: chips(K), gallery: !st.code };
+  if (/^(?:hi|hey|hello|yo|sup|안녕|하이|ㅎㅇ|헬로|엘릭스야?)[\s!.~?]*$/i.test(t)) return { say: SAY(K, '안녕하세요! 오늘은 어떤 게임을 만들어 볼까요? 😄', 'Hi! What game should we make today? 😄'), chips: chips(K), gallery: !st.code };
   if (/^(?:help|what can you do|how does this work|\?)|도와|뭐\s*할\s*수|어떻게\s*해|도움말|사용법/i.test(t)) return { say: helpText(K), chips: st.recipe ? chips3(st.recipe, K) : st.code ? editChips(K) : chips(K) };
   if (/^(?:thanks?|thank you|thx|ty|고마워|감사|땡큐)/i.test(t)) return { say: SAY(K, '천만에요! 또 바꾸고 싶은 게 있으면 말해 줘요. 🙌', 'You\'re welcome! Tell me if you want to change anything else. 🙌'), chips: st.code ? editChips(K) : chips(K) };
   // ---- creativity and coding help (request #235) ----
@@ -1039,7 +1039,7 @@ function reply(text, st) {
     if (want) { const r2 = reply(K ? rest + (GAMEW.test(rest) ? '' : ' 게임') + ' 만들어줘' : 'make a ' + rest + (GAMEW.test(rest) ? '' : ' game'), Object.assign({}, st, { _inner: 1 })); if (r2 && (r2.recipe || r2.code)) { r2.say = sorry + r2.say; return r2; } }
     if (st.recipe || st.code || !rest) return { say: sorry + (K ? '그럼 어떤 게임으로 할까요? 아래에서 고르거나 써 주세요.' : 'Which game should it be? Pick one below or type it.'), chips: K ? ['⚾ 야구 게임', '🎳 볼링 게임', '⛳ 미니 골프 게임', '🎾 테니스 게임', '🏹 양궁 게임', '⚽ 축구 게임'] : ['⚾ baseball game', '🎳 bowling game', '⛳ mini golf game', '🎾 tennis game', '🏹 archery game', '⚽ soccer game'] };
   }
-  // a game Echo has no block for yet: build the closest one and say so
+  // a game ELIX has no block for yet: build the closest one and say so
   if (!st._alike && (MK_ASK.test(t) || /만들|\bwant\b/i.test(t) || GAMEW.test(t) && !st.code && !st.recipe) && (!st.code && !st.recipe || GAMEW.test(t)) && !sport3(t) && !(genre3(t) || {}).strong) {
     const al = ALIKE.find(a => a[0].test(t)), p2 = al && pick(t);
     if (al && !(p2 && p2.kind && SPECIFIC_2D.includes(p2.kind) && !/fight|격투/i.test(al[1]))) {
@@ -1060,8 +1060,8 @@ function reply(text, st) {
     if (e) return { say: say3edit(e), recipe: e.same ? undefined : e.recipe, chips: next3(e.recipe, K), K };
     if (/\bsound|mute|소리|음소거/i.test(t)) return { say: SAY(K, '오른쪽 위 ⚙️ 설정에서 효과음과 음악을 켜고 끌 수 있어요.', 'Turn sound and music on or off in ⚙️ Settings at the top right.'), chips: chips3(st.recipe, K) };
     if (/\bpause|멈춤|일시\s*정지/i.test(t)) return { say: SAY(K, '⏸ 버튼이나 P 키로 멈출 수 있어요.', 'Press ⏸ or the P key to pause.'), chips: chips3(st.recipe, K) };
-    const why = why3(t, st.recipe, K); if (why) return { say: why, chips: chips3(st.recipe, K), smart: /my-code|Smart Echo|똑똑한/.test(why) };
-    return { say: SAY(K, '그건 아직 혼자서는 못 바꿔요. 이런 걸 말해 보세요: 맵(도시·숲·사막·눈·달·성·해변·용암·사탕), 밤/낮/노을, 네온, 적 종류(호박·벌·닌자·설인·여러 종류도), 보스(더 크게), 검, 스토리, 더블 점프, 제트팩, 레벨 수, 팀원 봇, 무기, 더 어렵게/쉽게, 빠르게/느리게, 색, 이름. my-code.js에 직접 코드를 써도 되고, "똑똑한 에코"를 켜면 더 많이 할 수 있어요.', 'I can\'t do that one on my own yet. Try: a map (city, forest, desert, snow, moon, castle, beach, lava, candy), night/day/sunset, neon, enemy type (pumpkins, bees, ninjas, yetis or a mix), a boss (or a bigger boss), a sword, a story, double jump, jetpack, number of levels, teammate bots, weapons, harder/easier, faster/slower, a color, a name. You can also write code in my-code.js, or turn on Smart Echo.'), chips: chips3(st.recipe, K), smart: true };
+    const why = why3(t, st.recipe, K); if (why) return { say: why, chips: chips3(st.recipe, K), smart: /my-code|Smart ELIX|똑똑한/.test(why) };
+    return { say: SAY(K, '그건 아직 혼자서는 못 바꿔요. 이런 걸 말해 보세요: 맵(도시·숲·사막·눈·달·성·해변·용암·사탕), 밤/낮/노을, 네온, 적 종류(호박·벌·닌자·설인·여러 종류도), 보스(더 크게), 검, 스토리, 더블 점프, 제트팩, 레벨 수, 팀원 봇, 무기, 더 어렵게/쉽게, 빠르게/느리게, 색, 이름. my-code.js에 직접 코드를 써도 되고, "똑똑한 엘릭스"를 켜면 더 많이 할 수 있어요.', 'I can\'t do that one on my own yet. Try: a map (city, forest, desert, snow, moon, castle, beach, lava, candy), night/day/sunset, neon, enemy type (pumpkins, bees, ninjas, yetis or a mix), a boss (or a bigger boss), a sword, a story, double jump, jetpack, number of levels, teammate bots, weapons, harder/easier, faster/slower, a color, a name. You can also write code in my-code.js, or turn on Smart ELIX.'), chips: chips3(st.recipe, K), smart: true };
   }
   let p = pick(t);
   if (p && st.code && !p.app && !GAMEW.test(t)) p = null; // "make the enemies faster" changes the open game
@@ -1113,7 +1113,7 @@ function reply(text, st) {
   if (/\bscores?\b|points?|점수/i.test(t) && !/remove|빼/i.test(t)) return out(SAY(K, '이 게임은 이미 점수와 최고 기록을 보여 줘요! 맨 위를 보세요. 다른 걸 바꿔 볼까요?', 'This game already keeps a score and your best! Look at the top. Want to change something else?'), code);
   if (/\bsound|music|mute|소리|음악|음소거/i.test(t)) return out(SAY(K, '오른쪽 위 🔊 버튼으로 소리를 켜고 끌 수 있어요.', 'The 🔊 button at the top right turns the sound on and off.'), code);
   if (/\bpause|멈춤|일시\s*정지/i.test(t)) return out(SAY(K, '⏸ 버튼이나 P 키로 멈출 수 있어요.', 'Press the ⏸ button or the P key to pause.'), code);
-  return { say: SAY(K, '그건 아직 혼자서는 못 바꿔요. 이런 건 할 수 있어요: 더 빠르게 · 더 느리게 · 색 · 테마 · 이름 · 60초 타이머 · "30점이면 이기게" · 눈/별/비눗방울/색종이/하트/낙엽/반딧불 효과 · 네온/레트로/파스텔 스타일 · 화면 크게 · 더 재밌게 · 코드 설명. 코드를 직접 고치거나, "똑똑한 에코"를 켜면 더 많이 바꿀 수 있어요.', 'I can\'t change that on my own yet. I can do: faster · slower · color · theme · name · a 60 second timer · "win at 30 points" · snow/stars/bubbles/confetti/hearts/leaves/fireflies · neon/retro/pastel style · bigger screen · make it more fun · explain the code. You can edit the code yourself, or turn on Smart Echo for more.'), chips: editChips(K), smart: true };
+  return { say: SAY(K, '그건 아직 혼자서는 못 바꿔요. 이런 건 할 수 있어요: 더 빠르게 · 더 느리게 · 색 · 테마 · 이름 · 60초 타이머 · "30점이면 이기게" · 눈/별/비눗방울/색종이/하트/낙엽/반딧불 효과 · 네온/레트로/파스텔 스타일 · 화면 크게 · 더 재밌게 · 코드 설명. 코드를 직접 고치거나, "똑똑한 엘릭스"를 켜면 더 많이 바꿀 수 있어요.', 'I can\'t change that on my own yet. I can do: faster · slower · color · theme · name · a 60 second timer · "win at 30 points" · snow/stars/bubbles/confetti/hearts/leaves/fireflies · neon/retro/pastel style · bigger screen · make it more fun · explain the code. You can edit the code yourself, or turn on Smart ELIX for more.'), chips: editChips(K), smart: true };
 }
 
 // ---- 3D builder helper: "add 5 trees", "remove all zombies" ----
@@ -1143,10 +1143,10 @@ function world(text, TYPES) {
     return { op: 'add', type, n: Math.max(1, Math.min(30, n)), K };
   }
   if (/\b(?:how many|count)\b|몇\s*개|몇\s*마리/i.test(t) && type) return { op: 'count', type, K };
-  return { say: SAY(K, '3D 게임에서는 이런 걸 도와줄 수 있어요: "나무 5그루 넣어줘", "좀비 3마리 추가해", "동전 10개 놓아줘", "바위 다 지워줘", "밤으로 바꿔". 코드로 게임을 만들고 싶으면 내 게임 → 새 게임 → 💻 코드로 만들기를 눌러요.', 'In a 3D game I can: "add 5 trees", "put 3 zombies", "add 10 coins", "remove all rocks", "make it night". To make a game with code, go to My games → New game → 💻 Code it with Echo.') };
+  return { say: SAY(K, '3D 게임에서는 이런 걸 도와줄 수 있어요: "나무 5그루 넣어줘", "좀비 3마리 추가해", "동전 10개 놓아줘", "바위 다 지워줘", "밤으로 바꿔". 코드로 게임을 만들고 싶으면 내 게임 → 새 게임 → 💻 코드로 만들기를 눌러요.', 'In a 3D game I can: "add 5 trees", "put 3 zombies", "add 10 coins", "remove all rocks", "make it night". To make a game with code, go to My games → New game → 💻 Code it with ELIX.') };
 }
 
-// ---- Smart Echo: an optional AI model that runs on this computer (WebGPU). Nothing you type leaves it;
+// ---- Smart ELIX: an optional AI model that runs on this computer (WebGPU). Nothing you type leaves it;
 // the model file is downloaded once from the model library and kept by the browser. ----
 const TIERS = {
   small: { size: '~1.2 GB', ids: ['Qwen3.5-2B-q4f16_1-MLC', 'Qwen3-1.7B-q4f16_1-MLC', 'Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC'], re: /Qwen3\.5-2B.*q4f16|Qwen3-1\.7B.*q4f16|Qwen2\.5-Coder-1\.5B.*q4f16/ },
@@ -1180,7 +1180,7 @@ const smart = {
     if (!AI.ready) throw new Error('not ready');
     if (opts && opts.file) return askFile(text, code || '', onText, opts);
     const K = isKo(text), edit = !!code && !pick(text);
-    const sys = `You are Echo, a friendly game-making helper inside Zany Studio, a kids' game site. You help a child make small browser games.
+    const sys = `You are ELIX, a friendly game-making helper inside Zany Studio, a kids' game site. You help a child make small browser games.
 Rules: reply in the same language as the child (Korean → polite 해요체). Keep words short and kind. Never ask for or repeat names, ages, schools, addresses or other personal details. No scary, violent-gore, romantic or grown-up content. Never use outside files, images, libraries, fonts or network requests: everything inline in one HTML file, works offline.
 ${edit ? PATCH_RULES : 'Reply with ONE short sentence, then ONE complete self-contained HTML file in a single ```html block (inline CSS and JavaScript, a <canvas> game with requestAnimationFrame, keyboard AND touch/mouse controls, a score, a start screen and a restart). Then one sentence on how to play.'}`;
     const user = edit ? `Here is the game file:\n\`\`\`html\n${code.slice(0, 40000)}\n\`\`\`\nChange it like this: ${text}` : text;
@@ -1200,7 +1200,7 @@ ${edit ? PATCH_RULES : 'Reply with ONE short sentence, then ONE complete self-co
 };
 async function askFile(text, code, onText, opts) {
   const K = isKo(text);
-  const sys = `You are Echo, a friendly game-making helper inside Zany Studio, a kids' game site. The child's 3D game is made by the Zany Engine from a recipe; you edit only the file ${opts.file}, which adds the child's own code.
+  const sys = `You are ELIX, a friendly game-making helper inside Zany Studio, a kids' game site. The child's 3D game is made by the Zany Engine from a recipe; you edit only the file ${opts.file}, which adds the child's own code.
 Rules: reply in the same language as the child (Korean → polite 해요체). Keep words short and kind. Never ask for or repeat names, ages, schools or other personal details. No scary, gory, romantic or grown-up content. No network requests, no outside files.
 ${opts.context || ''}
 ${PATCH_RULES.replace(/the file/g, 'the file ' + opts.file)}
@@ -1243,8 +1243,8 @@ const PATCH_RULES = `Edit the file with FIND/REPLACE blocks. Use exactly this fo
 Rules: copy the FIND text exactly from the file, a few whole lines that appear only once; use as few blocks as possible; to add new code, FIND a nearby line and REPLACE it with that same line plus the new code. Never output the whole file. After the blocks, write one short sentence saying what you changed.`;
 
 
-// ===================== 3D games: Echo writes a recipe, the Zany Engine (preview/zany-engine.js) plays it =====================
-// A recipe is a small list of choices ("genre": "blaster", "map": "city", "boss": true …). Echo changes only the recipe when a kid
+// ===================== 3D games: ELIX writes a recipe, the Zany Engine (preview/zany-engine.js) plays it =====================
+// A recipe is a small list of choices ("genre": "blaster", "map": "city", "boss": true …). ELIX changes only the recipe when a kid
 // asks for something, so code they typed in my-code.js (or anywhere else) stays.
 const G3 = [
   ['wall', /build(?:ing)?\s*(?:a\s*|some\s*)?walls?|walls?\s*(?:defen[cs]e|survival|builder)|base\s*defen[cs]e|defend\s*(?:the|my|a)\s*(?:base|crystal|core|fort)|protect\s*(?:the|my|a)\s*(?:crystal|core|base)|fort(?:ress)?\s*(?:game|survival|defen[cs]e)|벽\s*(?:을\s*)?(?:쌓|세우|만들)|기지\s*방어|크리스탈\s*(?:을\s*)?지키|요새\s*(?:게임|방어)/i, true],
@@ -1395,7 +1395,7 @@ function read3(t, r) {
   else if (bn != null && !(/enem|적/i.test(t))) { set.bots = Math.max(0, Math.min(6, no ? 0 : bn)); S(set.bots ? '팀원 봇 ' + set.bots + '명 🤖' : '팀원 없음', set.bots ? set.bots + ' teammate bots 🤖' : 'no teammates'); }
   else if (/multi.?player|teammates?|team\s*mates?|allies|squad|with\s*(?:my\s*)?friends|\bbots?\b|멀티|팀원|동료|친구들?\s*(?:랑|과|와)|(?<!로)봇/i.test(t) && !(/enem|적/i.test(t))) { set.bots = no ? 0 : Math.max(3, r.bots || 0); S(set.bots ? '팀원 봇 ' + set.bots + '명 🤖' : '팀원 없음', set.bots ? set.bots + ' teammate bots 🤖' : 'no teammates'); }
   if (/two.?players?|2.?players?|\b2p\b|play\s*with\s*(?:a\s*)?friend|on.?line|2인용|두\s*명이서|둘이서|친구\s*(?:랑|와|하고)\s*(?:같이|함께)|온라인/i.test(t) && !no) {
-    note.push(K ? '진짜 친구와 함께하는 온라인 플레이는 아직 에코 게임에 없어요(모두 안전하게 지키려면 서버가 필요해요). 대신 같이 뛰는 봇을 넣었어요.' : 'Playing with a real friend online isn\'t in Echo games yet (keeping everyone safe needs a server), so I added a bot buddy instead.');
+    note.push(K ? '진짜 친구와 함께하는 온라인 플레이는 아직 엘릭스 게임에 없어요(모두 안전하게 지키려면 서버가 필요해요). 대신 같이 뛰는 봇을 넣었어요.' : 'Playing with a real friend online isn\'t in ELIX games yet (keeping everyone safe needs a server), so I added a bot buddy instead.');
     if (r.genre === 'racer') { if (set.rivals == null) { set.rivals = 1; S('상대 1명', '1 rival'); } }
     else if (r.genre === 'blaster' || r.genre === 'obby') { if (set.bots == null || set.bots >= 3 && bn == null) { set.bots = 1; S('같이 하는 봇 1명 🤖', '1 bot buddy 🤖'); } }
   }
@@ -1506,7 +1506,7 @@ function pick3(text, fresh) { // fresh: nothing open yet, so a clear kind ("kart
   if (surprise) rd.note.push(K ? '🎁 깜짝 게임이에요! 다른 걸 원하면 말해 줘요.' : '🎁 A surprise pick! Tell me if you want something else.');
   return { recipe: r, said: rd.said, note: rd.note, K, surprise };
 }
-// "make it cooler / more fun / better": Echo's best guess, two things that are not on yet
+// "make it cooler / more fun / better": ELIX's best guess, two things that are not on yet
 function spice3(t, r, K) {
   if (!/\b(?:cool(?:er)?|fun(?:ner)?|more\s*fun|better|awesome|epic|exciting|interesting|amazing|crazier|wilder|spicier|improve|upgrade\s*(?:it|the\s*game))\b|재밌게|재미있게|더\s*재밌|멋지게|더\s*멋|신나게|좋게\s*해|업그레이드|화려하게|대박/i.test(t)) return null;
   const said = [], S = (ko, en) => said.push(K ? ko : en), G = r.genre;
@@ -1525,12 +1525,12 @@ function spice3(t, r, K) {
   if (!said.length) return null;
   return { said, note: K ? '제가 골라서 넣어 봤어요. 마음에 안 들면 버전에서 이전 걸 고르세요.' : 'I picked these myself. If you don\'t like them, pick an older version under Versions.' };
 }
-// why Echo can't do something, in words a kid understands (null = no idea)
+// why ELIX can't do something, in words a kid understands (null = no idea)
 function why3(t, r, K) {
   const G = r.genre, X = (ko, en) => K ? ko : en;
-  if (/\b(?:blood|bloody|gore|guts|gory|kill\s*(?:people|kids))\b|피\s*(?:나|튀)|잔인|피범벅/i.test(t)) return X('에코 게임은 모두 즐겁게 할 수 있게 만들어요: 적은 맞으면 색종이처럼 펑 터져요. 대신 "더 어렵게"나 "보스 더 크게"는 어때요?', 'Echo games stay friendly for everyone: enemies pop into confetti when hit. How about "make it harder" or "make the boss bigger" instead?');
-  if (/on.?line|real\s*(?:friends?|people|players)|multi.?player|온라인|진짜\s*친구/i.test(t)) return X('진짜 친구와 함께하는 온라인 플레이는 아직 없어요. 모두를 안전하게 지키려면 서버가 필요하거든요. 대신 "팀원 봇 3명"처럼 봇을 넣을 수 있어요.', 'Playing with real friends online isn\'t in Echo games yet: keeping everyone safe needs a server. You can add bots instead, like "add 3 teammate bots".');
-  if (/\bshop|\bstore\b|\bbuy\b|상점|가게|구매/i.test(t)) return X('이 게임에는 아직 상점이 없어요. 대신 적이 아이템과 무기를 떨어뜨려요("무기 다 넣어줘", "하트 5개 넣어줘"). 타워 디펜스 게임에서는 코인으로 타워를 사요. 직접 상점을 만들고 싶으면 my-code.js에 쓰거나 똑똑한 에코에게 부탁해요.', 'There\'s no shop in this game yet. Enemies drop power-ups and weapons instead ("add all weapons", "add 5 hearts"). In tower defense, coins buy towers. To make your own shop, write it in my-code.js or ask Smart Echo.');
+  if (/\b(?:blood|bloody|gore|guts|gory|kill\s*(?:people|kids))\b|피\s*(?:나|튀)|잔인|피범벅/i.test(t)) return X('엘릭스 게임은 모두 즐겁게 할 수 있게 만들어요: 적은 맞으면 색종이처럼 펑 터져요. 대신 "더 어렵게"나 "보스 더 크게"는 어때요?', 'ELIX games stay friendly for everyone: enemies pop into confetti when hit. How about "make it harder" or "make the boss bigger" instead?');
+  if (/on.?line|real\s*(?:friends?|people|players)|multi.?player|온라인|진짜\s*친구/i.test(t)) return X('진짜 친구와 함께하는 온라인 플레이는 아직 없어요. 모두를 안전하게 지키려면 서버가 필요하거든요. 대신 "팀원 봇 3명"처럼 봇을 넣을 수 있어요.', 'Playing with real friends online isn\'t in ELIX games yet: keeping everyone safe needs a server. You can add bots instead, like "add 3 teammate bots".');
+  if (/\bshop|\bstore\b|\bbuy\b|상점|가게|구매/i.test(t)) return X('이 게임에는 아직 상점이 없어요. 대신 적이 아이템과 무기를 떨어뜨려요("무기 다 넣어줘", "하트 5개 넣어줘"). 타워 디펜스 게임에서는 코인으로 타워를 사요. 직접 상점을 만들고 싶으면 my-code.js에 쓰거나 똑똑한 엘릭스에게 부탁해요.', 'There\'s no shop in this game yet. Enemies drop power-ups and weapons instead ("add all weapons", "add 5 hearts"). In tower defense, coins buy towers. To make your own shop, write it in my-code.js or ask Smart ELIX.');
   if (/coins?|money|gold|코인|동전|돈|골드/i.test(t)) return X({ blaster: '블래스터 게임은 코인 대신 ⭐ 점수를 모아요. 적을 터뜨리면 점수가 올라가요.', racer: '카트 레이싱에는 코인 대신 ❓ 아이템 상자가 있어요. 부딪치면 부스트나 미사일을 얻어요.', space: '우주선 게임은 코인 대신 ⭐ 점수를 모아요.' }[G] || '이 게임에서는 코인을 바꿀 수 없어요.', { blaster: 'Blaster games collect ⭐ points instead of coins: pop enemies to score.', racer: 'Kart races have ❓ item boxes instead of coins: drive through them for boosts and missiles.', space: 'The space shooter collects ⭐ points instead of coins.' }[G] || 'I can\'t change coins in this game.');
   if (/\btrees?\b|rocks?|crystals?|palms?|cactus|lamps?|snow\s*m[ae]n|lollipops?|buildings?|houses?|나무|바위|수정|야자|선인장|가로등|눈사람|사탕|건물|집/i.test(t) && (G === 'obby' || G === 'space')) return X('나무·바위 같은 물건은 블래스터 경기장, 레이스 트랙 옆, 타워 디펜스 맵 둘레에 놓을 수 있어요. ' + ({ obby: '장애물 코스', space: '우주' }[G]) + '는 맵에 맞게 저절로 꾸며져요. 맵을 바꿔 보세요: "눈 맵으로", "사탕 나라로".', 'Trees, rocks and other things can go in blaster arenas, beside race tracks and around tower defense maps. The ' + ({ obby: 'obby course', space: 'space level' }[G]) + ' dresses itself to match the map, so try a new map: "make it a snow map", "candy map".');
   if (/\bswords?\b|melee|blade|katana|검|칼/i.test(t)) return X('검은 블래스터와 장애물 점프 게임에서만 써요. 이 게임은 ' + ({ racer: '카트', space: '우주선', defense: '타워' }[G] || '') + '로 싸워요.', 'Swords work in blaster and obby games. This game fights with ' + ({ racer: 'karts', space: 'a spaceship', defense: 'towers' }[G] || 'its own tools') + '.');
@@ -1543,7 +1543,7 @@ function why3(t, r, K) {
   if (/\b(?:save|checkpoint)\b|저장|체크포인트/i.test(t)) return X('최고 점수는 저절로 저장돼요. 장애물 점프에는 깃발 체크포인트가 이미 있어요.', 'Best scores save by themselves, and obby courses already have flag checkpoints.');
   return null;
 }
-// change the recipe of the open game; null if the words ask for nothing Echo knows
+// change the recipe of the open game; null if the words ask for nothing ELIX knows
 function edit3(text, r) {
   const t = String(text || '').trim(); if (!t || !r) return null;
   const K = isKo(t), nr = JSON.parse(JSON.stringify(r)), said = [];
@@ -1608,5 +1608,5 @@ function say3edit(e) { if (e.same) return e.K ? `이미 그렇게 되어 있어�
 
 // Korean words for things in the 3D library (the Studio's search box understands "나무", "좀비"...)
 function koTypes(q, TYPES) { q = String(q || '').trim(); if (!q || !/[가-힣]/.test(q)) return []; return [...new Set(Object.entries(KO_T).filter(([ko]) => ko.includes(q) || q.includes(ko)).map(([, k]) => k))].filter(k => !TYPES || TYPES[k]); }
-return { GAL, reply, pick, build, tune, speedOf, world, koTypes, smart, clean, chips, editChips, editChips2, ideas, explainCode, setRules, setLook, rulesOf, lookOf, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
+return { asking: () => !!ASK, GAL, reply, pick, build, tune, speedOf, world, koTypes, smart, clean, chips, editChips, editChips2, ideas, explainCode, setRules, setLook, rulesOf, lookOf, helpText, welcome, isKo, applyPatches, pick3, edit3, chips3, defaults3, title3, say3new, say3edit, pub3 };
 })();

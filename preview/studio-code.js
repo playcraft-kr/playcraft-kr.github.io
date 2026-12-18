@@ -1,9 +1,9 @@
-// Zany Studio code mode: make a game with Echo (preview/echo.js) or type it yourself, run it in a locked frame
+// Zany Studio code mode: make a game with ELIX (preview/echo.js) or type it yourself, run it in a locked frame
 // (no internet, no site storage), keep versions, and send it in like any player game.
 // A project is index.html (p.code) plus optional more files (p.files: { n, c } of your own or { n, lib } shared read-only
 // files like the Zany Engine). Run and Publish put them together into one HTML file.
-// 3D games from Echo are a recipe (recipe.json) played by preview/zany-engine.js, plus my-code.js for your own code:
-// Echo only ever changes recipe.json, so what you type stays.
+// 3D games from ELIX are a recipe (recipe.json) played by preview/zany-engine.js, plus my-code.js for your own code:
+// ELIX only ever changes recipe.json, so what you type stays.
 // Loaded by app.js with studio.js; studio.js lists these projects next to the 3D worlds.
 window.ZanyCode = (function () {
   const LKEY = 'zany.studio.code', SLUG = 'zany-studio-code', MAXP = 24, MAXB = 2 * 1024 * 1024, VKEY = 'zany.studio.code.v.', MAXF = 12;
@@ -53,7 +53,7 @@ window.ZanyCode = (function () {
 </head>
 <body>
 <!-- Made in Zany Studio.
-     recipe.json  = the choices for this game (Echo changes only this file)
+     recipe.json  = the choices for this game (ELIX changes only this file)
      my-code.js   = your own code (see 📚 Help for what "game" can do)
      engine.js and avatar.js are shared parts (read-only). -->
 <div id="ze-root"></div>
@@ -69,7 +69,7 @@ ZanyEngine.start(THREE, recipe, window.myCode);
 </body>
 </html>
 `;
-  const MYCODE = K => K ? `// my-code.js: 나만의 코드를 쓰는 곳이에요. 에코는 이 파일을 절대 바꾸지 않아요.
+  const MYCODE = K => K ? `// my-code.js: 나만의 코드를 쓰는 곳이에요. 엘릭스는 이 파일을 절대 바꾸지 않아요.
 // 게임이 시작되기 전에 한 번 실행돼요. "game"으로 물건을 넣고, 일이 생길 때 할 일을 정해요.
 // 줄 앞의 // 를 지우면 그 줄이 작동해요. 📚 도움말에 더 많은 예시가 있어요.
 
@@ -81,7 +81,7 @@ function myCode(game) {
   // game.on('kill', () => { game.score += 5; });          // 적을 펑 터뜨릴 때마다 보너스
   // game.on('win', () => game.burst(0, 2, 0, '#ffd84d', 60));
 }
-` : `// my-code.js: your own code goes here. Echo never changes this file.
+` : `// my-code.js: your own code goes here. ELIX never changes this file.
 // It runs once before the game starts. Use "game" to add things and to do something when things happen.
 // Remove the // at the start of a line to turn it on. 📚 Help has more ideas.
 
@@ -111,7 +111,7 @@ function myCode(game) {
     projs = list.sort((a, b) => b.updated - a.updated).slice(0, MAXP);
     takeRemix();
   }
-  // a published Echo game the player asked to remix (the game page leaves it in sessionStorage): becomes a new project
+  // a published ELIX game the player asked to remix (the game page leaves it in sessionStorage): becomes a new project
   function takeRemix() {
     let x = null; try { x = JSON.parse(sessionStorage.getItem('zany.remix') || 'null'); sessionStorage.removeItem('zany.remix'); } catch {}
     if (!x || typeof x.recipe !== 'string') return;
@@ -139,7 +139,7 @@ function myCode(game) {
   }
   function autosave() { dirty = true; status('Unsaved changes…', 'dirty'); clearTimeout(autoT); autoT = setTimeout(() => { if (dirty && cur) persist(true, false); }, 900); meter(); }
   function flush() { if (!dirty || !cur) return; keep(); writeLocal(); keepVers(); dirty = false; if (ctx && ctx.signedIn()) ctx.ACC.writeSave(SLUG, { projects: projs }).catch(() => {}); }
-  // versions: the last 12 projects before each change by Echo (or a Back), kept in this tab
+  // versions: the last 12 projects before each change by ELIX (or a Back), kept in this tab
   function keepVers() { if (!cur) return; for (const n of [12, 4, 0]) { try { sessionStorage.setItem(VKEY + cur.id, JSON.stringify(vers.slice(-n))); return; } catch {} } }
   function readVers(id) { try { const v = JSON.parse(sessionStorage.getItem(VKEY + id) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
   const snapOf = p => ({ code: p.code, files: p.files ? JSON.parse(JSON.stringify(p.files)) : null });
@@ -198,7 +198,7 @@ function myCode(game) {
     if (lib && libText[n] == null) { ta.value = '// Loading ' + n + '…'; loadLib(n).then(() => { if (tab === n) showTab(n, true); }).catch(() => { if (tab === n) { ta.value = '// Couldn’t load ' + n + '. Check the internet.'; repaint(); } }); }
     else ta.value = getFile(n);
     ta.setAttribute('aria-label', 'Code: ' + n);
-    ta.placeholder = n === 'index.html' ? '<!-- Your game code goes here. Ask Echo on the left to write one, or type HTML yourself. -->' : '// ' + n;
+    ta.placeholder = n === 'index.html' ? '<!-- Your game code goes here. Ask ELIX on the left to write one, or type HTML yourself. -->' : '// ' + n;
     const v = tabView[cur.id + '/' + n]; if (v) { try { ta.setSelectionRange(v.s, v.e); } catch {} ta.scrollTop = v.top; ta.scrollLeft = v.left; } else { ta.scrollTop = 0; ta.scrollLeft = 0; }
     if (find.q) findAll(false);
     drawTabs(); repaint();
@@ -245,7 +245,7 @@ function myCode(game) {
     if (!(await ctx.ask(`Make your own copy of ${n}? Then you can change it, but it won’t get Zanycade’s updates any more.`, 'Make my copy', 'Cancel'))) return;
     remember('own copy of ' + n); const f = fileOf(n); delete f.lib; f.c = t; drawVers(); autosave(); showTab(n, true); log('Now ' + n + ' is your own copy. Change anything you like.');
   }
-  // change a file from code (Echo, Back, tidy…): keeps a version first when why is given
+  // change a file from code (ELIX, Back, tidy…): keeps a version first when why is given
   function setFile(n, code, why) {
     if (!cur || getFile(n) === code) return; remember(why); putFile(n, code);
     if (n === tab) { const ta = $('#cd-ta'); ta.value = code; repaint(); }
@@ -405,7 +405,7 @@ function myCode(game) {
       pieces.push({ text: idx.slice(last, m.index), file: 'index.html', from: lineAt(last) });
       let body = (f.lib ? libText[f.n] : f.c) || ''; const css = !!m[4];
       if (tryCode && nm === 'my-code.js') { const e = body.lastIndexOf('}'); body = e > 0 ? body.slice(0, e) + '\n  // ▶ trying an example (not saved)\n  ' + tryCode.replace(/\n/g, '\n  ') + '\n' + body.slice(e) : body; }
-      // data-zfile names your own files inside the finished game, so a published Echo game can be remixed back into Studio
+      // data-zfile names your own files inside the finished game, so a published ELIX game can be remixed back into Studio
       pieces.push({ text: css ? '<style>' : '<script' + (m[1] + m[3]).replace(/\s+/g, ' ').replace(/\s+$/, '') + (f.lib ? '' : ' data-zfile="' + nm.replace(/[^\w.-]/g, '') + '"') + '>', file: 'index.html', from: lineAt(m.index) });
       pieces.push({ text: css ? body.replace(/<\/style/gi, '<\\/style') : body.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--'), file: nm, from: 1 });
       pieces.push({ text: css ? '</style>' : '</script>', file: 'index.html', from: lineAt(m.index + m[0].length) });
@@ -420,7 +420,7 @@ function myCode(game) {
   async function run() {
     if (!cur) return; const me = ++runN;
     const box = $('#cd-stage');
-    if (!cur.code.trim()) { box.replaceChildren(h('div', { class: 'cd-empty' }, h('b', { text: 'Nothing to run yet' }), h('span', { text: 'Ask Echo for a game on the left, or type HTML in the middle.' }))); running = false; tb(); return; }
+    if (!cur.code.trim()) { box.replaceChildren(h('div', { class: 'cd-empty' }, h('b', { text: 'Nothing to run yet' }), h('span', { text: 'Ask ELIX for a game on the left, or type HTML in the middle.' }))); running = false; tb(); return; }
     clearLog(); errMarks = {}; drawTabs(); repaint();
     let doc;
     try { doc = await bundle(); } catch (e) { if (me !== runN) return; box.replaceChildren(h('div', { class: 'cd-empty' }, h('b', { text: 'Couldn’t load the game engine' }), h('span', { text: 'Check the internet, then press ▶ Run again.' }))); log('Couldn’t load engine.js (' + e.message + ').', 'err'); running = false; tb(); return; }
@@ -472,21 +472,24 @@ function myCode(game) {
     });
   }
 
-  // ---------- Echo chat ----------
+  // ---------- ELIX chat ----------
   function say(who, text, extra) {
     cur.chat.push({ who, text: String(text).slice(0, 1500) }); cur.chat = cur.chat.slice(-30);
     drawChat(extra); autosave();
   }
+  // ELIX's look (preview/elix/elix.js): the gold core avatar; it spins faster while ELIX is thinking
+  const AV = () => E().ui ? E().ui.avatar() : h('span', { class: 'cd-av', 'aria-hidden': 'true', text: '✦' });
   function drawChat(extra) {
     const box = $('#cd-msgs'); if (!box || !cur) return;
-    const items = cur.chat.map(m => h('div', { class: 'cd-msg cd-' + (m.who === 'me' ? 'me' : 'bot') }, m.who === 'echo' ? h('span', { class: 'cd-av', 'aria-hidden': 'true', text: '🤖' }) : null, h('p', { text: m.text })));
-    if (!cur.chat.length) items.push(h('div', { class: 'cd-msg cd-bot' }, h('span', { class: 'cd-av', 'aria-hidden': 'true', text: '🤖' }), h('p', { text: (E().welcome || E().helpText)(/^ko/i.test(navigator.language || '')) })));
+    if (E().ui) E().ui.think(busy);
+    const items = cur.chat.map(m => h('div', { class: 'cd-msg cd-' + (m.who === 'me' ? 'me' : 'bot') }, m.who === 'echo' ? AV() : null, h('p', { text: m.text })));
+    if (!cur.chat.length) items.push(h('div', { class: 'cd-msg cd-bot' }, AV(), h('p', { text: (E().welcome || E().helpText)(/^ko/i.test(navigator.language || '')) })));
     if (extra && extra.gallery || !cur.code && !(extra && extra.chips)) items.push(h('div', { class: 'cd-gal' }, ...E().GAL.map(([ic, ko, en, q]) => h('button', { type: 'button', class: 'cd-gi', title: 'Make a ' + en + ' game', onclick: () => send(extra && extra.K ? ko + ' 만들어줘' : 'make a ' + q + ' game') }, h('span', { text: ic }), h('small', { text: extra && extra.K ? ko : en })))));
     const rec = isEngine(cur) ? recipeOf(cur) : null;
     const ch = (extra && extra.chips) || (rec ? E().chips3(rec, false) : cur.code ? E().editChips(false) : null);
     if (ch) items.push(h('div', { class: 'cd-chips' }, ...ch.map(c => h('button', { type: 'button', class: 'st-cat', onclick: () => send(c) }, c))));
-    if (extra && extra.smart && !E().smart.state.ready) items.push(h('div', { class: 'cd-chips' }, h('button', { type: 'button', class: 'st-cat cd-smartbtn', onclick: smartAsk }, '🧠 Turn on Smart Echo')));
-    if (busy) items.push(h('div', { class: 'cd-msg cd-bot cd-typing' }, h('span', { class: 'cd-av', text: '🤖' }), h('p', { id: 'cd-live', text: '…' })));
+    if (extra && extra.smart && !E().smart.state.ready) items.push(h('div', { class: 'cd-chips' }, h('button', { type: 'button', class: 'st-cat cd-smartbtn', onclick: smartAsk }, '🧠 Turn on Smart ELIX')));
+    if (busy) items.push(h('div', { class: 'cd-msg cd-bot cd-typing' }, AV(), h('p', { id: 'cd-live', text: '…' })));
     box.replaceChildren(...items); box.scrollTop = box.scrollHeight;
   }
   const cleanName = t => String(t || '').replace(/[^\p{L}\p{N} '!?.-]/gu, '').slice(0, 30).trim();
@@ -540,21 +543,21 @@ Recipe keys: genre blaster|obby|racer|defense|space|sport (sport baseball|bowlin
         run();
       }
       say('echo', r.say);
-    } catch (e) { busy = false; say('echo', K ? '똑똑한 에코가 지금 답하지 못했어요. 다시 해 볼래요?' : 'Smart Echo couldn’t answer just now. Try again?'); }
+    } catch (e) { busy = false; say('echo', K ? '똑똑한 엘릭스가 지금 답하지 못했어요. 다시 해 볼래요?' : 'Smart ELIX couldn’t answer just now. Try again?'); }
   }
-  // Smart Echo: downloads an AI model to this computer once (asks first)
+  // Smart ELIX: downloads an AI model to this computer once (asks first)
   async function smartAsk() {
     const S = E().smart;
-    if (!S.supported()) { ctx.toast('Smart Echo needs a browser with WebGPU (like Chrome on a laptop). Echo still works without it!'); return; }
-    const ok = await ctx.ask(`Smart Echo downloads an AI model (about ${S.TIERS.small.size}) onto this computer, once. It runs here: nothing you type is sent anywhere. Big download, so ask a grown-up first. Turn it on?`);
+    if (!S.supported()) { ctx.toast('Smart ELIX needs a browser with WebGPU (like Chrome on a laptop). ELIX still works without it!'); return; }
+    const ok = await ctx.ask(`Smart ELIX downloads an AI model (about ${S.TIERS.small.size}) onto this computer, once. It runs here: nothing you type is sent anywhere. Big download, so ask a grown-up first. Turn it on?`);
     if (!ok) return;
     const b = $('#cd-smart'); b.disabled = true;
     const done = await S.start('small', p => { b.textContent = `🧠 Loading ${Math.round(p * 100)}%`; });
     b.disabled = false; smartBtn();
-    if (done) say('echo', 'Smart Echo is on! 🧠 Now I can try ideas the quick way can’t. In 3D games I write them into my-code.js.');
-    else ctx.toast(S.state.err === 'nogpu' ? 'This computer can’t run Smart Echo (no WebGPU).' : S.state.err === 'memory' ? 'This computer doesn’t have enough graphics memory for Smart Echo.' : 'Couldn’t load Smart Echo. Check the internet and try again.');
+    if (done) say('echo', 'Smart ELIX is on! 🧠 Now I can try ideas the quick way can’t. In 3D games I write them into my-code.js.');
+    else ctx.toast(S.state.err === 'nogpu' ? 'This computer can’t run Smart ELIX (no WebGPU).' : S.state.err === 'memory' ? 'This computer doesn’t have enough graphics memory for Smart ELIX.' : 'Couldn’t load Smart ELIX. Check the internet and try again.');
   }
-  function smartBtn() { const b = $('#cd-smart'), on = E().smart.state.ready; if (!b) return; b.textContent = on ? '🧠 Smart: on' : '🧠 Smart Echo'; b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Smart Echo is on (runs on this computer). Click to turn it off.' : 'Turn on Smart Echo: an AI model that runs on this computer (about 1.2 GB download, once)'; }
+  function smartBtn() { const b = $('#cd-smart'), on = E().smart.state.ready; if (!b) return; b.textContent = on ? '🧠 Smart: on' : '🧠 Smart ELIX'; b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Smart ELIX is on (runs on this computer). Click to turn it off.' : 'Turn on Smart ELIX: an AI model that runs on this computer (about 1.2 GB download, once)'; }
 
   // ---------- help drawer: what you can write, with Insert buttons; and pictures, sounds and colors ----------
   const SNIP3D = [
@@ -612,7 +615,7 @@ Recipe keys: genre blaster|obby|racer|defense|space|sport (sport baseball|bowlin
     const card = ([t, c, note, live]) => h('div', { class: 'cd-snip' }, h('div', { class: 'cd-snh' }, h('b', { text: t }), live ? h('button', { type: 'button', class: 'st-tb cd-sm cd-try', title: 'Run the game with this example (not saved)', onclick: () => tryEx(c) }, '▶ Try') : null, h('button', { type: 'button', class: 'st-tb cd-sm', onclick: () => insert(c) }, 'Insert')), note ? h('small', { text: note }) : null, h('pre', { text: c }));
     if (which === 'help') {
       if (eng) {
-        body.push(h('h4', { text: '🎮 Your 3D game' }), h('p', { text: 'recipe.json holds the choices (map, enemies, boss…). Echo changes only that file, or you can change it yourself. my-code.js is for your own code: it gets "game" and can listen for things that happen.' }));
+        body.push(h('h4', { text: '🎮 Your 3D game' }), h('p', { text: 'recipe.json holds the choices (map, enemies, boss…). ELIX changes only that file, or you can change it yourself. my-code.js is for your own code: it gets "game" and can listen for things that happen.' }));
         body.push(h('h4', { text: '✨ Ideas for my-code.js' }), ...SNIP3D.map(x => card([x[0], x[1], x[2], true])));
         body.push(h('h4', { text: '🧾 Recipe choices' }), h('pre', { class: 'cd-ref', text: 'genre      blaster · obby · racer · defense · space · sport\nsport      baseball · bowling · golf · tennis · archery (genre sport)\nskin       cricket · softball (baseball) · pingpong · badminton · volleyball (tennis) · darts (archery)\nseed       any number: a different map layout\nmap        city · forest · desert · snow · moon · castle · beach · lava · candy\ntime       day · sunset · night\nlook       normal · neon · toon\ncolor      "#ff66cc"\nview       third · first\nenemy      robot · zombie · alien · slime · ghost · skeleton · dino\n           spider · pumpkin · bee · ninja · yeti · bots · mix (all kinds)\nenemyIQ    1 to 3        enemyCount 0 to 4\ndifficulty 1 to 3        speed 0.4 to 2.5\nlevels     0 (endless) to 10\nboss       true · false  bots 0 to 6 (teammates)\nbossSize   1 (small) · 2 · 3 (huge)\ngoal       blaster: "fight" (waves) · "escape" (maze) · "soccer" · "basketball" · "wall" (build walls, guard the crystal)\n           obby: "fight" · "trial" (timed, medals, ghost) · "adventure" (gems, secret stars, boss)\ncourse     obby: classic · zigzag · tower · rooftops\nbots       teammates · rivals = the other team (soccer, basketball) · timer = match length\nstory      "The robots stole the moon!" (shown on the title)\ncoins      0 to 3 (how many coins in an obby)\nlives      1 to 9        timer seconds (0 = none)\ndoubleJump, jetpack, powerups, music   true · false\nweapons    ["blaster", "shotgun", "laser", "rocket", "freeze", "sword"]\narmed      true · false (blaster in an obby)\nlaps 1 to 9 · rivals 0 to 7 (racer)\nmoney      50 to 5000 (tower defense coins at the start)\nsize       1 (small) · 2 · 3 (big map, long course, big tower board)\nextras     { "tree": 5, "heart": 2 }  (blaster, racer, defense: tree pine rock crystal\n           palm cactus lamp snowman lollipop gumdrop tower building\n           heart shield fast dbl (every kind), up to 30 each)\nmyEnemy    { "base": "slime", "color": "#9b5de5", "jump": true,\n             "size": 1.4, "speed": 1, "hp": 1, "fly": false,\n             "shoot": false, "name": "Grape" }  (your own enemy)\ngravity    0.3 to 2' }));
         // 🧩 Engine API: made from the "// @api" lines inside zany-engine.js, so it always matches the engine
@@ -652,12 +655,12 @@ Recipe keys: genre blaster|obby|racer|defense|space|sport (sport baseball|bowlin
           tbtn('cd-full', '⛶ Full screen', 'Play in full screen', () => { const s = $('#cd-stage'); if (s.requestFullscreen) s.requestFullscreen().catch(() => {}); }),
           tbtn('cd-save', '💾 Save', 'Save now (Ctrl+S). Changes also save by themselves.', () => persist(false, true)),
           tbtn('cd-pub', '📤 Publish', 'Send your game in to be put on Zanycade', publish, 'st-pub'))),
-      h('aside', { class: 'cd-echo', 'aria-label': 'Echo' },
-        h('div', { class: 'cd-eh' }, h('b', { text: '🤖 Echo' }), h('small', { text: 'makes games with you' }), h('button', { class: 'st-tb cd-sm', type: 'button', id: 'cd-smart', onclick: () => { if (E().smart.state.ready) { E().smart.stop(); smartBtn(); ctx.toast('Smart Echo is off.'); } else smartAsk(); } })),
+      h('aside', { class: 'cd-echo', 'aria-label': 'ELIX' },
+        h('div', { class: 'cd-eh' }, E().ui ? E().ui.head('makes games with you') : h('b', { text: 'ELIX' }), h('button', { class: 'st-tb cd-sm', type: 'button', id: 'cd-smart', onclick: () => { if (E().smart.state.ready) { E().smart.stop(); smartBtn(); ctx.toast('Smart ELIX is off.'); } else smartAsk(); } })),
         h('div', { class: 'cd-msgs', id: 'cd-msgs', 'aria-live': 'polite' }),
         h('form', { class: 'cd-form', onsubmit: e => { e.preventDefault(); send($('#cd-in').value); } },
-          h('label', { class: 'sr', for: 'cd-in', text: 'Message to Echo' }), h('input', { id: 'cd-in', maxlength: '400', autocomplete: 'off', placeholder: 'Tell Echo: make a zombie gun game…' }), h('button', { class: 'st-tb st-go', type: 'submit', title: 'Send (Enter)' }, 'Send')),
-        h('p', { class: 'cd-note', text: 'Echo runs in your browser. Don’t type names or anything about real people.' })),
+          h('label', { class: 'sr', for: 'cd-in', text: 'Message to ELIX' }), h('input', { id: 'cd-in', maxlength: '400', autocomplete: 'off', placeholder: 'Tell ELIX: make a zombie gun game…' }), h('button', { class: 'st-tb st-go', type: 'submit', title: 'Send (Enter)' }, 'Send')),
+        h('p', { class: 'cd-note', text: 'ELIX runs in your browser. Don’t type names or anything about real people.' })),
       h('section', { class: 'cd-code', 'aria-label': 'Code' },
         h('div', { class: 'cd-tabs', id: 'cd-tabs', role: 'tablist', 'aria-label': 'Files' }),
         h('div', { class: 'cd-ch' }, h('small', { id: 'cd-size' }),
@@ -722,7 +725,7 @@ Recipe keys: genre blaster|obby|racer|defense|space|sport (sport baseball|bowlin
   }
   async function publish() {
     if (!cur) return;
-    if (!/<(?:script|canvas|body|div)/i.test(cur.code)) { ctx.toast('Make a game first (ask Echo, or type HTML), then publish it.'); return; }
+    if (!/<(?:script|canvas|body|div)/i.test(cur.code)) { ctx.toast('Make a game first (ask ELIX, or type HTML), then publish it.'); return; }
     let html;
     try { html = (await bundle()).html; } catch { ctx.toast('Couldn’t load the game engine. Check the internet and try again.'); return; }
     if (bytes(html) > MAXB) { ctx.toast(`Your game is ${kb(bytes(html))}. Games can be up to 2 MB.`); return; }
@@ -732,7 +735,7 @@ Recipe keys: genre blaster|obby|racer|defense|space|sport (sport baseball|bowlin
     if (b) b.disabled = false;
     let rc = null; try { rc = isEngine(cur) && recipeOf(cur); } catch {}
     const pd = rc && E().pub3 ? E().pub3(rc).desc : '';
-    ctx.handOff({ title: cur.name, html, cover, desc: (pd || (isEngine(cur) ? 'A 3D game I made with Echo in Zany Studio' : 'A game I made with Echo in Zany Studio')) + (cur.remixOf ? (rc && rc.lang === 'ko' ? ` (“${cur.remixOf}”를 리믹스했어요.)` : ` (a remix of “${cur.remixOf}”).`) : pd ? '' : '.') });
+    ctx.handOff({ title: cur.name, html, cover, desc: (pd || (isEngine(cur) ? 'A 3D game I made with ELIX in Zany Studio' : 'A game I made with ELIX in Zany Studio')) + (cur.remixOf ? (rc && rc.lang === 'ko' ? ` (“${cur.remixOf}”를 리믹스했어요.)` : ` (a remix of “${cur.remixOf}”).`) : pd ? '' : '.') });
   }
 
   // ---------- projects ----------

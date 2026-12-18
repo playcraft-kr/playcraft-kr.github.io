@@ -1,0 +1,84 @@
+/* ELIX, the Zany Studio AI (preview/elix/elix.js), and the polished Studio look (request #239).
+   Loaded by elix.js when the Studio opens, after app.css: same class names, so these rules win without !important.
+   Layout sizes stay as app.css has them; this file changes looks: depth, light, motion and type. */
+
+/* ---------- ELIX ---------- */
+.st-ed,.st-cd{--gold:#ffbf4a;--gold2:#ffdf9a;--glow:0 0 0 1px #ffbf4a33,0 0 18px #ffbf4a22}
+.elix-av{position:relative;width:28px;height:28px;border-radius:50%;flex:0 0 auto;overflow:visible;font-size:0;
+  background:radial-gradient(circle at 50% 50%,#fff3d6 0 12%,#ffbf4a 30%,#b8650c 62%,#2a1604 100%);
+  box-shadow:0 0 10px #ffbf4a66,inset 0 0 6px #ffefc0aa}
+.elix-av::before{content:"";position:absolute;inset:-3px;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 55%,#ffdf9a 70%,transparent 85%);
+  -webkit-mask:radial-gradient(circle,transparent 58%,#000 60%,#000 68%,transparent 70%);mask:radial-gradient(circle,transparent 58%,#000 60%,#000 68%,transparent 70%);
+  animation:elix-spin 3.2s linear infinite}
+.elix-av::after{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid #fff4d8aa;transform:rotateX(65deg);animation:elix-spin 5s linear infinite reverse}
+.cd-typing .elix-av::before{animation-duration:.9s}
+@keyframes elix-spin{to{transform:rotate(360deg)}}
+.elix-head{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.elix-core{width:36px;height:36px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle,#ffbf4a22,transparent 70%)}
+.elix-ht{display:grid;min-width:0;line-height:1.1}
+.elix-name{font:800 15px/1 var(--f-display,system-ui);letter-spacing:.32em;color:var(--gold2);text-shadow:0 0 12px #ffbf4a88}
+.elix-ht small{color:var(--mu);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-eh{background:linear-gradient(180deg,#1d1a14 0%,var(--s1) 100%);border-bottom-color:#ffbf4a2e}
+.st-elixbtn{display:inline-flex;align-items:center;gap:7px;letter-spacing:.14em}
+.elix-dot{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#fff3d6 0 15%,#ffbf4a 40%,#8a4a08 100%);box-shadow:0 0 8px #ffbf4a99}
+.st-elixbtn[aria-pressed="true"]{background:linear-gradient(180deg,#3a2a10,#24190a);border-color:var(--gold);color:var(--gold2);box-shadow:var(--glow)}
+@media (prefers-reduced-motion:reduce){.elix-av::before,.elix-av::after{animation:none}}
+
+/* chat bubbles */
+.cd-msgs{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#3a4058 transparent}
+.cd-msg{animation:elix-in .22s ease-out both}
+@keyframes elix-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cd-msg.cd-bot p{background:linear-gradient(180deg,#232838,#1d2130);border:1px solid #ffffff0d;box-shadow:inset 2px 0 0 #ffbf4a99,0 2px 8px #0003}
+.cd-msg.cd-me p{background:linear-gradient(135deg,#9a7bff,#6d4ee6);box-shadow:0 3px 10px #6d4ee644}
+.cd-typing p::after{background:var(--gold);box-shadow:10px 0 0 var(--gold),20px 0 0 var(--gold);margin-right:22px}
+.cd-form{background:#141722;border-top-color:#ffffff10}
+.cd-form input{border-radius:12px;background:#0d0f17;transition:border-color .15s,box-shadow .15s}
+.cd-form input:focus{border-color:var(--gold);box-shadow:0 0 0 3px #ffbf4a22;outline:0}
+.cd-chips .st-cat{transition:transform .12s,background .12s,border-color .12s}
+.cd-chips .st-cat:hover{border-color:var(--gold);background:#2a2516;transform:translateY(-1px)}
+.cd-gi{transition:transform .12s,border-color .12s,background .12s;background:linear-gradient(180deg,#232838,#1c202d)}
+.cd-gi:hover{transform:translateY(-2px);border-color:var(--gold);box-shadow:0 6px 14px #0005}
+.cd-note{opacity:.8}
+
+/* the ELIX helper floating over the 3D builder */
+.st-echo3d{background:linear-gradient(180deg,#1b1914f2,#151822f2);border-color:#ffbf4a40;border-radius:16px;
+  box-shadow:0 18px 44px #000a,0 0 0 1px #ffffff08 inset;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:elix-pop .2s ease-out}
+@keyframes elix-pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+
+/* ---------- the Studio, polished ---------- */
+.st-ed{font-family:var(--f-body,system-ui);border-color:#2f3550;box-shadow:0 24px 60px #14103333,0 2px 0 #ffffff08 inset}
+.st-top{background:linear-gradient(180deg,#1c2030 0%,#171a25 100%);box-shadow:0 1px 0 #ffffff08 inset,0 4px 14px #0003;position:relative;z-index:2}
+.st-tb{transition:background .12s,border-color .12s,transform .08s,box-shadow .12s;box-shadow:0 1px 0 #ffffff0d inset,0 1px 2px #0004}
+.st-tb:hover{border-color:#3c4462}
+.st-tb:active:not(:disabled){transform:translateY(1px) scale(.98)}
+.st-tb[aria-pressed="true"]{box-shadow:0 0 0 1px #ffffff22 inset,0 2px 10px #8b6cff55}
+.st-go{background:linear-gradient(180deg,#3fd383,#26a862);border-color:#2fbf71;box-shadow:0 2px 10px #2fbf7144,0 1px 0 #ffffff55 inset}
+.st-go:hover{background:linear-gradient(180deg,#52e192,#2fbf71)}
+.st-pub{background:linear-gradient(180deg,#ffe27a,#ffc83d);box-shadow:0 2px 10px #ffd84d44,0 1px 0 #ffffff88 inset}
+.st-ed .st-name{transition:border-color .15s,box-shadow .15s}.st-ed .st-name:focus{border-color:var(--ac);box-shadow:0 0 0 3px #ffd84d22;outline:0}
+.st-lib,.st-insp,.cd-echo{background:linear-gradient(180deg,#191c28 0%,#151823 100%)}
+.st-lib,.st-insp,.st-assets,.cd-dbody{scrollbar-width:thin;scrollbar-color:#3a4058 transparent}
+.st-type{transition:transform .12s,border-color .12s,background .12s,box-shadow .12s;background:linear-gradient(180deg,#22273a,#1c2030)}
+.st-type:hover{transform:translateY(-2px);box-shadow:0 6px 14px #0006}
+.st-type[aria-pressed="true"]{box-shadow:0 0 0 1px var(--ac) inset,0 0 14px #ffd84d33}
+.st-cat{transition:background .12s,border-color .12s}
+.st-sec{border-top-color:#ffffff0f}
+.st-sec h4,.st-ph{letter-spacing:.09em}
+.st-num input,.st-text,.st-lib-h input,#st-hsearch{transition:border-color .15s,box-shadow .15s}
+.st-num input:focus,.st-text:focus,.st-lib-h input:focus,#st-hsearch:focus{border-color:var(--vi);box-shadow:0 0 0 3px #8b6cff2e;outline:0}
+/* the 3D view: a soft frame of shade at the edges, glass buttons and hint */
+.st-ed .st-view::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px #0a0c1838,inset 0 1px 0 #ffffff14}
+.st-zoom .st-tb,.st-hint{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.st-zoom .st-tb{background:#171a25b3;border-color:#ffffff1a}
+.st-hint{background:#10121aa8;border:1px solid #ffffff10;border-radius:10px;padding:4px 10px}
+/* code view */
+.cd-code{background:#0b0d14}
+.cd-tab{transition:background .12s}.cd-tab.on{box-shadow:0 -2px 0 var(--vi) inset}
+.cd-run{background:#0b0d14}.cd-stage{background:radial-gradient(circle at 50% 40%,#11141f,#06070b)}
+/* My games */
+.st-card{transition:transform .15s,box-shadow .15s,border-color .15s}
+.st-card:hover{transform:translateY(-3px);box-shadow:0 12px 26px #2a1f7a22;border-color:var(--violet-2,#7b5cf0)}
+.st-new{background:linear-gradient(135deg,#fffdf4,#f4f0ff)}
+.st-new:hover{border-color:#ffbf4a}
+@media (prefers-reduced-motion:reduce){.cd-msg,.st-echo3d,.st-card,.st-type,.cd-gi{animation:none;transition:none}.st-card:hover,.st-type:hover,.cd-gi:hover{transform:none}}

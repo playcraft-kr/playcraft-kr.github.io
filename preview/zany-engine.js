@@ -1,5 +1,5 @@
-// Zany Engine: the 3D game engine Echo uses in Zany Studio. A game is a small "recipe" (recipe.json) plus this engine.
-// Echo changes the recipe when a kid asks ("add a boss", "night", "neon", "3 levels"), so the kid's own code stays.
+// Zany Engine: the 3D game engine ELIX uses in Zany Studio. A game is a small "recipe" (recipe.json) plus this engine.
+// ELIX changes the recipe when a kid asks ("add a boss", "night", "neon", "3 levels"), so the kid's own code stays.
 //   ZanyEngine.start(THREE, recipe, myCode)  starts the game full screen. myCode(game) runs first (see my-code.js).
 // Genres: blaster (3rd or 1st person), obby (jump course), racer (karts), defense (towers), space (ship shooter).
 // Everything is made here from blocks and sounds made in the browser: no downloads besides three.js.
@@ -71,13 +71,13 @@ var WEAPONS = {
 var T = {
   en: { play: '▶ Play', how: 'How to play', settings: '⚙️ Settings', resume: '▶ Resume', restart: '↻ Restart', quit: '⌂ Title', again: '↻ Play again', next: 'Next level ▶',
     paused: 'Paused', over: 'Game over', win: 'You win!', level: 'Level', wave: 'Wave', score: 'Score', best: 'Best', kills: 'Pops', time: 'Time', lap: 'Lap', place: 'Place',
-    boss: 'BOSS', sound: 'Sound', music: 'Music', sens: 'Camera speed', qual: 'Picture', q_auto: 'Auto', q_high: 'High', q_medium: 'Medium', q_low: 'Low (faster)', easy: 'Easy', normal: 'Normal', hard: 'Hard', myBot: 'My robot', robot: 'Robot', made: 'Made with Echo in Zany Studio', close: 'Close', lives: 'Lives', money: 'Coins', deaths: 'Falls',
+    boss: 'BOSS', sound: 'Sound', music: 'Music', sens: 'Camera speed', qual: 'Picture', q_auto: 'Auto', q_high: 'High', q_medium: 'Medium', q_low: 'Low (faster)', easy: 'Easy', normal: 'Normal', hard: 'Hard', myBot: 'My robot', robot: 'Robot', made: 'Made with ELIX in Zany Studio', close: 'Close', lives: 'Lives', money: 'Coins', deaths: 'Falls',
     checkpoint: 'Checkpoint!', finish: 'Finish!', go: 'GO!', waveClear: 'Wave cleared!', levelClear: 'Level clear!', ready: 'Get ready…', shift: '🔒 Shift lock',
     teammate: 'Teammate', downed: 'is down!', back: 'is back!', nextWave: 'Next wave ▶', sell: 'Sell', upgrade: 'Upgrade', build: 'Build', clickLock: 'Click to aim · Esc to stop',
     youWon: 'You won the race!', finished: 'You finished', ofN: 'of', fast: '⏩ 2×' },
   ko: { play: '▶ 시작', how: '하는 방법', settings: '⚙️ 설정', resume: '▶ 계속', restart: '↻ 다시 시작', quit: '⌂ 처음으로', again: '↻ 다시 하기', next: '다음 레벨 ▶',
     paused: '일시 정지', over: '게임 오버', win: '승리!', level: '레벨', wave: '웨이브', score: '점수', best: '최고', kills: '처치', time: '시간', lap: '바퀴', place: '등수',
-    boss: '보스', sound: '효과음', music: '음악', sens: '카메라 속도', qual: '화질', q_auto: '자동', q_high: '높게', q_medium: '중간', q_low: '낮게 (더 빠름)', easy: '쉬움', normal: '보통', hard: '어려움', myBot: '내 로봇', robot: '로봇', made: '재니 스튜디오에서 에코와 만들었어요', close: '닫기', lives: '목숨', money: '코인', deaths: '떨어짐',
+    boss: '보스', sound: '효과음', music: '음악', sens: '카메라 속도', qual: '화질', q_auto: '자동', q_high: '높게', q_medium: '중간', q_low: '낮게 (더 빠름)', easy: '쉬움', normal: '보통', hard: '어려움', myBot: '내 로봇', robot: '로봇', made: '재니 스튜디오에서 엘릭스와 만들었어요', close: '닫기', lives: '목숨', money: '코인', deaths: '떨어짐',
     checkpoint: '체크포인트!', finish: '도착!', go: '출발!', waveClear: '웨이브 클리어!', levelClear: '레벨 클리어!', ready: '준비…', shift: '🔒 시점 고정',
     teammate: '팀원', downed: '쓰러졌어요!', back: '돌아왔어요!', nextWave: '다음 웨이브 ▶', sell: '팔기', upgrade: '업그레이드', build: '짓기', clickLock: '클릭하면 조준 · Esc로 해제',
     youWon: '1등으로 들어왔어요!', finished: '도착 순위', ofN: '/', fast: '⏩ 2배' }
@@ -99,7 +99,7 @@ var HOW = {
     ko: ['빈 칸을 눌러 타워를 지어요', '타워를 누르면 업그레이드하거나 팔 수 있어요', '적이 끝까지 가지 못하게 막아요', '드래그로 카메라 회전, 휠로 확대', '일시 정지: P'] },
   baseball: { en: ['Watch the pitcher throw', 'Swing: click, Space or F when the ball reaches you', 'Early swing goes left, late swing goes right (A / D pushes it too)', 'Over the fence is a home run! 3 outs and the inning ends', 'Pause: P'],
     ko: ['투수가 던지는 공을 봐요', '공이 오면 클릭, 스페이스 또는 F로 쳐요', '일찍 치면 왼쪽, 늦게 치면 오른쪽 (A / D로도 밀어요)', '담장을 넘기면 홈런! 아웃 3개면 이닝이 끝나요', '멈춤: P'] },
-  bowling: { en: ['Move left and right with ← → or the mouse, then click', 'Click again when the arrow points the right way', 'Click a third time for power', 'While the ball rolls, ← → curves it', 'Beat the Echo bot\'s score'], ko: ['← → 나 마우스로 자리를 잡고 클릭', '화살표 방향이 좋을 때 다시 클릭', '세 번째 클릭으로 힘!', '공이 굴러갈 때 ← → 로 휘게 해요', '에코 봇 점수를 넘겨요'] },
+  bowling: { en: ['Move left and right with ← → or the mouse, then click', 'Click again when the arrow points the right way', 'Click a third time for power', 'While the ball rolls, ← → curves it', 'Beat the ELIX bot\'s score'], ko: ['← → 나 마우스로 자리를 잡고 클릭', '화살표 방향이 좋을 때 다시 클릭', '세 번째 클릭으로 힘!', '공이 굴러갈 때 ← → 로 휘게 해요', '엘릭스 봇 점수를 넘겨요'] },
   golf: { en: ['Press the mouse, pull it down, let go to putt (farther pull = harder)', 'A / D or ← → turns your aim', 'Or hold Space and let go', 'Red bumpers bounce you faster. Watch out for moving blocks!', 'Fewer strokes is better'], ko: ['마우스를 누르고 아래로 당겼다 놓으면 쳐요 (많이 당길수록 세게)', 'A / D 나 ← → 로 방향', '스페이스를 눌렀다 떼도 돼요', '빨간 범퍼는 더 빠르게 튕겨요. 움직이는 블록 조심!', '적은 타수가 좋아요'] },
   tennis: { en: ['Move: WASD or arrows', 'Hit: click or Space when the ball is close', 'The yellow ring shows where the ball will land', 'Hit it high up for a smash!', 'Win points to win sets'], ko: ['이동: WASD 또는 방향키', '치기: 공이 가까우면 클릭이나 스페이스', '노란 동그라미가 공이 떨어질 곳이에요', '높은 공을 치면 스매시!', '점수를 내서 세트를 이겨요'] },
   archery: { en: ['Aim with the mouse', 'Click to shoot', 'Wind pushes the arrow: aim a little the other way', 'Pop 🎈 balloons for bonus points', 'Beat the target score each round'], ko: ['마우스로 조준해요', '클릭해서 쏴요', '바람이 화살을 밀어요: 반대쪽을 조금 겨눠요', '🎈 풍선을 맞히면 보너스 점수', '라운드마다 목표 점수를 넘겨요'] },
@@ -2661,14 +2661,14 @@ MODES.sport = function (c) {
       G.score = total();
       var fr = W.rolls, endFrame = strike && !last || W.roll === 1 && !(last && (spare || fr[fr.length - 2] === 10)) || W.roll === 2;
       if (last && W.roll === 1 && (spare || fr[fr.length - 2] === 10)) endFrame = false;
-      if (endFrame) { W.frame++; W.roll = 0; rackPins(true); if (W.frame >= W.frames) { var you = total(); endGame(you >= W.rival, you >= W.rival + 30 ? 3 : you >= W.rival + 10 ? 2 : 1, [[X('내 점수', 'You'), you], [X('에코 봇', 'Echo bot'), W.rival], [X('스트라이크', 'Strikes'), W.rolls.filter(function (x, i) { return x === 10; }).length], [X('프레임', 'Frames'), W.frames]], you >= W.rival ? '' : X('에코 봇이 이겼어요!', 'Echo bot won this time!')); W.phase = 'done'; return; } }
+      if (endFrame) { W.frame++; W.roll = 0; rackPins(true); if (W.frame >= W.frames) { var you = total(); endGame(you >= W.rival, you >= W.rival + 30 ? 3 : you >= W.rival + 10 ? 2 : 1, [[X('내 점수', 'You'), you], [X('엘릭스 봇', 'ELIX bot'), W.rival], [X('스트라이크', 'Strikes'), W.rolls.filter(function (x, i) { return x === 10; }).length], [X('프레임', 'Frames'), W.frames]], you >= W.rival ? '' : X('엘릭스 봇이 이겼어요!', 'ELIX bot won this time!')); W.phase = 'done'; return; } }
       else { W.roll++; rackPins(strike || spare); }
       W.phase = 'aim'; W.x = 0; W.ball.position.set(0, 0.36, 2); W.arrow.visible = true;
     }
     return {
       build: build,
       begin: function () { W.frame = 0; W.roll = 0; W.rolls = []; W.phase = 'aim'; W.x = 0; rackPins(true); W.ball.position.set(0, 0.36, 2); W.arrow.visible = true;
-        var per = [4.5, 6.5, 8.2][R.difficulty - 1]; W.rival = Math.round(W.frames * (per + rnd() * 2.2) + (R.difficulty - 1) * W.frames * 1.2); M.player = { pos: W.ball.position, mesh: W.ball }; c.say('🎳 ' + X('에코 봇 점수: ', 'Echo bot scored ') + W.rival, X('이겨 봐요!', 'Can you beat it?'), 2.4); },
+        var per = [4.5, 6.5, 8.2][R.difficulty - 1]; W.rival = Math.round(W.frames * (per + rnd() * 2.2) + (R.difficulty - 1) * W.frames * 1.2); M.player = { pos: W.ball.position, mesh: W.ball }; c.say('🎳 ' + X('엘릭스 봇 점수: ', 'ELIX bot scored ') + W.rival, X('이겨 봐요!', 'Can you beat it?'), 2.4); },
       update: function (dt) {
         readGo(); var k = c.keys(), t = G.t;
         if (W.phase === 'aim' || W.phase === 'angle' || W.phase === 'power') {
@@ -2692,9 +2692,9 @@ MODES.sport = function (c) {
         });
         W.pins.forEach(function (p) { p.hit2 = false; });
         var bz = W.ball.position.z; cam.position.x = c.damp(cam.position.x, W.ball.position.x * 0.5, 3, dt); cam.position.y = c.damp(cam.position.y, W.phase === 'roll' || W.phase === 'settle' ? 3 : 2.4, 3, dt); cam.position.z = c.damp(cam.position.z, W.phase === 'roll' || W.phase === 'settle' ? Math.max(PIN0 + 9, bz + 6) : 7.5, 3, dt); cam.lookAt(0, 0.6, Math.min(-6, bz - 14));
-        setRow(pill('🎳 ' + X('프레임 ', 'Frame ') + Math.min(W.frames, W.frame + 1) + '/' + W.frames) + pill(X('점수 ', 'Score ') + total()) + pill(X('에코 봇 ', 'Echo bot ') + W.rival) + pill(X('남은 핀 ', 'Pins up ') + W.pins.filter(function (p) { return !p.down; }).length));
+        setRow(pill('🎳 ' + X('프레임 ', 'Frame ') + Math.min(W.frames, W.frame + 1) + '/' + W.frames) + pill(X('점수 ', 'Score ') + total()) + pill(X('엘릭스 봇 ', 'ELIX bot ') + W.rival) + pill(X('남은 핀 ', 'Pins up ') + W.pins.filter(function (p) { return !p.down; }).length));
       },
-      coach: function () { return { goal: X('에코 봇보다 점수를 더 많이 내요!', 'Beat the Echo bot\'s score!'), steps: [{ t: '↔️ ' + X('자리를 잡고 클릭', 'Pick a spot, then click'), done: function () { return W.phase !== 'aim'; } }, { t: '🎯 ' + X('방향, 그다음 힘! 공이 굴러갈 때 ← → 로 휘게 할 수 있어요', 'Aim, then power! While it rolls, ← → curves it'), max: 8 }] }; }
+      coach: function () { return { goal: X('엘릭스 봇보다 점수를 더 많이 내요!', 'Beat the ELIX bot\'s score!'), steps: [{ t: '↔️ ' + X('자리를 잡고 클릭', 'Pick a spot, then click'), done: function () { return W.phase !== 'aim'; } }, { t: '🎯 ' + X('방향, 그다음 힘! 공이 굴러갈 때 ← → 로 휘게 할 수 있어요', 'Aim, then power! While it rolls, ← → curves it'), max: 8 }] }; }
     };
   }
 

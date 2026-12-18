@@ -1493,7 +1493,7 @@ void main(){
     const blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: VS, depthTest: false, depthWrite: false,
       fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227; c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * 0.316; c += (texture2D(t, vUv + d * 3.23).rgb + texture2D(t, vUv - d * 3.23).rgb) * 0.070; gl_FragColor = vec4(c, 1.0); }' });
     const comp = new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture }, g1: { value: a1.texture }, g2: { value: a2.texture } }, vertexShader: VS, depthTest: false, depthWrite: false, toneMapped: true,
-      fragmentShader: 'uniform sampler2D t; uniform sampler2D g1; uniform sampler2D g2; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(g1, vUv).rgb * 0.75 + texture2D(g2, vUv).rgb * 0.6; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+      fragmentShader: 'uniform sampler2D t; uniform sampler2D g1; uniform sampler2D g2; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(g1, vUv).rgb * 0.75 + texture2D(g2, vUv).rgb * 0.6; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.08); vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     const pass = (m, to) => { quad.material = m; ren.setRenderTarget(to); ren.render(qs, oc); };
     let W = 0, H = 0;
     return {
@@ -1715,7 +1715,9 @@ void main(){
     ren.setPixelRatio(lowNow ? 1 : Math.min(maxPR(), devicePixelRatio || 1)); ren.shadowMap.enabled = !lowNow; ren.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
     let bloom = null; try { if (ren.capabilities.isWebGL2) bloom = makeBloom(THREE, ren); } catch { bloom = null; }
-    const draw = () => { if (bloom && Q === 'high') { try { bloom.render(scene, cam); return; } catch { bloom = null; ren.setRenderTarget(null); } } ren.render(scene, cam); };
+    let fastOK = false;
+    // glow (bloom), a touch more color and soft dark corners: always on High; on Auto for computers once the frame rate proved fast
+    const draw = () => { if (bloom && (Q === 'high' || (Q === 'auto' && !phone && fastOK))) { try { bloom.render(scene, cam); return; } catch { bloom = null; ren.setRenderTarget(null); } } ren.render(scene, cam); };
     const sun = lights(THREE, scene, W.sky, { fog: W.fog == null ? 1 : W.fog, low: lowNow }); if (phone && Q !== 'high' && !lowNow) sun.shadow.mapSize.set(1024, 1024);
     const wthr = weather(THREE, W.weather); if (wthr) { scene.add(wthr.obj); scene.userData.weather = wthr; }
     const fxb = bursts(THREE, scene), fxs = [];
@@ -2105,7 +2107,7 @@ void main(){
       if (perf.wait > 0) { perf.wait -= dt; return; }
       perf.n++; perf.sum += dt; if (perf.n < 120) return;
       const fps = perf.n / perf.sum; perf.n = 0; perf.sum = 0; perf.wait = 0.5;
-      if (fps > 48) { perf.stage = 9; return; }
+      if (fps > 48) { perf.stage = 9; fastOK = true; return; }
       if (perf.stage === 0) { ren.setPixelRatio(1); perf.stage = 1; }
       else { ren.shadowMap.enabled = false; sun.castShadow = false; const U = scene.userData.skyU; if (U) U.clouds.value = 0; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); perf.stage = 2; }
     };

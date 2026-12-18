@@ -477,12 +477,25 @@ window.ZanyStudio = (function () {
     const g = new THREE.PlaneGeometry(400, 400); g.rotateX(-Math.PI / 2);
     ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: (P().SKY[world.sky] || P().SKY.day).ground, roughness: 1 }));
     ground.position.y = -0.001; ground.receiveShadow = true; scene.add(ground);
-    grid = new THREE.GridHelper(80, 80, 0x8890aa, 0xaab0c0); grid.position.set(0.5, 0.002, 0.5); grid.material.transparent = true; grid.material.opacity = 0.4; grid.visible = st.grid; scene.add(grid);
+    grid = softGrid(world.sky === 'night' || world.sky === 'storm'); grid.visible = st.grid; scene.add(grid);
     ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }));
     ghost.visible = false; scene.add(ghost); ghostM = null; ghostKey = ''; preview = null;
     for (const b of world.blocks) addMesh(b);
     trMesh = null; TRD = P().terrainData(world.terrain); drawTerrain();
     refreshSel();
+  }
+  // the building grid: thin lines on block edges, a brighter line every 8 blocks, fading out far away (smooth on any screen)
+  function softGrid(dark) {
+    const g = new THREE.PlaneGeometry(80, 80); g.rotateX(-Math.PI / 2);
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, extensions: { derivatives: true },
+      uniforms: { c1: { value: new THREE.Color(dark ? 0x9aa6ff : 0x5a6488) }, c2: { value: new THREE.Color(dark ? 0xd8deff : 0x3a4266) } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'uniform vec3 c1; uniform vec3 c2; varying vec3 vW;' +
+        'float ln(vec2 p, float s){ vec2 q = p / s; vec2 d = abs(fract(q - 0.5) - 0.5) / fwidth(q); return 1.0 - min(min(d.x, d.y), 1.0); }' +
+        'void main(){ vec2 p = vW.xz - 0.5; float a = ln(p, 1.0) * 0.4, b = ln(p, 8.0) * 0.7; float axis = 1.0 - min(min(abs(p.x), abs(p.y)) / max(fwidth(p.x), 0.0001) / 1.5, 1.0);' +
+        'float r = length(vW.xz - cameraPosition.xz); float fade = 1.0 - smoothstep(30.0, 75.0, r); float edge = 1.0 - smoothstep(36.0, 40.0, max(abs(p.x), abs(p.y)));' +
+        'float al = max(max(a, b), axis * 0.5) * fade * edge; if (al < 0.01) discard; gl_FragColor = vec4(mix(c1, c2, max(b, axis)), al); }' });
+    const me = new THREE.Mesh(g, m); me.position.set(0.5, 0.003, 0.5); me.renderOrder = 1; me.raycast = () => {}; return me;
   }
   // a little icon over things that have behaviors (only while building)
   const badgeTex = {};
@@ -1317,7 +1330,7 @@ window.ZanyStudio = (function () {
   }
 
   // ---------- my games (projects) ----------
-  // a 3D game Echo made (a recipe played by the Zany Engine) gets its own card: a little scene banner in the map's colors
+  // a 3D game ELIX made (a recipe played by the Zany Engine) gets its own card: a little scene banner in the map's colors
   const E3_MAP = { city: ['#6aa9ff', '#cfe6ff', '🏙️'], forest: ['#1f9d5a', '#a6e3a1', '🌲'], desert: ['#e0a548', '#f8e2b0', '🌵'], snow: ['#8fc4ff', '#ffffff', '❄️'], moon: ['#1b1f3a', '#5a5f8a', '🌙'], castle: ['#6a5a8a', '#c9b6e4', '🏰'], beach: ['#2fb3d0', '#ffe6a8', '🏖️'], lava: ['#6a1a0c', '#f26b3a', '🌋'], candy: ['#ff8ec0', '#ffe0f2', '🍭'] };
   const E3_GEN = { blaster: ['💥', 'Blaster'], obby: ['🧗', 'Obby'], racer: ['🏎️', 'Kart race'], defense: ['🛡️', 'Tower defense'], space: ['🚀', 'Space shooter'] };
   function echo3dCard(p, d) {
@@ -1326,7 +1339,7 @@ window.ZanyStudio = (function () {
     let r = {}; try { r = JSON.parse(f.c) || {}; } catch {}
     const m = E3_MAP[r.genre === 'space' ? 'moon' : r.map] || E3_MAP.city, g = E3_GEN[r.genre] || ['🎮', '3D game'], night = r.time === 'night' || r.genre === 'space';
     const bg = (night ? 'linear-gradient(rgba(8,12,40,.45), rgba(8,12,40,.45)), ' : '') + `linear-gradient(160deg, ${m[0]}, ${m[1]})`;
-    const ban = h('div', { class: 'st-e3-ban' + (night ? ' night' : ''), style: `background:${bg}` }, h('span', { class: 'st-e3-gen', text: g[0] }), h('span', { class: 'st-e3-map', text: m[2] }), h('span', { class: 'st-e3-tag', text: '3D · Echo' }));
+    const ban = h('div', { class: 'st-e3-ban' + (night ? ' night' : ''), style: `background:${bg}` }, h('span', { class: 'st-e3-gen', text: g[0] }), h('span', { class: 'st-e3-map', text: m[2] }), h('span', { class: 'st-e3-tag', text: '3D · ELIX' }));
     return h('div', { class: 'st-card st-card-e3', 'data-genre': r.genre || '' }, ban,
       h('b', { text: p.name }), h('small', { text: `${g[1]}${r.map && r.genre !== 'space' ? ' · ' + r.map[0].toUpperCase() + r.map.slice(1) : ''} · ${d(p.updated || Date.now())}` }),
       h('div', { class: 'st-card-acts' },
@@ -1370,8 +1383,8 @@ window.ZanyStudio = (function () {
           h('button', { class: 'btn ghost small', title: 'Delete', onclick: async () => { if (await ctx.ask(`Delete “${p.name}”? This can’t be undone.`)) { await C().del(p); home(); } } }, '🗑')))));
     if (!worlds.length && !(C() && C().list().length)) $('#st-cards').append(h('div', { class: 'st-welcome' },
       h('b', { text: '👋 Welcome to Zany Studio!' }),
-      h('small', { text: 'Build a 3D world with blocks and play it as your avatar, or make any game with code together with Echo, the AI helper.' }),
-      h('div', { class: 'st-card-acts' }, h('button', { class: 'btn primary small', onclick: newGame }, '🧱 Make a 3D game'), h('button', { class: 'btn ghost small', onclick: () => codeGame('') }, '💻 Code with Echo')),
+      h('small', { text: 'Build a 3D world with blocks and play it as your avatar, or make any game with code together with ELIX, the AI helper.' }),
+      h('div', { class: 'st-card-acts' }, h('button', { class: 'btn primary small', onclick: newGame }, '🧱 Make a 3D game'), h('button', { class: 'btn ghost small', onclick: () => codeGame('') }, '💻 Code with ELIX')),
       quickRow()));
     $('#st-where').textContent = ctx.signedIn() ? 'Your games save to your account.' : 'Your games save on this computer. Sign in to keep them everywhere.';
     setTimeout(drawCardPics, 300);
@@ -1387,7 +1400,7 @@ window.ZanyStudio = (function () {
       // signed in: ask Gemini for a plan (supabase/053); anything wrong -> make it without AI
       let ai = null, why = '';
       if (ctx.signedIn() && ctx.ACC.studioAI) {
-        const b = dl.querySelector('#st-make'); b.disabled = true; b.textContent = '🤖 Thinking…';
+        const b = dl.querySelector('#st-make'); b.disabled = true; b.textContent = '✦ ELIX is thinking…';
         try { ai = await ctx.ACC.studioAI(text); } catch (e) {
           const m = String((e && e.message) || e);
           why = /daily limit/.test(m) ? 'You used the AI 20 times today, so I made it the quick way.' : /parent ok/.test(m) ? 'The AI opens after a parent says OK, so I made it the quick way.' : 'The AI is resting, so I made it the quick way.';
@@ -1403,8 +1416,8 @@ window.ZanyStudio = (function () {
       h('p', { class: 'note', text: ctx.signedIn() ? 'Google’s AI reads your words to plan the game. Don’t write names or anything about real people.' : 'Sign in to let the AI plan it. Without signing in, it’s made the quick way.' }),
       h('div', { class: 'chips st-ex' }, ...Z.EXAMPLES.slice(0, 4).map(e => h('button', { class: 'chip', type: 'button', onclick: () => { ta.value = e; ta.focus(); } }, e))),
       h('div', { class: 'si-actions' }, h('button', { class: 'btn primary', id: 'st-make', onclick: make }, '✨ Make my 3D game'),
-        h('button', { class: 'btn ghost', id: 'st-make-code', title: 'Echo writes the game as code that you can change', onclick: () => { const t = ta.value.trim(); dl.close(); codeGame(t); } }, '💻 Code it with Echo')),
-      h('p', { class: 'note st-codenote', text: '💻 Code it with Echo: Echo writes the whole game as code (3D blaster, kart race, soccer, snake and more). Then just ask for changes.' }),
+        h('button', { class: 'btn ghost', id: 'st-make-code', title: 'ELIX writes the game as code that you can change', onclick: () => { const t = ta.value.trim(); dl.close(); codeGame(t); } }, '💻 Code it with ELIX')),
+      h('p', { class: 'note st-codenote', text: '💻 Code it with ELIX: ELIX writes the whole game as code (3D blaster, kart race, soccer, snake and more). Then just ask for changes.' }),
       h('h3', { text: '🎮 Or pick a ready-made game: play it, then make it yours' }),
       h('div', { class: 'st-start-grid' }, ...Object.entries(STARTERS).map(([k, S]) => h('button', { class: 'st-card st-sc', 'data-k': k, onclick: async () => {
         dl.close(); const w = fromStarter(k); worlds.unshift(w); await persist(true); open(w); ctx.toast(`${S.icon} ${S.name}: press ▶ Play to try it, then change anything!`); playNudge();
@@ -1532,35 +1545,35 @@ window.ZanyStudio = (function () {
     document.body.append(dl); dl.showModal(); draw();
   }
 
-  // ---------- Echo in the 3D builder: "add 5 trees", "remove all rocks", "make it night" ----------
+  // ---------- ELIX in the 3D builder: "add 5 trees", "remove all rocks", "make it night" ----------
   let echoBox = null;
   function closeEcho() { if (echoBox) { echoBox.remove(); echoBox = null; const b = $('#st-echo'); if (b) b.setAttribute('aria-pressed', 'false'); } }
   function toggleEcho() {
     if (echoBox) { closeEcho(); return; }
-    const msgs = h('div', { class: 'cd-msgs' }), inp = h('input', { maxlength: '200', autocomplete: 'off', placeholder: 'Like: add 5 trees', 'aria-label': 'Message to Echo' });
-    const add = (who, text) => { msgs.append(h('div', { class: 'cd-msg cd-' + (who === 'me' ? 'me' : 'bot') }, who === 'echo' ? h('span', { class: 'cd-av', text: '🤖' }) : null, h('p', { text }))); msgs.scrollTop = msgs.scrollHeight; };
+    const msgs = h('div', { class: 'cd-msgs' }), inp = h('input', { maxlength: '200', autocomplete: 'off', placeholder: 'Like: add 5 trees', 'aria-label': 'Message to ELIX' });
+    const add = (who, text) => { msgs.append(h('div', { class: 'cd-msg cd-' + (who === 'me' ? 'me' : 'bot') }, who === 'echo' ? (window.ZanyEcho.ui ? window.ZanyEcho.ui.avatar() : h('span', { class: 'cd-av', text: '✦' })) : null, h('p', { text }))); msgs.scrollTop = msgs.scrollHeight; };
     const go = text => { text = String(text || '').trim().slice(0, 200); if (!text) return; inp.value = ''; add('me', text); add('echo', echoDo(text)); };
     const K = false, EG = { obby: ['add 3 checkpoints', 'add 5 jump pads'], race: ['add 4 speed pads', 'add 10 trees'], action: ['add 5 zombies', 'add 3 hearts'], fight: ['add 3 zombies', 'add 10 coins'], adventure: ['add 10 coins', 'add 3 zombies'], hangout: ['add 5 trees', 'add 4 lamps'] };
     const eg = [...new Set([...(EG[world.game.type] || []), 'add 5 trees', world.sky === 'night' ? 'make it day' : 'make it night', 'add 10 coins'])].slice(0, 4);
-    echoBox = h('div', { class: 'st-echo3d', role: 'dialog', 'aria-label': 'Echo helper' },
-      h('div', { class: 'cd-eh' }, h('b', { text: '🤖 Echo' }), h('small', { text: 'builds with you' }), h('button', { class: 'st-tb cd-sm', type: 'button', 'aria-label': 'Close Echo', onclick: closeEcho }, '✕')),
+    echoBox = h('div', { class: 'st-echo3d', role: 'dialog', 'aria-label': 'ELIX helper' },
+      h('div', { class: 'cd-eh' }, window.ZanyEcho.ui ? window.ZanyEcho.ui.head('builds with you') : h('b', { text: 'ELIX' }), h('button', { class: 'st-tb cd-sm', type: 'button', 'aria-label': 'Close ELIX', onclick: closeEcho }, '✕')),
       msgs, h('div', { class: 'cd-chips' }, ...eg.map(e => h('button', { type: 'button', class: 'st-cat', onclick: () => go(e) }, e))),
       h('form', { class: 'cd-form', onsubmit: e => { e.preventDefault(); go(inp.value); } }, inp, h('button', { class: 'st-tb st-go', type: 'submit' }, 'Send')));
     add('echo', K ? '' : 'Hi! Tell me what to add to your world, like “add 5 trees” or “나무 5그루 넣어줘”. Ctrl+Z undoes anything I do.');
     $('.st-ed .st-view').append(echoBox); $('#st-echo').setAttribute('aria-pressed', 'true'); setTimeout(() => inp.focus(), 30);
   }
   function echoDo(text) {
-    const E = window.ZanyEcho; if (!E) return 'Echo isn’t loaded. Refresh and try again.';
+    const E = window.ZanyEcho; if (!E) return 'ELIX isn’t loaded. Refresh and try again.';
     const r = E.world(text, T()); if (!r) return '…';
     if (r.say) return r.say;
     const K = r.K, nm = T()[r.type] ? T()[r.type].name.toLowerCase() : '';
-    if (r.op === 'sky') { world.sky = r.sky; dirty = true; autosave(); resetScene(); insp(); log('Echo: sky ' + r.sky); return K ? { night: '밤으로 바꿨어요! 🌙', sunset: '노을로 바꿨어요! 🌅', day: '낮으로 바꿨어요! ☀️' }[r.sky] : { night: 'It’s night now! 🌙', sunset: 'Sunset it is! 🌅', day: 'It’s daytime! ☀️' }[r.sky]; }
+    if (r.op === 'sky') { world.sky = r.sky; dirty = true; autosave(); resetScene(); insp(); log('ELIX: sky ' + r.sky); return K ? { night: '밤으로 바꿨어요! 🌙', sunset: '노을로 바꿨어요! 🌅', day: '낮으로 바꿨어요! ☀️' }[r.sky] : { night: 'It’s night now! 🌙', sunset: 'Sunset it is! 🌅', day: 'It’s daytime! ☀️' }[r.sky]; }
     if (r.op === 'count') { const n = world.blocks.filter(b => b[3] === r.type).length; return K ? `${nm} ${n}개 있어요.` : `There ${n === 1 ? 'is' : 'are'} ${n} ${nm}${n === 1 ? '' : 's'}.`; }
     if (r.op === 'remove') {
       const n = world.blocks.filter(b => b[3] === r.type).length; if (!n) return K ? '그건 지금 하나도 없어요.' : `There aren’t any ${nm}s right now.`;
       if (r.type === 'spawn') return K ? '⭐ 시작은 지울 수 없어요.' : 'I can’t remove the ⭐ Start.';
       change(() => { for (const b of world.blocks.filter(b => b[3] === r.type)) delMesh(b[0], b[1], b[2]); world.blocks = world.blocks.filter(b => b[3] !== r.type); });
-      refreshSel(); insp(); log(`Echo removed ${n} × ${T()[r.type].name}`);
+      refreshSel(); insp(); log(`ELIX removed ${n} × ${T()[r.type].name}`);
       return K ? `${n}개 지웠어요! (Ctrl+Z로 되돌릴 수 있어요)` : `Removed ${n}! (Ctrl+Z brings them back)`;
     }
     const n = echoAdd(r.type, r.n);
@@ -1592,7 +1605,7 @@ window.ZanyStudio = (function () {
     }
     if (!placed.length) return 0;
     change(() => { for (const b of placed) { world.blocks.push(b); addMesh(b); } });
-    log(`Echo added ${placed.length} × ${TT.name}`); hierSoon();
+    log(`ELIX added ${placed.length} × ${TT.name}`); hierSoon();
     return placed.length;
   }
 
